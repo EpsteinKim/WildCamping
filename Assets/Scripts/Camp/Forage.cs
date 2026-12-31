@@ -160,10 +160,11 @@ public class Forage : Chore
             if (wet && !lie) { cells[Morning] = Worms((int)(clock / 24)); untold = true; }
         }
         if (!untold || !Hint.Clear || camper.Seated || !walker.enabled || !cells.TryGetValue(Morning, out var there) || Flat(transform.position, camper.fire.transform.position) > 18) return;
+        if (!Hint.Told("worms out") && TryGetComponent<Guide>(out var guide) && !guide.Settled) return;
         untold = false;
         int left = 0;
         foreach (var f in there.finds) if (f.food >= 0) { left++; Glow.Note("지렁이", f.at, 0.25f, 20, 0, 1); }
-        if (left > 0) Hint.Explain("비가 온 뒤라 지렁이가 맨땅으로 나왔습니다. 야영지 둘레의 흙길을 보고 E로 주우면 미끼로 씁니다");
+        if (left > 0) Hint.While("worms out", "비가 온 뒤라 지렁이가 맨땅으로 나왔습니다. 야영지 둘레의 흙길을 보고 E로 주우면 미끼로 씁니다");
     }
 
     static string Name(int day) => $"Worms of day {day}";

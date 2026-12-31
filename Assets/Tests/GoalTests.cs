@@ -184,7 +184,7 @@ public class GoalTests
     [Test]
     public void OneNewThingAtATime()
     {
-        Assert.That(Pace.May("notebook", 20, false) || Pace.May("craft Rest", 119, false) || Pace.May("lie-Rock", 300, true), Is.False);
+        Assert.That(Pace.May("notebook", 20, false) || Pace.May("craft Rest", 119, false) || Pace.May("lie-Rock", 300, true) || Pace.May("worms out", 60, false) || Pace.May("rain water", 300, true), Is.False);
         Assert.That(Pace.May("notebook", 120, false) && Pace.May("fed", 0, true) && Pace.May("float", 0, false) && Pace.May("sign 메기", 0, true) && Pace.May("open dark", 0, true), Is.True, "what the moment asks for does not wait");
     }
 

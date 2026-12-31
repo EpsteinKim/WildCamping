@@ -270,9 +270,12 @@ public class PrintLine : MonoBehaviour
         {
             int near = Enumerable.Range(0, DayCloth.Parts.Length).Where(i => DayCloth.In(open, DayCloth.Parts[i]) != null).OrderBy(i => Mathf.Abs(i - hour)).First();
             if (near < hour) bands.Insert(0, (Top(near) + 84, Top(near + 1))); else bands.Add((Top(near), Top(near) + Fish));
+            // An hour skipped: its name still looks out from under the fold, or it seemed cut out of the day.
+            if (Mathf.Abs(near - hour) > 1) { bands.Insert(1, (Top(1), Top(1) + 100)); bands[2] = (bands[2].from + 8, bands[2].to); } // without its rule, which lay beside the fold like a second one
         }
         var (k, at) = Lies(c, hour);
-        float all = bands.Sum(b => b.to - b.from), over = bands[0].from == Top(hour) ? 0 : bands[0].to - bands[0].from, scale = Day / LastPage.High;
+        int own = bands.FindIndex(b => b.from - Top(hour) is >= 0 and < Fish);
+        float all = bands.Sum(b => b.to - b.from), over = bands.Take(own).Sum(b => b.to - b.from) - (bands[own].from - Top(hour)), scale = Day / LastPage.High;
         return (512 * scale, all * scale, Place(Mathf.Max(0, k)), new Rect(at.x / 512, 1 - (over + at.yMax - Top(hour)) / all, at.width / 512, at.height / all), at.width * scale / Wider[Mathf.Max(0, k)], bands.ToArray());
     }
 

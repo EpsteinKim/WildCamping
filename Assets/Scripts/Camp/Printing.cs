@@ -145,11 +145,7 @@ public class Printing : Handwork
         skin.SetTexture("_BaseColorMap", shown);
         if (begun) skin.SetColor("_BaseColor", Color.white); // the picture has the cloth's own colour
         if (bump.Max() == 0) Dab(new Vector2(0.5f, 0.5f), 9, 0.2f); // as it was measured
-        if (bands is { Length: 2 }) // the fold between them
-        {
-            int row = Mathf.RoundToInt((1 - (bands[0].to - bands[0].from) / (bands[0].to - bands[0].from + bands[1].to - bands[1].from)) * Ny);
-            for (int i = 0; i <= Nx; i++) bump[row * (Nx + 1) + i] = Mathf.Max(bump[row * (Nx + 1) + i], 0.006f);
-        }
+        if (bands is { Length: 3 }) Fold(bands[2].to - bands[2].from);
         sheet = Grid(Nx, Ny, (u, v) => new Vector3((u - 0.5f) * length, 0, (v - 0.5f) * wide));
         sheet.MarkDynamic();
         cloth = Lies("Cloth", sheet, skin);
@@ -247,6 +243,21 @@ public class Printing : Handwork
                 int p = j * (Nx + 1) + i;
                 bump[p] = Mathf.Max(bump[p], 0.24f * (bump[p - 1] + bump[p + 1] + bump[p - Nx - 1] + bump[p + Nx + 1]));
             }
+        // Where the fish runs off the cloth the rim goes over it in one soft bow: the highest round about, evened out, so that it never dips into the fish.
+        const int Rim = 10, Near = 3;
+        var (high, soft) = (new float[Ny + 1], new float[Ny + 1]);
+        for (int i = Nx - Rim; i <= Nx; i++)
+        {
+            float Mean(float[] of, int j) { float sum = 0; for (int k = -Near; k <= Near; k++) sum += j + k > Ny ? 0 : of[Mathf.Max(0, j + k)]; return sum / (2 * Near + 1); }
+            for (int j = 0; j <= Ny; j++) { high[j] = 0; for (int k = Mathf.Max(0, j - 2 * Near); k <= Mathf.Min(Ny, j + 2 * Near); k++) high[j] = Mathf.Max(high[j], bump[k * (Nx + 1) + i]); }
+            for (int j = 0; j <= Ny; j++) soft[j] = Mean(high, j);
+            for (int j = 0; j <= Ny; j++)
+            {
+                int p = j * (Nx + 1) + i;
+                float even = Mathf.Lerp(bump[p], Mean(soft, j), (i - Nx + Rim) / (Rim * 0.7f));
+                bump[p] = Mathf.Max(bump[p], even);
+            }
+        }
     }
 
     static Mesh Grid(int nx, int ny, System.Func<float, float, Vector3> where)
@@ -298,6 +309,34 @@ public class Printing : Handwork
         sheet.SetVertices(at);
         sheet.RecalculateNormals();
         sheet.RecalculateBounds();
+    }
+
+    /// An hour of the cloth is tucked away under what lies nearer, so many points of it (PrintLine.OnDay): that edge stands up a little, and its shadow is on what still looks out.
+    void Fold(float nearer)
+    {
+        float all = bands.Sum(b => b.to - b.from), v = nearer / all, deep = 60 / all;
+        for (int j = 0; j <= Ny; j++)
+            if (v - j / (float)Ny is >= 0 and var off && off * wide < 0.06f)
+                for (int i = 0; i <= Nx; i++) bump[j * (Nx + 1) + i] = Mathf.Max(bump[j * (Nx + 1) + i], 0.011f * (1 - off * wide / 0.06f));
+        var was = RenderTexture.active;
+        RenderTexture.active = shown;
+        var ink = brush.mainTexture;
+        brush.mainTexture = Texture2D.whiteTexture;
+        GL.PushMatrix();
+        GL.LoadOrtho();
+        brush.SetPass(0);
+        GL.Begin(GL.QUADS);
+        void Band(float from, float to, float dark, float fades)
+        {
+            foreach (var (x, y, a) in new[] { (0, from, dark), (1, from, dark), (1, to, fades), (0, to, fades) }) { GL.Color(new Color(0.03f, 0.024f, 0.016f, a)); GL.TexCoord2(0.5f, 0.5f); GL.Vertex3(x, y, 0); }
+        }
+        Band(v, v + 3 / all, 0.85f, 0.75f);
+        Band(v + 3 / all, v + deep, 0.7f, 0);
+        GL.End();
+        GL.PopMatrix();
+        brush.mainTexture = ink;
+        RenderTexture.active = was;
+        shown.GenerateMips();
     }
 
     /// Charcoal on the cloth round here, in shares of the fish: its print shows as far as the rag went.

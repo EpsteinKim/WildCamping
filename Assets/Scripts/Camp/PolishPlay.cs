@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -86,14 +86,14 @@ public static partial class CampLifePlay
         }
 
         /// The page opened with E, the row of the camp's things found with the left button and the wheel.
-        IEnumerator Row(Vector3 stand, Vector3 round, string key)
+        IEnumerator Row(Vector3 stand, Vector3 round, string key, Recipes.Group group = Recipes.Group.Camp)
         {
             var bench = On<Workbench>();
             yield return Go(stand, round + Vector3.up * 0.3f);
             yield return Press(Key.E); yield return Wait(0.6f);
             Expect(bench.Open, "E opens the page at the bench");
             if (!bench.Open) yield break;
-            for (int i = 0; i < 6 && bench.Board.group != Recipes.Group.Camp; i++) yield return Hold(0.08f);
+            for (int i = 0; i < 6 && bench.Board.group != group; i++) yield return Hold(0.08f);
             for (int i = 0; i < 40 && bench.Board.Picked?.key != key; i++) { yield return Wheel(-1); yield return Wait(0.15f); } // under 0.2 s of quiet it is one swipe
             Expect(bench.Board.Picked is { can: true } it && it.key == key, $"the row chosen: {bench.Board.Picked?.name}, can {bench.Board.Picked?.can}");
         }
@@ -158,6 +158,47 @@ public static partial class CampLifePlay
             // The next one opens a save that knows nothing of it.
             foreach (string field in new[] { "owners", "kept" }) ((IDictionary)typeof(Save).GetField(field, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Remove("day cloths");
             Save.Write();
+        }
+
+        /// The rings of thread on the rods (Deeds): on the eighth day the full day of a water and an old fish, each wound at the bench with the keys, then seen on every rod.
+        IEnumerator Rings()
+        {
+            var (bench, making, angler) = (On<Workbench>(), On<Making>(), On<Angler>());
+            var (stand, round) = AtBench();
+            if (stand == Vector3.zero) yield break;
+            FindAnyObjectByType<Day>().Show(7 * 24 + 9); yield return Wait(1);
+            foreach (int hour in new[] { 5, 18, 22 }) { Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 5 * 24 + hour, where = "개울", reach = Beats.Bend }); DayCloth.Print(DayCloth.Next(Angler.Catches).Value); }
+            Diary.Saw("old 무지개송어 on", 6 * 24 + 18);
+            Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 2.6f, hours = 6 * 24 + 18.2, where = "동쪽 물가", reach = Beats.Shore });
+            Expect(Stuff.Have(Food.Thread) == 0 && Gear.Wants(Food.Thread), "the trader's thread is asked for");
+            for (int i = 0; i < 2; i++) { Stuff.Put(Food.Thread); Stuff.Put(Food.Resin); }
+            for (int n = 1; n <= 2; n++)
+            {
+                yield return Row(stand, round, "Rings", Recipes.Group.Tackle);
+                if (!bench.Open) yield break;
+                Log($"row: {bench.Board.Picked?.gain}");
+                yield return Wait(0.5f); yield return Shot($"rings-{n}-page");
+                yield return Press(Key.E); yield return Wait(4);
+                Expect(!bench.Open && making.Busy, "the page closes and the hands begin");
+                yield return Shot($"rings-{n}-hands");
+                for (float t = 0; making.Busy && t < 20; t += Time.deltaTime) yield return null;
+                Expect(Gear.Level(Gear.Thing.Rings) == n && Deeds.Wound.Count == n, $"{n}: {string.Join(", ", Deeds.Wound.Select(Deeds.Words))}");
+            }
+            yield return OnTheRods("rings");
+            Save.Write();
+        }
+
+        IEnumerator OnTheRods(string name)
+        {
+            var (angler, hearth) = (On<Angler>(), FindAnyObjectByType<Campfire>().transform.position);
+            yield return Go(hearth + new Vector3(4, 0, 0), hearth + new Vector3(12, 0, 0));
+            foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly }) { angler.TakeUp(way, true); yield return Wait(2); yield return Shot($"{name}-{way}"); }
+        }
+
+        IEnumerator RingsAgain()
+        {
+            Expect(Gear.Level(Gear.Thing.Rings) == 2 && string.Join("|", Deeds.Wound) == "water 개울 굽이|old 무지개송어", "as they were left: " + string.Join("|", Deeds.Wound));
+            yield return OnTheRods("rings2");
         }
 
         /// One of the two old fish as a wish (Elders): seen on the third evening, looked for on the fourth, frightened, lost on the seventh, tried again on the ninth. The corner and the notebook each time.

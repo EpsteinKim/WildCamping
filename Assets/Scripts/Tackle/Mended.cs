@@ -53,6 +53,7 @@ public partial class Angler
         }
         if (signs) signs.SetActive(signed);
         if (signed && cutLines) cutLines.sharedMaterial = Coal;
+        ShowRings();
         if (Gear.Level(Gear.Thing.Reel) > 2 && !carvedHandle) Handle(rod);
         if (Gear.Level(Gear.Thing.Reel) > 3 && !brassRing)
         {
@@ -61,6 +62,63 @@ public partial class Angler
             brassRing = Small("Brass ring", Tube.Along(new[] { Vector3.left * 0.0176f, Vector3.left * 0.0212f }, _ => 0.0078f, 24), brass, rod.crank); // over the hub (make_rods.py)
         }
         if (brassRing) brassRing.SetActive(Gear.Level(Gear.Thing.Reel) > 3);
+    }
+
+    readonly List<GameObject> rings = new();
+    string ringed = "";
+    static readonly Material[] threads = new Material[3];
+    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.38f, 0.06f, 0.04f), Deeds.Dye.Green => new Color(0.05f, 0.23f, 0.26f), _ => new Color(0.66f, 0.55f, 0.36f) }, 0.55f);
+
+    /// The rings of thread on every rod, from the grip on (Deeds): each on the bone it lies by, or it would stand off the blank when that bends.
+    void ShowRings()
+    {
+        var wound = new List<string>();
+        for (int i = 0; i < Gear.Level(Gear.Thing.Rings); i++) wound.Add(i < Deeds.Wound.Count ? Deeds.Wound[i] : null);
+        string now = string.Join("|", wound);
+        if (now == ringed) return;
+        ringed = now;
+        foreach (var r in rings) { Pot.Discard(r.GetComponent<MeshFilter>().sharedMesh); Pot.Discard(r); }
+        rings.Clear();
+        foreach (var rod in models)
+            for (int i = 0; i < wound.Count; i++)
+            {
+                float at = rod.free + 0.016f + 0.017f * i;
+                int bone = 2;
+                while (bone + 1 < rod.places.Length && Mathf.Abs(rod.places[bone + 1] - at) < Mathf.Abs(rod.places[bone] - at)) bone++;
+                float thick = Mathf.Lerp(rod.radii[bone], rod.radii[bone + 1], Mathf.InverseLerp(rod.places[bone], rod.places[bone + 1], at));
+                rings.Add(Ring(at - rod.places[bone], thick, Thread(Deeds.Of(wound[i])), rod.bones[bone]));
+            }
+    }
+
+    /// One centimetre of thread laid turn beside turn; the turns are a little coarser than real ones, or nothing of them is seen from the eye.
+    static GameObject Ring(float at, float thick, Material skin, Transform on)
+    {
+        const int turns = 9;
+        const float half = 0.005f;
+        var path = new Vector3[turns * 2 + 1];
+        for (int i = 0; i < path.Length; i++) path[i] = Vector3.forward * (at + Mathf.Lerp(-half, half, i / (path.Length - 1f)));
+        int k = 0;
+        return Small("Ring of thread", Tube.Along(path, _ => thick + (k++ % 2 == 0 ? 0.0003f : 0.0009f), 14), skin, on);
+    }
+
+    Transform ringLook;
+    /// A piece of the blank with the ring that is being wound, for the hands at the fire (Making).
+    public Transform RingLook
+    {
+        get
+        {
+            if (ringLook) Pot.Discard(ringLook.gameObject);
+            ringLook = new GameObject("Blank for the hands").transform;
+            ringLook.SetParent(transform, false);
+            ringLook.gameObject.SetActive(false);
+            var along = new GameObject("Along").transform;
+            along.SetParent(ringLook, false);
+            along.localRotation = Quaternion.LookRotation(Vector3.right, new Vector3(0, 0.4f, -1));
+            Small("Blank", Tube.Along(new[] { Vector3.back * 0.075f, Vector3.forward * 0.075f }, _ => 0.0046f, 20), Stained(new Color(0.03f, 0.035f, 0.032f), 0.6f), along);
+            // Those before it stand towards the hand that holds it.
+            for (int i = 0; i < 3 && i <= Deeds.Wound.Count; i++) Ring(0.012f - 0.017f * i, 0.0046f, Thread(Deeds.Of(i == 0 ? Deeds.Next(Catches) : Deeds.Wound[^i])), along);
+            return ringLook;
+        }
     }
 
     // A fish in strokes of the knife, mm: along the rod with the nose to its tip, and round it. The belly is a little flatter.

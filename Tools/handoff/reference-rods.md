@@ -83,6 +83,10 @@ First person, light spinning rod, right hand at the reel, TSUUmWgg2oA:
 Hook out, HXFCV0S2PVQ (chest camera, small trout), 43.4 to 50.3 s: both hands come together at the mouth, held 30 cm before the chest; the left fingertips work at the hook for some 5 s with small turns of the wrist, both forearms nearly still; then the left hand draws away sideways with the hook, 20 cm in 0.4 s, and the right hand opens under the fish.
 Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the chest one soft sweep forward in 0.8 s (290.0 to 290.8), the arm ends stretched out level with the shoulder and stays so for 0.6 s; then the elbow comes back to the side in 0.7 s. The trunk leans after the arm by a few centimetres.
 
+One cast every 0.12 s (watched 2026-12-31), for the arms:
+- TSUUmWgg2oA 42.05 to 43.98 s: up from the reel to the top right corner in 0.25 s, the hand out of the picture 0.4 s, the left on the butt before the hand is up; forward over the top, the hand at a fifth of the picture's height from the top at 42.69, both arms stretched, at two fifths by 43.08; it stays there 0.8 s; the left opens at 43.85 and goes to the crank with its palm to the eye.
+- xbeaWxipvXg 23.6 to 27.1 s, one hand: to the right edge in 0.5 s, only the butt in the picture from 24.4 to 25.2, back in at mid height at 25.4, sinks a little for 0.5 s; the left hand comes from the lower left at 26.7.
+
 ## Where the arms are in the picture (watched 2026-12-29: xbeaWxipvXg, HXFCV0S2PVQ, TSUUmWgg2oA; chest camera, wide lens)
 - Winding: left forearm in from the left edge at 5 to 20 degrees, right from the right edge at 25 to 35, wrists nearly straight.
 - Cast: the hand is out of the picture on the right for 1.1 s; the picture turns some 20 degrees left, starting 0.15 to 0.2 s before the hand comes.

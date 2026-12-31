@@ -45,6 +45,17 @@ public class Anchoring : Chore
         return at.y > -0.8f ? new Held() : new Held { down = true, rope = Mathf.Max(h.rope, Rope(-at.y)), at = at };
     });
 
+    const int Points = 25; // nine were a chain of straight pieces from the seat
+    static Material soaked;
+    /// Rope that hangs into the lake: Wet.hlsl darkens what is under the water and a hand's breadth over it.
+    public static Material InWater(Material dry)
+    {
+        if (soaked) return soaked;
+        soaked = new Material(dry);
+        soaked.SetFloat("_Thickness", 6.3f);
+        return soaked;
+    }
+
     /// Rope for half as much again as the depth and a little more.
     static float Rope(float depth) => depth * 1.5f + 2;
 
@@ -150,7 +161,7 @@ public class Anchoring : Chore
         if (!line)
         {
             line = new GameObject("Anchor rope").AddComponent<LineRenderer>();
-            (line.positionCount, line.widthMultiplier, line.sharedMaterial, line.shadowCastingMode) = (9, 0.018f, rope, UnityEngine.Rendering.ShadowCastingMode.Off);
+            (line.positionCount, line.widthMultiplier, line.sharedMaterial, line.shadowCastingMode) = (Points, 0.018f, InWater(rope), UnityEngine.Rendering.ShadowCastingMode.Off);
             if (stone) weight = Instantiate(stone).transform;
         }
         line.gameObject.SetActive(down);
@@ -177,12 +188,12 @@ public class Anchoring : Chore
         if (up && t >= Takes && t < Hauled)
         {
             var rail = boat.transform.TransformPoint(-0.73f, 0.35f, 0.37f); // over it and down to the stone
-            for (int i = 0; i < 9; i++) line.SetPosition(i, i < 5 ? Vector3.Lerp(bow, grip.position, i / 4f) + Vector3.down * (0.04f * i * (4 - i)) : Vector3.Lerp(rail, at + Vector3.up * Tie, (i - 5) / 3f));
+            for (int i = 0; i < Points; i++) line.SetPosition(i, i < 13 ? Vector3.Lerp(bow, grip.position, i / 12f) + Vector3.down * (0.64f * (i / 12f) * (1 - i / 12f)) : Vector3.Lerp(rail, at + Vector3.up * Tie, (i - 13) / (Points - 14f)));
             return;
         }
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < Points; i++)
         {
-            float s = i / 8f;
+            float s = i / (Points - 1f);
             line.SetPosition(i, Vector3.Lerp(bow, at + Vector3.up * Tie, s) + Vector3.down * (slack * 0.5f * 4 * s * (1 - s)));
         }
     }

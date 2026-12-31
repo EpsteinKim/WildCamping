@@ -327,6 +327,20 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The rings as they are seen while walking, 1280 x 720: six on each rod with the sun behind, then with the sun ahead, where they are in their own shade. Tools/unity.sh WalkCheck.RingsSeen "WALKED"
+    public static void RingsSeen()
+    {
+        Ready(10, 2);
+        (W, H) = (1280, 720);
+        Keep("rod", "slept"); Gear.Restore(null);
+        Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어", "rain", "water 개울 굽이", "old 산천어", "spate" }); while (Gear.Next(Gear.Thing.Rings) != null) Gear.Made(Gear.Thing.Rings);
+        Call(angler, "ShowGear");
+        var fire = camper.fire.transform.position; var sun = Vector3.ProjectOnPlane(Day.ToSun(Day.Clock), Vector3.up).normalized;
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            foreach (var (name, to) in new[] { ("sun", -sun), ("shade", sun) }) { angler.TakeUp(way, true); var at = fire + to * 4; Stand(at, at + to * 8); Play(3); Shot($"{way}-{name}"); }
+        Deeds.Restore(null); Gear.Restore(null); Close();
+    }
+
     /// The rings of thread (Deeds): the third being wound, six on each rod in the hand at noon, one bent by a fish's weight, by lamplight, and the gear page. Tools/unity.sh WalkCheck.Ringed "WALKED"
     public static void Ringed()
     {

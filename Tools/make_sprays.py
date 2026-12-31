@@ -23,7 +23,6 @@ scene = bpy.context.scene
 
 # ---- what is laid: (picture, foot, tip, half width) in pixels from the upper left
 NEEDLES = [((1143, 465), (1155, 205), 52), ((1668, 530), (1705, 95), 50), ((990, 1385), (1300, 1085), 48), ((972, 1150), (1025, 840), 45), ((1640, 1520), (1925, 1305), 45), ((1585, 1610), (1325, 1350), 48), ((1625, 1360), (1715, 970), 50), ((1650, 530), (1355, 345), 48)]
-SPRIGS = [((988, 1585), (1000, 830), 335), ((1655, 750), (1660, 90), 300), ((1616, 1695), (1640, 930), 330), ((625, 635), (620, 95), 245)]
 BERRY = [((204, 383), (381, 101), 71), ((390, 440), (372, 698), 100), ((153, 600), (152, 1000), 138)]  # sprigs of the camp's bilberry
 PICS = {'bilberry': tuple(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/Assets/Art/Camp/bilberry_' + end for end in ('d.png', 'n.jpg'))}
 def leaf(l, t, r, b): return (((l + r) / 2, b), ((l + r) / 2, t), (r - l) / 2)
@@ -71,12 +70,15 @@ def needles(at, way, long, z, tone, wide=.046, pitch=0.):
         end = i == n - 1; l = long / n * (1.15 if end else 1.55)
         lay('twig').card(p, w, l, wide * U(.9, 1.25), pick(NEEDLES), (2048, 2048), z + U(-.004, .008), U(-.4, .4), pitch, tone=tone * U(.85, 1.12) * (1.2 if end else 1))
         w += U(-.06, .06); p = p + np.array([math.cos(w), math.sin(w)]) * long / n; z += pitch * long / n; pts.append((*p, z - .006))
-    W.wood(pts, .003, .0015, .8)
+    lay('stalk').wood([(a, b, c + .009) for a, b, c in pts], .0024, .0012, .6)  # its red-brown bark shows between the needles
 
 def sprig(at, way, long, z, tone):
-    """A whole scanned sprig, as long as asked for: 33 cm in life."""
-    s = pick(SPRIGS); tall = math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1])
-    lay('twig').card(at, way, long, long * 2 * s[2] / tall * (1 if rng.random() < .5 else -1), s, (2048, 2048), z, U(-.3, .3), tone=tone * U(.85, 1.15))
+    """A twig and its side shoots, each a brush of its own with dark between: whole scanned sprigs, shrunk to fit, had needles of 5 mm and looked like cypress. A little narrower than life (4.5 cm): on trees half their model's size wider ones looked like cypress again."""
+    needles(at, way, long, z, tone, .040); p, t, side = np.array(at, float), .12, 1 if rng.random() < .5 else -1
+    while t < .8:
+        l = long * U(.38, .55) * (1.1 - t)
+        if l > .035: needles(p + np.array([math.cos(way), math.sin(way)]) * long * t, way + side * U(.7, .95), l, z - U(.004, .02), tone * U(.8, 1.05), .034)
+        side = -side; t += .040 / long * U(.8, 1.2)
 
 def bough(x, y, long, wide, sparse, bare=.10, z=0.):
     """A main axis with side branches on both sides that carry their own; the oldest wood at the foot is bare."""
@@ -104,8 +106,8 @@ def curtain(x, y, long, deep, sparse):
     """Seen from the side: a branch along the top with twigs that hang from it."""
     W.wood([(x + long * i / 24, y - .02 * math.sin(i / 24 * 3), 0) for i in range(25)], .009, .004)
     for k in range(int(long / .1)): needles((x + k * .1, y - .01), U(-.05, .05), .1, .012, .9)
-    t = .02
-    while t < .98:
+    t = .05
+    while t < .95:  # nearer the tile's edges the side shoots were cut off straight
         if rng.random() > sparse:
             l = deep * (.35 + .65 * rng.random() ** .7) * (1 - .5 * t ** 3) * min(1, .4 + t * 3); w = -math.pi / 2 + U(-.10, .20); q = np.array([x + long * t, y - .01]); z = U(-.05, .04); tone = .62 + .4 * rng.random(); far = 0
             while far < l:
@@ -184,14 +186,14 @@ def leafy(x, y, long, wide, leaves, name, size, leaf_long, ratio, gap, hang):
 
 for name, (l, b, w, h) in tiles.items():
     x, y, w, h = l * metres, b * metres, w * metres, h * metres; mid = y + h / 2
-    if name.startswith('bough'): bough(x, mid, w * .94, h * .44, (.06, .02, .30)[int(name[-1])])
+    if name.startswith('bough'): bough(x, mid, w * .94, h * .38, (.06, .02, .30)[int(name[-1])])
     elif name.startswith('curtain'): curtain(x + .02, y + h - .07, w * .95, h * .82, (.05, .3)[int(name[-1])])
     elif name.startswith('young') or name == 'leader':
         if name == 'young0': dead(x, mid, 1.8, 1); lays.pop('grey')  # drawn for nothing: the sprays after it keep the chance they were made with
         young(x, y, w, h, 40 + len(name) + ord(name[-1]))
     elif name.startswith('bush'): bush(x, y, w, h, int(name[-1]))
     elif name == 'dead0': brittle(x, mid, w * .95, h * .94, 12)
-    elif name.startswith('spray'): bough(x, mid, w * .92, h * .40, .05, .08)
+    elif name.startswith('spray'): bough(x, mid, w * .92, h * .36, .05, .08)
     elif name == 'top':
         # The leader stands up with whorls of short shoots, seen from the side, foot at the left.
         needles((x + .01, mid), 0, w * .92, .02, 1.05)
@@ -223,10 +225,8 @@ for n, l in lays.items():
     if l.v: l.make(n, material(n))
 print('SPRAYS', kind, {n: len(l.f) for n, l in lays.items()})
 
-scene.render.engine = 'CYCLES'; c = scene.cycles; c.samples = 96; c.transparent_max_bounces = 48; c.max_bounces = 2; c.use_denoising = False; c.pixel_filter_type = 'GAUSSIAN'; c.filter_width = 1.2
-prefs = bpy.context.preferences.addons['cycles'].preferences
-try: prefs.compute_device_type = 'METAL'; prefs.get_devices(); [setattr(d, 'use', True) for d in prefs.devices]; c.device = 'GPU'
-except Exception as e: print('no GPU', e)
+scene.render.engine = 'CYCLES'; c = scene.cycles; c.samples = 96; c.transparent_max_bounces = 48; c.max_bounces = 2; c.use_denoising = False; c.pixel_filter_type = 'GAUSSIAN'; c.filter_width = .9 if kind == 'spruce' else 1.2
+c.device = 'CPU'  # on the graphics card it took 7 GB and was stopped for memory (2026-12-31)
 scene.world = bpy.data.worlds.new('w'); scene.world.use_nodes = True
 scene.render.film_transparent = True; scene.view_settings.view_transform = 'Raw'
 scene.render.image_settings.file_format = 'OPEN_EXR'; scene.render.image_settings.color_mode = 'RGBA'; scene.render.image_settings.color_depth = '32'
@@ -239,8 +239,12 @@ def shot(what):
     i = bpy.data.images.load(scene.render.filepath); a = np.empty(len(i.pixels), np.float32); i.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4); a[..., :3] /= np.maximum(a[..., 3:], 1e-4); return a
 bare, lit, facing = shot('bare'), shot('lit'), shot('facing')
 seen = bare[..., 3] > .4
-light = lit[..., :3].mean(-1); light = np.clip(1 + (light / light[seen].mean() - 1) * (1.8 if kind == 'spruce' else 1), .14, 1.9)  # deep in a spruce's bough it is nearly black
-colour = bare[..., :3] * light[..., None]
+light = lit[..., :3].mean(-1); light /= light[seen].mean(); old = np.clip(1 + (light - 1) * (1.8 if kind == 'spruce' else 1), .14, 1.9)
+colour = bare[..., :3] * old[..., None]
+if kind == 'spruce':  # deep in a spruce's bough it is nearly black, and each shoot stands out from the dark; on the whole of the colour the trees and their far cards were set to (linear)
+    firs = seen.copy(); firs[:SIZE // 4, SIZE * 3 // 4:] = False  # not the bilberry
+    deep = bare[..., :3] * np.clip(1 + (light - 1) * 2.2, .10, 2.6)[..., None]; colour[firs] = deep[firs] * (np.array([.051, .0795, .0198]) / deep[firs].mean(0))
+    colour = np.minimum(colour, np.percentile(colour[firs], 99.7, axis=0))  # lone pixels at the needles' edges glared
 colour = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-9) ** (1 / 2.4) - .055)
 def save(name, a, fmt):
     j = bpy.data.images.new(name, SIZE, SIZE, alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); j.file_format = fmt; j.filepath_raw = f'{out}/{name}'; j.save(quality=93) if fmt == 'JPEG' else j.save()

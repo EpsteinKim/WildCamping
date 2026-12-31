@@ -50,12 +50,13 @@ public class StewSim
 
     public bool Edible => water > 0.02f && pieces.TrueForAll(p => p.cooked >= (p.food == Food.Fish ? 0.8f : 0.3f)) && !Plain;
 
-    /// Tops it up with cold water.
-    public void Fill()
+    /// Tops it up with cold water, to the brim or so far.
+    public void Fill(float to = 1)
     {
-        temperature = Mathf.Lerp(Air, temperature, water);
-        Thin(water);
-        water = 1;
+        if (to <= water) return;
+        temperature = Mathf.Lerp(Air, temperature, water / to);
+        Thin(water / to);
+        water = to;
     }
 
     void Thin(float share) { for (int i = 0; i < flavour.Length; i++) flavour[i] *= share; }

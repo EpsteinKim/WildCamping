@@ -99,6 +99,9 @@ public class Trader : Chore
     /// Of itself, for time stands still while the list lies open and that is when the trader nods.
     void LateUpdate()
     {
+        // The other device was taken up while the list lies open: its words name that one's keys.
+        if (!Frame.Laid) redraw = null;
+        else if (redraw != null && padded != Controls.PadLast) redraw();
         if (!eye || !head || !boat.gameObject.activeSelf || // no eye before Begin
              Time.timeScale == 0 && !Frame.Laid) return;
         Look(Time.unscaledTime, Mathf.Min(Time.unscaledDeltaTime, 0.1f));
@@ -182,6 +185,9 @@ public class Trader : Chore
         }
     }
 
+    System.Action redraw;
+    bool padded;
+
     static bool Closed(string word) => (word[^1] - '가') % 28 != 0;
 
     /// `giving`: what one has brought, else what lies in the boat. `news`: what has just been done, in the place of the word on how it goes.
@@ -189,8 +195,10 @@ public class Trader : Chore
 
     public Page Draw(VisualElement root, bool giving, string news = null, int at = 0)
     {
+        padded = Controls.PadLast;
         Hint.First("trader"); // the corner sends nobody here again (Goals)
         Page page = null;
+        redraw = () => Open(giving, news, page.At);
         var lines = new List<Page.Line>();
         void Turn() => Open(!giving);
         if (giving)

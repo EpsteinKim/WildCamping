@@ -108,6 +108,8 @@ public class Camper : MonoBehaviour
     static readonly int DimId = Shader.PropertyToID("_Dim"), EatenFarId = Shader.PropertyToID("_EatenFar");
     bool wisps; // the fish on the stick's form as it cooks
     OnStick roast;
+    CampWeather weather;
+    float damp; // of the log in the hands
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
     Flask flask;
@@ -180,6 +182,7 @@ public class Camper : MonoBehaviour
         if (!GetComponent<Workbench>()) gameObject.AddComponent<Workbench>(); // nor this
         if (!GetComponent<PrintLine>()) gameObject.AddComponent<PrintLine>(); // nor this
         Drying.Smoker(this); // as the trap
+        if (!TryGetComponent(out weather)) weather = gameObject.AddComponent<CampWeather>(); // nor this; last, so that everything else is asked first
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
@@ -309,7 +312,7 @@ public class Camper : MonoBehaviour
             CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? rested != null ? "E  불 붙이기. 불이 붙으면 굽던 물고기를 마저 굽습니다" : "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
             CampSpot.Kind.Fire when fire.Sim.Low => (Bare ? "장작이 거의 다 탔습니다. 도끼로 통나무를 쪼개 넣으세요" : "장작이 거의 다 탔습니다. 장작더미에서 가져와 넣으세요") + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
             CampSpot.Kind.Fire when bag.Count > 0 => Roasting,
-            CampSpot.Kind.Wood => !Wood(spot) ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
+            CampSpot.Kind.Wood => !Wood(spot) ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : weather && weather.Wet > 0.3f && spot.transform == woodpile ? "E  젖은 장작 들기" : "E  장작 들기",
             CampSpot.Kind.Seat => Chilly && (fire.transform.position - spot.transform.position).sqrMagnitude < 9 ? "E  앉기. 앉으면 불에 손을 녹입니다" : "E  앉기",
             _ => seat ? "E  일어나기" : "",
         };
@@ -354,7 +357,12 @@ public class Camper : MonoBehaviour
         }
         else if (log)
         {
-            if (kind == CampSpot.Kind.Fire) { if (fire.Feed(log)) (log, given) = (null, 0.2f); }
+            if (kind == CampSpot.Kind.Fire) { if (fire.Feed(log))
+                {
+                    (log, given, fire.Sim.Logs[^1].Wet) = (null, 0.2f, damp);
+                    if (damp > 0.3f) Hint.Say(fire.Sim.Lit ? "비에 젖은 장작이다. 연기를 내며 마르고 나면 천천히 붙는다" : "비에 젖은 장작이다. 마른 가지를 주워 와 E로 불을 붙이면 연기를 내며 천천히 붙는다");
+                }
+            }
             else PutBack();
         }
         else if (kind == CampSpot.Kind.Fire && !fire.Sim.Lit)
@@ -397,6 +405,8 @@ public class Camper : MonoBehaviour
 
     void TakeLog(Transform from)
     {
+        damp = from.parent == woodpile && weather ? weather.Wet : 0;
+        if (weather) weather.Shade(true); // in the hand it casts one again; the rest once it is covered anew
         log = Instantiate(from.gameObject, from.position, from.rotation).transform;
         if (log.TryGetComponent(out CampSpot own)) own.enabled = false; // in the hand it is nothing to look for (Guide)
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;

@@ -109,6 +109,8 @@ public class Day : MonoBehaviour
     // Not from Start(), because that name is taken by the hour the game starts at.
     void OnEnable() => Save.Part("day", () => clock, hours => { skipLeft = 0; Show(double.IsFinite(hours) && hours >= 0 ? hours : Start); });
 
+    float pageSince; // when the page by night was opened
+
     void Update()
     {
         double now = clock + Time.deltaTime * 24 / (Minutes * 60);
@@ -208,8 +210,10 @@ public class Day : MonoBehaviour
         // Nor does the eye close for a low sun before it: the pale yellow round it sank to brown, and the land to black.
         // Under a low sun nothing burns, and held it would leave them in the dark.
         // Over a page by night it stands still both ways: it closed for the paper, and the camp round it went black.
+        // But for the first two seconds it may still open: opened straight after a bright sky, all round the page stayed black until it was shut.
         bool page = IsNight && Journal.Reading;
-        exposure.adaptationSpeedLightToDark.Override(page ? 0.001f : angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
+        if (!page) pageSince = Time.time;
+        exposure.adaptationSpeedLightToDark.Override(page && Time.time - pageSince > 2 ? 0.001f : angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         exposure.adaptationSpeedDarkToLight.Override(page ? 0.001f : toLight);
         // With no moon, or one that stands behind the mountains, as under closed cloud: the way, the water's edge and the float must still be found.
         float moonless = 1 - Ease(2, 15, Altitude(toMoon)) * Ease(0, 0.3f, lit);

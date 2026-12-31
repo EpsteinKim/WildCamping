@@ -11,6 +11,8 @@ public class Camper : MonoBehaviour
     public Campfire fire;
     public Terrain ground;
     public Transform woodpile;
+    public Mesh[] cobbles; // that hold the tarpaulin over it (CampBuilder.Strewn)
+    public Material cobbled;
     public GameObject stickShape;
     /// How each kind lies on the stick; whatever is not listed looks like the first.
     public OnStick[] roasts;
@@ -406,7 +408,7 @@ public class Camper : MonoBehaviour
     void TakeLog(Transform from)
     {
         damp = from.parent == woodpile && weather ? weather.Wet : 0;
-        if (weather) weather.Shade(true); // in the hand it casts one again; the rest once it is covered anew
+        if (weather) weather.TurnBack(); // before the log is copied: in the hand it casts a shadow again
         log = Instantiate(from.gameObject, from.position, from.rotation).transform;
         if (log.TryGetComponent(out CampSpot own)) own.enabled = false; // in the hand it is nothing to look for (Guide)
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;

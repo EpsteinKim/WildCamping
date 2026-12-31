@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -199,6 +199,40 @@ public static partial class CampLifePlay
         {
             Expect(Gear.Level(Gear.Thing.Rings) == 2 && string.Join("|", Deeds.Wound) == "spate|water 개울 굽이", "as they were left: " + string.Join("|", Deeds.Wound));
             yield return OnTheRods("rings2");
+        }
+
+        /// A fly after the day's fish (FlyBook), on two evenings, tied at the bench with the keys: the second of the same insect takes the first one's place on the wheel, and the notebook keeps both.
+        IEnumerator TiedAfter()
+        {
+            var (bench, tying, angler, pouch) = (On<Workbench>(), On<Tying>(), On<Angler>(), On<Pouch>());
+            var (stand, round) = AtBench();
+            if (stand == Vector3.zero) yield break;
+            var days = Enumerable.Range(10, 80).Where(d => Hatches.Now(d * 24 + 18.5, Weather.At(d * 24 + 18.5).Rain) == Insect.Midge).Take(2).ToArray();
+            for (int n = 0; n < 2; n++)
+            {
+                FindAnyObjectByType<Day>().Show(days[n] * 24 + 19.6f); yield return Wait(1);
+                if (n > 0) Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.5f, hours = days[n] * 24 + 5.8, where = "개울", reach = Beats.Bend, by = "tied:0:0.7:0" });
+                Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = days[n] * 24 + 18.4, where = "개울", reach = Beats.Bend, by = "fly:1" });
+                pouch.Put(Food.Feather); pouch.Put(Food.Hair);
+                yield return Row(stand, round, "Fly", Recipes.Group.Bait);
+                if (!bench.Open) yield break;
+                Log($"row: {bench.Board.Picked?.gain}");
+                yield return Press(Key.E); yield return Wait(2);
+                Expect(tying.Busy, "the hands begin: " + tying.Offer(null));
+                yield return Shot($"flybook-{n}-vice"); yield return Wait(2);
+                yield return Press(Key.E); yield return Wait(1);
+                Expect(FlyBook.All.Count == n + 1 && angler.Tied.Count == 1 && angler.FlyName == FlyBook.Name(FlyBook.All[n]), $"{FlyBook.All.Count} in the book, {angler.Tied.Count} on the wheel, on the line {angler.FlyName}");
+            }
+            Log(FlyBook.Story(Openings.Midge, Angler.Catches));
+            yield return Press(Key.N); yield return Wait(2); yield return Shot("flybook-days"); yield return Press(Key.N); yield return Wait(1);
+            Save.Write();
+        }
+
+        IEnumerator TiedAgain()
+        {
+            var angler = On<Angler>();
+            Expect(FlyBook.All.Count == 2 && angler.Tied.Count == 1 && angler.FlyName == FlyBook.Name(FlyBook.All[1]) && FlyBook.Of(0, Angler.Catches).Count == 1, $"as they were left: {FlyBook.All.Count}, {angler.FlyName}");
+            yield return Shot("flybook2-hand");
         }
 
         /// One of the two old fish as a wish (Elders): seen on the third evening, looked for on the fourth, frightened, lost on the seventh, tried again on the ninth. The corner and the notebook each time.

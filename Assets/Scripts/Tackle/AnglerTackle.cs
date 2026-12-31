@@ -454,6 +454,7 @@ public partial class Angler
     void MakeTackle()
     {
         Save.Part("tied flies", () => Tied, list => { Tied.Clear(); if (list != null) Tied.AddRange(list); }); // before the fly on the line, which may be one of them
+        KeepNotes();
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("nymph", () => Nymph, on => { Nymph = on; if (on) LookNymph(); });
         Save.Part("other lures", () => others, n => { others = n; PaintLures(); });
@@ -976,12 +977,12 @@ public partial class Angler
     /// How the fly on the line is dressed.
     public Dressing Dressed => Pattern < Hatches.Patterns.Length ? Hatches.Patterns[Pattern] : new Dressing(Tied[Pattern - 3].x, Tied[Pattern - 3].y);
     /// Its name, for hints and the notebook.
-    public string FlyName => Nymph && !Larva ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
+    public string FlyName => Nymph && !Larva ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : TiedName(Pattern - 3);
     /// The nymph's look on the line, and the tuft of yarn above it.
     void LookNymph()
     {
         if (!flyFeather) return;
-        flyFeather.SetColor("_BaseColor", Larva ? Shade(Hatches.Larva) : new Color(0.3f, 0.25f, 0.13f)); // hare's ear
+        flyFeather.SetColor("_BaseColor", Larva ? TiedTint(Pattern - 3) ?? Shade(Hatches.Larva) : new Color(0.3f, 0.25f, 0.13f)); // hare's ear
         fly.localScale = Vector3.one * (Larva ? Dressed.size : 1);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == (Larva ? Sunk : Sunk + 1));
     }
@@ -1005,17 +1006,20 @@ public partial class Angler
     static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.shade == Hatches.Larva ? Sunk : d.shade == Hatches.Moth ? 3 : d.shade == Hatches.Caddis ? 4 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
 
     /// A fly as dressed, for the vice and the pouch: a copy of the one on the line with its own paint, its size and look.
-    public Transform FlyCopy(Dressing d, Transform parent)
+    public Transform FlyCopy(Dressing d, Transform parent, Color? tint = null)
     {
         var copy = Instantiate(fly, parent, false);
         copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         copy.gameObject.SetActive(true);
         // One for each shade: the pouch lays its flies out anew every time it is opened.
-        if (!feathers.TryGetValue(d.shade, out var paint))
+        var colour = tint ?? Shade(d.shade);
+        if (!feathers.TryGetValue(colour, out var paint))
         {
-            feathers[d.shade] = paint = new Material(flyFeather);
-            paint.SetColor("_BaseColor", Shade(d.shade));
+            feathers[colour] = paint = new Material(flyFeather);
+            paint.SetColor("_BaseColor", colour);
         }
+        // Held before the fire it is always seen against the light, and its colour is what it was tied for: after sunset a little of it shines by itself, as in the light of the flames.
+        if (tint != null) { paint.SetFloat("_EmissiveExposureWeight", 0); paint.SetColor("_EmissiveColor", colour.linear * new Color(0.6f, 0.33f, 0.15f) * Mathf.InverseLerp(0.12f, 0, Day.ToSun(Day.Clock).y)); }
         // White enough to be found on the water, before the eyes the wing was a cut of paper: there a duller feather, whose fibres are seen.
         if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_BaseColor", new Color(0.84f, 0.83f, 0.81f)); wingNear.SetColor("_EmissiveColor", Color.black); }
         foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m == wingLook ? wingNear : m);
@@ -1036,7 +1040,7 @@ public partial class Angler
     /// The feather's colour for a shade, the box's three exactly as before.
     public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.4f, 0.37f, 0.29f) : shade == Hatches.Caddis ? new(0.25f, 0.16f, 0.09f) : shade == Hatches.Moth ? new(0.78f, 0.76f, 0.71f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
-    readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
+    readonly System.Collections.Generic.Dictionary<Color, Material> feathers = new();
     Pouch pouch;
     bool wrongFly, jigging;
     /// The box's fly like what hatches now, by the name the wheel says.
@@ -1053,7 +1057,7 @@ public partial class Angler
         Pattern = (pattern % all + all) % all;
         Nymph = Pattern >= 3 && Dressed.shade == Hatches.Larva; // else a fly tied on takes the nymph's place
         if (!flyFeather) return;
-        flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => Shade(Dressed.shade) });
+        flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => TiedTint(Pattern - 3) ?? Shade(Dressed.shade) });
         fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, 0 => 1, _ => Dressed.size });
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == LookOf(Dressed, Pattern < 3));
     }

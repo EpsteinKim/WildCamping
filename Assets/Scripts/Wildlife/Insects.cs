@@ -57,6 +57,7 @@ public class Midges : Creature
         var box = new Bounds();
         for (int c = 0; c < Clouds; c++)
         {
+            told[c] &= hour > 0; // the next flight is met anew, or the notebook has a hatch on the first day only
             bool byLamp = lamp != null && c == 0;
             float away = Flat(middle[c], w.Feet), much = byLamp ? 0.22f : hour;
             // Without the sun on them they are seen only before the sky, as one finds them in life: one that has a hill behind it is let go, and another dances where none is.

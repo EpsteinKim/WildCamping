@@ -216,17 +216,18 @@ public static partial class CampLifePlay
             }
             Expect(stand != Vector3.zero, "there is a beach before deep water");
             if (stand == Vector3.zero) yield break;
+            angler.bot = true;
             foreach (float hour in new[] { 12.5f, 19.6f, 22.5f })
             {
                 day.Show(24 + hour); yield return Go(stand, water); yield return Wait(6); // the eye gets used to the leap
                 angler.Hold = true; yield return Wait(0.8f); angler.Hold = false;
                 yield return Wait(6);
                 var bobber = Of<Transform>(angler, "bobber");
-                Expect(angler.Sim.Fish != FishState.Landed && Mathf.Abs(bobber.position.y) < 0.4f, $"{hour}: the float lies {Vector3.Distance(bobber.position, stand):0.0} m off");
+                Expect(angler.Sim.Fish != FishState.Landed && Mathf.Abs(bobber.position.y) < 0.4f && Vector3.Distance(bobber.position, stand) > 7, $"{hour}: the float lies {Vector3.Distance(bobber.position, stand):0.0} m off");
                 yield return Shot($"afloat-{hour}");
                 Look(bobber.position); yield return Big($"afloat-{hour}-big", 1);
-                for (float t = 0; bobber.position.y < 0.6f && t < 25; t += Time.deltaTime) { angler.Hold = true; yield return null; } // wound in
-                angler.Hold = false; yield return Wait(2);
+                for (float t = 0; bobber.position.y < 0.6f && t < 25; t += Time.deltaTime) { angler.Reel = true; yield return null; } // wound in
+                angler.Reel = false; yield return Wait(2);
             }
         }
 

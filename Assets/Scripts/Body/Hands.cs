@@ -97,7 +97,7 @@ public class Hands : MonoBehaviour
                     held.Place(side, holding);
                     if (held.Turns > 0) Turn(holding, held.Middle, held.Along, side, held.Turns);
                     // A hand that reaches for something comes from beside the hip, as fast as people do (Tools/hands/mocap.py), and closes as it arrives.
-                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + ahead * hip, holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
+                    if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + ahead * (held.From ?? hip), holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Arrived / 0.75f, 0.924f)));
                     if (passes)
                     {
                         leaving[i].Set(freed[i]);

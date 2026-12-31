@@ -136,6 +136,7 @@ public class Printing : Handwork
         sheet = Grid(Nx, Ny, (u, v) => new Vector3((u - 0.5f) * length, 0, (v - 0.5f) * wide));
         sheet.MarkDynamic();
         cloth = Lies("Cloth", sheet, skin);
+        Limp();
         Lay(1);
         yield return 0;
 
@@ -170,6 +171,20 @@ public class Printing : Handwork
         var part = Part(name, mesh, of);
         part.SetParent(frame, false);
         return part;
+    }
+
+    /// Only a skinned mesh remembers where each point of it was a frame ago. Drawn as a stiff thing the moving cloth left pale and dark streaks behind it on the canvas.
+    void Limp()
+    {
+        Bounce.Off(cloth);
+        var stiff = cloth.GetComponent<MeshRenderer>();
+        stiff.enabled = false;
+        Object.DestroyImmediate(stiff);
+        (sheet.boneWeights, sheet.bindposes) = (System.Array.ConvertAll(at, _ => new BoneWeight { weight0 = 1 }), new[] { Matrix4x4.identity });
+        var limp = cloth.gameObject.AddComponent<SkinnedMeshRenderer>();
+        (limp.sharedMesh, limp.sharedMaterial, limp.bones, limp.rootBone, limp.shadowCastingMode) = (sheet, skin, new[] { cloth }, cloth, UnityEngine.Rendering.ShadowCastingMode.Off);
+        limp.localBounds = new Bounds(Vector3.zero, Vector3.one * (2 * length)); // it does not follow the points by itself
+        Bounce.On(cloth);
     }
 
     /// The kept fish itself on its side, and how high the cloth will lie over it.

@@ -86,6 +86,9 @@ public class PrintLine : MonoBehaviour
         cloth.SetTexture("_BaseColorMap", null);
         cloth.SetColor("_BaseColor", Cotton); // until it is drawn
         cloth.SetTexture("_NormalMap", camp.TryGetValue("linen", out var linen) ? linen.GetTexture("_NormalMap") : null); // the tent's has its seams
+        // The tent's other two pictures have its seams and stains too: only what they are on the whole. Taking them out would ask for a shader the built game has not.
+        cloth.SetVector("_ThicknessRemap", new Vector4(0.55f, 0.55f));
+        foreach (var (of, all) in new[] { ("_SmoothnessRemap", 0.155f), ("_AORemap", 1), ("_MetallicRemap", 0) }) { cloth.SetFloat(of + "Min", all); cloth.SetFloat(of + "Max", all); }
         cloth.SetTextureScale("_DetailMap", new Vector2(50, 28));
         cloth.SetFloat("_Thickness", 0.25f); // for Wet.hlsl: takes back all of the raised evening sky, or it glows at dusk; and the ink's paler back
         return cloth;

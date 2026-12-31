@@ -27,6 +27,13 @@ float ByTheFire(float3 at, float4 hearth, float pale)
     return 1 / (1 + max(0, pale * lux * INV_PI * GetCurrentExposureMultiplier() - 0.15) / 0.3);
 }
 
+// Logs, their wall and the stones: by one paleness for the whole thing, so that its grain and relief stay as they are; by each point's own colour bark became smooth boards. Its number was found on pictures. Not what lies in the fire.
+// Not less light instead: whatever is taken from the fire's level light the skin of the hands loses too, and only the red that comes through it stays.
+float Dimmed(float3 at, float4 hearth, float pale, float from = 0.6)
+{
+    return lerp(1, ByTheFire(at, hearth, pale), smoothstep(from, from + 0.2, length(at.xz - hearth.xz)));
+}
+
 // Leaves x of the skin and y of what it mirrors: with the 4 % of any rough thing left, black soot was white over the flames; with none of it, poles three metres off were black.
 void Hold(inout SurfaceData s, float2 held)
 {

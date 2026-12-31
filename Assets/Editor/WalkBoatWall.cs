@@ -403,14 +403,17 @@ public static partial class WalkCheck
     public static void StoolSleeves()
     {
         Ready(12, 0);
-        (W, H) = (1280, 720);
+        (W, H) = (1600, 900);
         Call(player.GetComponent<Pouch>(), "Awake");
         var stool = player.GetComponent<Stool>();
         typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
         var arms = (Arm[])Of(hands, "arms"); var wanted = new HandPose();
+        var pile = player.GetComponent<Chopper>().rounds;
+        // How deep the middle of the sleeve, 4.5 cm thick, is in one of the rounds that lie there; under 0 clear of them.
+        float Within(Vector3 p) => pile.Cast<Transform>().Where(r => r.gameObject.activeSelf).Select(r => { var q = Quaternion.Inverse(r.rotation) * (p - r.position); return Mathf.Min(Stool.Wide + 0.045f - new Vector2(q.x, q.y).magnitude, Stool.Tall / 2 + 0.045f - Mathf.Abs(q.z)); }).DefaultIfEmpty(-1).Max();
         void Watch(string name, float seconds, float down, params float[] when)
         {
-            int n = 0, seen = 0, off = 0, frames = 0; float worst = 0; string where = "", ends = "";
+            int n = 0, seen = 0, off = 0, frames = 0, held = 0; float worst = 0, deep = -1, bump = -1, bumped = 0; string where = "", ends = "", each = "", sleeve = "";
             for (float t = 0; t < seconds;)
             {
                 Play(Dt * 0.5f); t += Dt; frames++;
@@ -420,29 +423,33 @@ public static partial class WalkCheck
                     if (!arms[h].gameObject.activeInHierarchy) continue;
                     var ball = ((Transform)Of(arms[h], "ball")).position; var v = cam.WorldToViewportPoint(ball); float r = 0.059f / Mathf.Max(0.05f, v.z) / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
                     if (v.z > 0 && v.y > -r && v.y < 1 + r && v.x > -r * H / W && v.x < 1 + r * H / W) { seen++; if (ends.Length < 120) ends += $" {(h == 0 ? "left" : "right")} {t:0.00}"; }
-                    if (stool.Busy && camper.Held[h] is { Closed: >= 0.49f } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
+                    if (stool.Busy && camper.Held[h] is { Arrived: >= 0.75f } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
                     {
+                        held++;
                         hold.Place(h * 2 - 1, wanted);
                         float gap = Vector3.Distance(wanted.Wrist, ((Transform)Of(arms[h], "hand")).position);
-                        if (gap > 0.02f) off++;
+                        if (gap > 0.01f) { off++; if (off % 6 == 1) each += $" {(h == 0 ? 'l' : 'r')}{t:0.00}:{gap * 100:0.0}"; }
                         if (gap > worst) (worst, where) = (gap, $"{(h == 0 ? "left" : "right")} at {t:0.00}, pitch {walker.Pitch:0}");
                     }
+                    Vector3 elbow = ((Transform)Of(arms[h], "fore")).position, wrist = ((Transform)Of(arms[h], "hand")).position;
+                    for (int k = 0; k <= 16; k++) if (Within(k < 8 ? Vector3.Lerp(ball, elbow, k / 8f) : Vector3.Lerp(elbow, wrist, (k - 8) / 8f)) is var d && d > deep) (deep, sleeve) = (d, $"{(h == 0 ? "left" : "right")} at {t:0.00}, {k}/16 of the way to the hand");
                 }
+                if (Of(stool, "seat") is Transform foot && foot) for (int k = 0; k < 8; k++) if (Within(foot.TransformPoint(Quaternion.Euler(0, k * 45, 0) * Vector3.forward * Stool.Wide)) - 0.045f is var d && d > bump) (bump, bumped) = (d, t);
                 if (n < when.Length && t >= when[n]) Shot($"{name}-{n++}-{t:0.00}");
             }
-            Debug.Log($"WALK stool {name}: of {frames} frames an end in view in {seen}:{ends}; over 2 cm off in {off}, at most {worst * 100:0.0} cm, {where}; pitch {walker.Pitch:0}");
+            Debug.Log($"WALK stool {name}: of {frames} frames an end in view in {seen}:{ends}; of {held} holds over 1 cm off in {off}, at most {worst * 100:0.0} cm, {where}; pitch {walker.Pitch:0}; in the pile {deep * 100:0.0} cm, {sleeve}, the log's foot {bump * 100:0.0} cm at {bumped:0.00}; off{each}");
         }
         var fire = camper.fire.transform.position;
-        var pile = player.GetComponent<Chopper>().rounds.position;
+        var heap = pile.position;
         void Clear() { Stand(fire + new Vector3(3.2f, 0, -1.5f), fire + new Vector3(5, 0, -3)); }
         foreach (float down in new[] { 0, 78f })
         {
             string how = down > 0 ? "steep" : "plain";
-            if (!stool.There) { Stand(pile + (fire - pile).normalized * 1.3f, pile); Look(pile + Vector3.up * 0.1f); }
+            if (!stool.There) { Stand(heap + (fire - heap).normalized * 1.3f, heap); Look(heap + Vector3.up * 0.1f); }
             else { Look(stool.At); }
             Play(1);
             Call(stool, "Take");
-            Watch("lift-" + how, 2.4f, down, down > 0 ? new float[0] : new[] { 0.4f, 0.6f, 0.82f, 1.05f, 1.4f, 1.6f, 1.85f, 2.1f });
+            Watch("lift-" + how, 2.5f, down, down > 0 ? new[] { 1.2f } : new[] { 0.5f, 0.75f, 0.96f, 1f, 1.05f, 1.1f, 1.17f, 1.3f });
             if (down == 0) { Clear(); Play(1); }
             Watch("carry-" + how, 1.5f, down > 0 ? 80 : 25);
             if (down > 0) { walker.Pitch = 40; Play(0.6f); }
@@ -481,7 +488,7 @@ public static partial class WalkCheck
         foreach (var r in player.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = true; // no hands before it
         var lay = typeof(Printing).GetMethod("Lay", BindingFlags.NonPublic | BindingFlags.Instance);
         void Lay(float up) => lay.Invoke(work, new object[] { up });
-        var cloth = GameObject.Find("Cloth on the ground").transform.Find("Cloth").GetComponent<MeshRenderer>();
+        var cloth = GameObject.Find("Cloth on the ground").transform.Find("Cloth").GetComponent<Renderer>();
         var own = cloth.sharedMaterial;
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(W, H, TextureFormat.RGB24, false);

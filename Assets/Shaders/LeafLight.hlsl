@@ -23,9 +23,10 @@ float3 InTheCrown(float3 at, float3 normal)
     open = lerp(open, 0.6, far);
     // The ends of the boughs see the open sky and stay olive: as dark as within, a fir on the shore was a black cut-out in the rain (photographs under cloud: its middle 5 stops under the sky, the ends 3 to 4).
     // Within the wood (16 m around, Among.hlsl) the neighbours hide that sky: there the ends were half as bright again, a pale green wall towards evening.
+    // Hardly yellower than within: at 1.25 to 0.86 the ends had red to green .82, lime beside the photographs' .70 to .76 (young spruces under cloud, 2026-12-31).
     // Under a grey sky alone: towards a clear evening a fir that stands by itself was a mint green ghost.
     float tip = off > 9 || _Overcast <= 0 ? 0 : _Overcast * lerp(saturate((off - 0.6) / 1.2), 0.4, far) * saturate(1.3 - 2 * Among(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz, 3).y);
-    return lerp(1, lerp(0.65 * open * float3(1.15, 1, 1.08), lerp(0.6, 1.1, saturate(0.4 + normal.y)) * float3(1.25, 1.12, 0.86), tip), Veiled());
+    return lerp(1, lerp(0.65 * open * float3(1.15, 1, 1.08), lerp(0.6, 1.1, saturate(0.4 + normal.y)) * float3(1.13, 1.12, 1.0), tip), Veiled());
 }
 void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, BSDFData bsdfData, inout BuiltinData builtinData)
 {

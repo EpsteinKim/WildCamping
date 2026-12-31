@@ -437,7 +437,8 @@ public static partial class CampLifePlay
             for (float s = 0; !Of<bool>(w, "off") && s < 20; s += Time.deltaTime) yield return null;
             Expect(Of<bool>(w, "off"), $"the gust takes it at {Day.Clock:0.00}");
             yield return Film("weather-fly", 10, 0.4f);
-            for (float s = 0; !Said().lesson.Contains("장작 덮개") && s < 20; s += Time.deltaTime) yield return null;
+            Expect(!Said().lesson.Contains("장작 덮개"), "not explained while a goal is new");
+            yield return Rest("장작 덮개");
             Expect(Said().lesson.Contains("장작 덮개"), "the notice: " + Said().lesson);
             yield return Shot("weather-notice");
             Log($"it lies {(sheet.position - pile).magnitude:0.0} m off");
@@ -485,6 +486,17 @@ public static partial class CampLifePlay
             File.WriteAllText(Path.Combine(folder, "weather-left.txt"), $"{w.Wet:0.00} {sheet.position}");
         }
 
+        /// As if nothing new had come for some minutes, until `words` are explained.
+        IEnumerator Rest(string words)
+        {
+            for (float s = 0; !Said().lesson.Contains(words) && s < 20; s += Time.deltaTime)
+            {
+                Hint.Pass(Pace.Pause);
+                typeof(Guide).GetField("stood", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(On<Guide>(), Pace.Pause);
+                yield return null;
+            }
+        }
+
         IEnumerator Release(Key key) { yield return Wait(0.08f); down.Remove(key); Send(); }
 
         IEnumerator AfterRain()
@@ -507,6 +519,8 @@ public static partial class CampLifePlay
             day.Show(48 + 6.5); yield return Wait(2);
             var worms = forage.Around.Where(f => f.food == Food.Worm && !f.lid).OrderBy(f => (f.at - pile).sqrMagnitude).ToList();
             Expect(worms.Count > 0, $"the morning after: {worms.Count} worms");
+            yield return Rest("지렁이가 맨땅");
+            Expect(Said().lesson.Contains("지렁이가 맨땅"), "told once there is time: " + Said().lesson);
             for (int i = 0; i < worms.Count; i++) { yield return Go(worms[i].at + Vector3.back * 1.2f, worms[i].at); yield return Shot("weather-worm" + i); }
             if (worms.Count > 0)
             {

@@ -29,6 +29,7 @@ public class CampWeather : Chore
     Vector3[] shown, start, goal; // of the net: now, and from where to where it goes
     Transform[] stones = Array.Empty<Transform>();
     Chopper chopper;
+    Guide guide;
     Pot pot;
     Angler angler;
     readonly RaycastHit[] under = new RaycastHit[16];
@@ -47,6 +48,7 @@ public class CampWeather : Chore
     {
         base.Begin(owner);
         (pot, angler, chopper) = (FindAnyObjectByType<Pot>(), GetComponent<Angler>(), GetComponent<Chopper>());
+        guide = GetComponent<Guide>();
         if (sheet || !Pile || !StuffBox.Camp().TryGetValue("tarp", out var canvas)) return;
         casters = Array.FindAll(Pile.GetComponentsInChildren<Renderer>(true), r => r.shadowCastingMode == ShadowCastingMode.On);
         sheet = new GameObject("Tarpaulin over the wood", typeof(MeshFilter), typeof(MeshRenderer)).transform;
@@ -110,16 +112,16 @@ public class CampWeather : Chore
         if (way.sqrMagnitude > 25 * 25) return;
         if ((called -= Time.deltaTime) > 0 && off) Glow.Note("장작 덮개", sheet.position + Vector3.up * 0.1f, 0.7f, 0.5f, 0, Mathf.Clamp01(called));
         if (!Hint.Clear || Busy || angler && angler.Engaged) return;
-        if (tellOff && off)
+        if (tellOff && off && (!guide || guide.Settled || Weather.Now.Rain > 0.05f)) // when it rains on the wood it is time
         {
             tellOff = false;
             called = 25;
             Hint.Explain("바람에 장작 덮개가 날아갔습니다. 다가가 E로 집고, 장작더미를 보며 E로 덮으면 비에 장작이 젖지 않습니다");
         }
-        else if (tellPot && pot && pot.Sim.water > 0.15f)
+        else if (tellPot && pot && pot.Sim.water > 0.15f && pot.Sim.Plain && pot.Sim.temperature < 40 && (!guide || guide.Settled))
         {
             tellPot = false;
-            Hint.Explain("냄비에 빗물이 고였습니다. E로 들어 모닥불에 걸면 물을 뜨러 가지 않고도 끓일 수 있습니다");
+            Hint.While("rain water", "냄비에 빗물이 고였습니다. E로 들어 모닥불에 걸면 물을 뜨러 가지 않고도 끓일 수 있습니다");
         }
     }
 
@@ -349,6 +351,7 @@ public class CampWeather : Chore
                 at.y = Height(at);
                 if (at.y < WaterLevel.Still(at) + 0.4f || (at - fire).sqrMagnitude < 3 * 3 || Rain.Cover(at) > 0 || Physics.CheckBox(at + Vector3.up * 0.55f, new Vector3(0.8f, 0.4f, 0.8f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
                 (off, back, tellOff) = (true, false, true);
+                if (seen) called = 25; // named at once, explained when there is time
                 from = new(sheet.position + Vector3.up * 0.4f, sheet.rotation);
                 Lay(at, Pile.eulerAngles.y + 70 + turn);
                 to = new(sheet.position, sheet.rotation);

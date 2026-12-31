@@ -128,6 +128,7 @@ public class Making : Chore
             stuff.localScale *= 0.8f;
         }
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
+        Bounce.On(thing); Bounce.On(fingers); // in the light of the hands that hold them: by the raised sky of dusk the float glared white
         if (work != null) { thing.gameObject.SetActive(false); fingers.gameObject.SetActive(false); }
     }
 

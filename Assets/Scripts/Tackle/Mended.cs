@@ -64,10 +64,11 @@ public partial class Angler
         if (brassRing) brassRing.SetActive(Gear.Level(Gear.Thing.Reel) > 3);
     }
 
+    const float RingsApart = 0.027f; // from middle to middle: nearly as much bare blank as thread, or at arm's length they run together
     readonly List<GameObject> rings = new();
     string ringed = "";
     static readonly Material[] threads = new Material[3];
-    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.38f, 0.06f, 0.04f), Deeds.Dye.Green => new Color(0.05f, 0.23f, 0.26f), _ => new Color(0.66f, 0.55f, 0.36f) }, 0.55f);
+    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.62f, 0.07f, 0.045f), Deeds.Dye.Orange => new Color(0.78f, 0.42f, 0.03f), _ => new Color(0.86f, 0.83f, 0.74f) }, 0.12f);
 
     /// The rings of thread on every rod, from the grip on (Deeds): each on the bone it lies by, or it would stand off the blank when that bends.
     void ShowRings()
@@ -82,7 +83,7 @@ public partial class Angler
         foreach (var rod in models)
             for (int i = 0; i < wound.Count; i++)
             {
-                float at = rod.free + 0.016f + 0.017f * i;
+                float at = rod.free + 0.018f + RingsApart * i;
                 int bone = 2;
                 while (bone + 1 < rod.places.Length && Mathf.Abs(rod.places[bone + 1] - at) < Mathf.Abs(rod.places[bone] - at)) bone++;
                 float thick = Mathf.Lerp(rod.radii[bone], rod.radii[bone + 1], Mathf.InverseLerp(rod.places[bone], rod.places[bone + 1], at));
@@ -90,11 +91,11 @@ public partial class Angler
             }
     }
 
-    /// One centimetre of thread laid turn beside turn; the turns are a little coarser than real ones, or nothing of them is seen from the eye.
+    /// Fifteen millimetres of matt thread laid turn beside turn; the turns are a little coarser than real ones, or nothing of them is seen from the eye.
     static GameObject Ring(float at, float thick, Material skin, Transform on)
     {
         const int turns = 9;
-        const float half = 0.005f;
+        const float half = 0.0075f;
         var path = new Vector3[turns * 2 + 1];
         for (int i = 0; i < path.Length; i++) path[i] = Vector3.forward * (at + Mathf.Lerp(-half, half, i / (path.Length - 1f)));
         int k = 0;
@@ -116,7 +117,7 @@ public partial class Angler
             along.localRotation = Quaternion.LookRotation(Vector3.right, new Vector3(0, 0.4f, -1));
             Small("Blank", Tube.Along(new[] { Vector3.back * 0.075f, Vector3.forward * 0.075f }, _ => 0.0046f, 20), Stained(new Color(0.03f, 0.035f, 0.032f), 0.6f), along);
             // Those before it stand towards the hand that holds it.
-            for (int i = 0; i < 3 && i <= Deeds.Wound.Count; i++) Ring(0.012f - 0.017f * i, 0.0046f, Thread(Deeds.Of(i == 0 ? Deeds.Next(Catches) : Deeds.Wound[^i])), along);
+            for (int i = 0; i < 3 && i <= Deeds.Wound.Count; i++) Ring(0.02f - RingsApart * i, 0.0046f, Thread(Deeds.Of(i == 0 ? Deeds.Next(Catches) : Deeds.Wound[^i])), along);
             return ringLook;
         }
     }

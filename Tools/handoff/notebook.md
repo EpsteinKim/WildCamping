@@ -255,7 +255,7 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 시험 `ElderTests`, 그림 `WalkCheck.OldFish`, 빌드 점검 `Tools/check_polish.sh <이름> old`.
 
 ## 낚싯대 실 고리 (2026-12-31)
-- `Gear.Thing.Rings` (enum 끝), 여섯 단계. 엿새째부터(120시간), 해낸 일 하나에 고리 하나: 다 채운 물의 하루(흰 실), 늙은 놈(붉은 실), 빗속의 한 마리와 불은 개울의 한 마리(푸른 실). 일은 `Fishing/Deeds.cs`가 잡은 기록과 천에서 읽고, 감은 차례는 저장 "deeds"에 남는다("gear"보다 먼저 읽는다). 재료는 상인의 밀랍 끈과 송진 하나씩. 보기만 좋다.
+- `Gear.Thing.Rings` (enum 끝), 여섯 단계. 엿새째부터(120시간), 해낸 일 하나에 고리 하나: 다 채운 물의 하루(흰 실), 늙은 놈(붉은 실), 빗속의 한 마리와 불은 개울의 한 마리(주황 실. 푸른 실은 푸른 대에서 보이지 않았다). 일은 `Fishing/Deeds.cs`가 잡은 기록과 천에서 읽고, 감은 차례는 저장 "deeds"에 남는다("gear"보다 먼저 읽는다). 재료는 상인의 밀랍 끈과 송진 하나씩. 보기만 좋다.
 - 그림: `Mended.ShowRings`가 세 낚싯대의 손잡이 위에 감는다. 고리마다 가까운 뼈에 달려 대와 함께 휜다. 찍기: `WalkCheck.Ringed`, 빌드 단계 `rings rings2`.
 - 수첩 장비 쪽은 스물세 줄부터 간격이 저절로 좁아진다(`tight`). 하나 더 늘면 다시 볼 것.
 

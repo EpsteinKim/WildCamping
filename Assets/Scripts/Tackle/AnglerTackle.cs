@@ -1849,6 +1849,7 @@ public partial class Angler
     {
         (deep, Sim.Spooling) = (true, !Wooden);
         if (Silent(Sim.FloatPosition)) return;
+        TeachSpate();
         TeachPressure(Sim.FloatPosition);
         if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 더 풀리지 않습니다. 배가 흘러가면 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }

@@ -34,7 +34,7 @@ public static class WorkbenchPage
             if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.9f : 0.8f;
             if (i == board.at) LastPage.Box(left, Side - 34, y + 12, 11, 62).style.backgroundColor = Ink;
             paper.Write(row, Side, 0, 560, r.name, 68);
-            Steps(row, 650, 30, r);
+            Steps(row, 650 - Mathf.Max(0, r.most - 4) * 40, 30, r); // more than four grow to the left, clear of the word
             if (r.can) paper.Write(row, 820, 10, 200, "지금", 54);
         }
         if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 90, board.note, 48); // clear of the thumb

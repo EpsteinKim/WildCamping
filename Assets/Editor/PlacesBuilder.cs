@@ -882,6 +882,19 @@ public static class PlacesBuilder
         var cairns = new List<Vector2>();
         var dirt = Dirt();
         var ways = new Dictionary<string, List<Vector2>>();
+        void Wear(List<Vector2> line)
+        {
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (!worn.Add(line[i])) continue;
+                var p = Vector2.zero; int k = 0;
+                for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j];
+                p /= k;
+                float use = Mathf.PerlinNoise(p.x / 37 + 80, p.y / 37 + 20);
+                Tint(p, 1.5f, Litter, Mathf.Lerp(0.2f, 0.4f, use));
+                Clear(p, 3);
+            }
+        }
         foreach (var (name, at, colour) in goals)
         {
             var line = Trace(before, at, n);
@@ -923,16 +936,32 @@ public static class PlacesBuilder
             if (Land.Small && name == "brook") Bench(way, new Vector2(1038, -2.5f), new Vector2(1002, 24)); // along the path, not across it, with the cairn four metres off
             if (Land.Small && name == "bay") Bench(way, new Vector2(1034, 100), new Vector2(975, 150));
             if (name != "boat") Lay(name, way, dirt, laid, bare, cairns);
-            for (int i = 0; i < line.Count; i++)
+            Wear(line);
+        }
+        // Straight over the meadow to the fall, off the brook's path where that turns to the shore: by the brook it is nearly twice as far, and the mark over the fall led through grass where no way was seen.
+        int leaves = 0, meets = 0;
+        if (Land.Small)
+        {
+            var (shore, bank) = (ways["brook"], ways["falls"]);
+            float walked = 0, least = float.MaxValue;
+            for (int i = 1; i < shore.Count; i++)
             {
-                if (!worn.Add(line[i])) continue;
-                var p = Vector2.zero; int k = 0;
-                for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(line.Count - 1, i + 4); j++, k++) p += line[j];
-                p /= k;
-                float use = Mathf.PerlinNoise(p.x / 37 + 80, p.y / 37 + 20);
-                Tint(p, 1.5f, Litter, Mathf.Lerp(0.2f, 0.4f, use));
-                Clear(p, 3);
+                walked += (shore[i] - shore[i - 1]).magnitude;
+                float left = 0;
+                for (int k = bank.Count - 2; k > 6; k--)
+                {
+                    left += (bank[k + 1] - bank[k]).magnitude;
+                    // What is trodden costs less than what has to be trodden.
+                    if (walked + left + (shore[i] - bank[k]).magnitude * 1.25f is var all && all < least) (least, leaves, meets) = (all, i, k);
+                }
             }
+            Vector2 from = shore[leaves], to = bank[meets], aside = Vector2.Perpendicular(to - from) * 0.05f;
+            int steps = Mathf.CeilToInt((to - from).magnitude);
+            var way = Enumerable.Range(0, steps + 1).Select(i => Vector2.Lerp(from, to, i / (float)steps) + aside * Mathf.Sin(i * 2 * Mathf.PI / steps)).ToList();
+            ways["meadow"] = way;
+            Lay("meadow", way, dirt, laid, bare, cairns);
+            Wear(way);
+            log.Write($"| meadow {from} to {to}, {steps} m, to the fall {least:0} m ");
         }
         // Trodden by those who fish, from the water to the path, widest where they stand; there a forked stick is left in the ground for the rod.
         // Where the way up the brook bends most, some have cut the corner.
@@ -1033,11 +1062,25 @@ public static class PlacesBuilder
         var (up, down) = (ways["falls"], ways["brook"]);
         var bank_ = (up[7] - up[5]).normalized;
         Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[Low].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
+        if (Land.Small)
+        {
+            // Where the way over the meadow leaves the brook's and where it comes to the fall's: read by who comes from the camp, and by who goes home.
+            var (shore, meadow) = (ways["brook"], ways["meadow"]);
+            void Parts(List<Vector2> of, int k, int coming, params (string, Vector2)[] boards)
+            {
+                Vector2 on = (of[k] - of[k - coming]).normalized, side = new(on.y, -on.x);
+                var others = ways.Values.SelectMany(w => w).ToArray();
+                Sign(new[] { 1.6f, -1.6f }.Select(m => of[k] + side * m).OrderByDescending(p => others.Min(q => (q - p).sqrMagnitude)).First(), of[k - coming], boards);
+            }
+            Parts(shore, leaves, 6, ("폭포", meadow[12]), ("개울", shore[leaves + 12]));
+            Parts(up, meets, -5, ("야영지", meadow[^12]), ("개울", up[meets - 12]));
+        }
         // Those who read it have trodden the grass away round its foot.
+        int spurs = 0;
         foreach (var post in root.Cast<Transform>().Where(t => t.name.StartsWith("Signpost ")).ToArray())
         {
             Vector2 foot = Flat(post.position), join = laid.OrderBy(p => (p - foot).sqrMagnitude).First(), on = (foot - join).normalized;
-            Lay("spur " + post.name[9..], Enumerable.Range(0, 1 + Mathf.CeilToInt(((foot - join).magnitude + 1) / 0.3f)).Select(i => join + on * (i * 0.3f)).ToList(), dirt, new(), bare, null);
+            Lay("spur " + spurs++, Enumerable.Range(0, 1 + Mathf.CeilToInt(((foot - join).magnitude + 1) / 0.3f)).Select(i => join + on * (i * 0.3f)).ToList(), dirt, new(), bare, null);
         }
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
         foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }

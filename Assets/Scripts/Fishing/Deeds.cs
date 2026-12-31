@@ -8,8 +8,8 @@ public static class Deeds
 {
     const string Water = "water ", Old = "old ", Rain = "rain", Spated = "spate";
 
-    /// The threads: undyed for a water, red for an old fish, blue-green for the weather.
-    public enum Dye { Plain, Red, Green }
+    /// The threads: undyed for a water, red for an old fish, orange for the weather: the blanks are blue, and no blue or green thread is seen on them.
+    public enum Dye { Plain, Red, Orange }
 
     /// Those that have their ring, from the grip on.
     public static List<string> Wound { get; private set; } = new();
@@ -31,8 +31,8 @@ public static class Deeds
     public static string Next(List<Catch> all) => All(all).Where(d => !Wound.Contains(d.key)).OrderBy(d => d.hours).FirstOrDefault().key;
     public static void Wind(List<Catch> all) { if (Next(all) is { } key) Wound.Add(key); }
 
-    public static Dye Of(string key) => key == null || key.StartsWith(Water) ? Dye.Plain : key.StartsWith(Old) ? Dye.Red : Dye.Green;
-    public static string Thread(Dye dye) => dye switch { Dye.Red => "붉은", Dye.Green => "푸른", _ => "흰" };
+    public static Dye Of(string key) => key == null || key.StartsWith(Water) ? Dye.Plain : key.StartsWith(Old) ? Dye.Red : Dye.Orange;
+    public static string Thread(Dye dye) => dye switch { Dye.Red => "붉은", Dye.Orange => "주황", _ => "흰" };
     /// What it remembers, null for one there is none of.
     public static string Words(string key) => key switch
     {

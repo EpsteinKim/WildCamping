@@ -140,6 +140,11 @@ public class Drying : Chore
     /// Of which kind the next one to be eaten is, "" when nobody knows.
     public string Kind => eaten.Count > 0 ? eaten[0] : "";
 
+    /// Of which kinds those in the pouch are.
+    public IReadOnlyList<string> Kinds => eaten;
+    /// One of a kind is given away.
+    public void Give(string kind) => eaten.Remove(kind);
+
     /// The word on the one that is eaten now.
     public string Eat()
     {

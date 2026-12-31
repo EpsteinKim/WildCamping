@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "afloat" => Afloat(), "catch" => Catch(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "afloat" => Afloat(), "catch" => Catch(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -380,6 +380,71 @@ public static partial class CampLifePlay
         }
 
         /// The notebook leafed on, back and from tab to tab, by the keys and the wheel, and the hands still hold the same rod after it.
+        IEnumerator Tapped(Key key) { down.Add(key); Send(); yield return new WaitForSecondsRealtime(0.1f); down.Remove(key); Send(); yield return new WaitForSecondsRealtime(0.4f); }
+
+        /// Down the trader's list to the row of the request, and Enter.
+        IEnumerator Favoured()
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                var page = Of<Page>(FindAnyObjectByType<Frame>(), "page");
+                if (page == null || Of<System.Collections.Generic.List<Page.Line>>(page, "lines")[page.At].name.StartsWith("부탁")) break;
+                yield return Tapped(Key.S);
+            }
+            yield return Tapped(Key.Enter);
+        }
+
+        /// What the trader asks for (Favours): asked on the second visit, in the notebook and the corner, given on the third and thanked for, a story on the page of its water.
+        IEnumerator Asked()
+        {
+            var (day, trader, camper) = (FindAnyObjectByType<Day>(), On<Trader>(), On<Camper>());
+            Vector3 lies = trader.boat.position, land = trader.boat.forward;
+            IEnumerator Visit(int n)
+            {
+                Look(player.transform.position * 2 - lies); // nobody sees the boat come
+                day.Show(n * 24 + 9); yield return Wait(1);
+                yield return Go(lies + land * 2.9f, lies + Vector3.up * 0.4f); yield return Wait(1.5f);
+                yield return Press(Key.E); yield return new WaitForSecondsRealtime(1.2f);
+                Expect(Frame.Laid, "E opens the list");
+            }
+            void Caught(string kind, float kg, string reach) { Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = reach, reach = reach, by = "bait:6" }); camper.GiveFish(kg, kind); }
+            day.Show(60); Caught("산천어", 0.3f, Beats.Bend);
+            yield return Visit(3);
+            yield return Shot("favour-list");
+            yield return Favoured();
+            Expect(Favours.Open?.key == "wood", $"asked for: {Favours.Open?.want}");
+            yield return Shot("favour-asked");
+            yield return Tapped(Key.Escape); yield return Wait(1);
+            Expect(!Frame.Laid && Wishes.Of(3, Angler.Catches).Exists(w => w.wish.Asked), "a wish of this very day: " + string.Join(" / ", Wishes.Of(3, Angler.Catches).Select(w => w.wish.Words)));
+            Look(player.transform.position * 2 - lies); yield return Wait(8);
+            _ = On<Notebook>().From;
+            yield return Press(Key.N); yield return Wait(2);
+            for (int i = 0; i < Notebook.Spreads && On<Notebook>().At != 0; i++) { yield return Press(Key.E); yield return Wait(1); }
+            yield return Wait(1); yield return Shot("favour-days");
+            yield return Press(Key.N); yield return Wait(1);
+            day.Show(3 * 24 + 18.4f); Caught("붕어", 0.35f, Beats.Wood); yield return Wait(1);
+            int bag = camper.FishInBag;
+            yield return Visit(6);
+            yield return Favoured();
+            Expect(Favours.Open == null && Favours.Thanked.Count == 1 && camper.FishInBag == bag - 1 && camper.Bag.All(f => f.kind != "붕어"), $"given: {Favours.Thanked.Count}, {camper.FishInBag} of {bag} left");
+            yield return Shot("favour-thanks");
+            Expect(!Favours.Due(Save.Clock(), true) && Favours.Story(Beats.Wood) != null, "no second one on this visit; the story is there");
+            yield return Tapped(Key.Escape); yield return Wait(1);
+            yield return Visit(8); yield return Favoured();
+            Expect(Favours.Open is { } next && next.key != "wood", $"then: {Favours.Open?.want}");
+            yield return Shot("favour-next");
+            yield return Tapped(Key.Escape); yield return Wait(0.5f);
+            Save.Write();
+            File.WriteAllText(Path.Combine(folder, "favour-left.txt"), $"{Favours.Open?.key} {Favours.Thanked.Count}");
+        }
+
+        IEnumerator AskedAgain()
+        {
+            string left = File.ReadAllText(Path.Combine(folder, "favour-left.txt"));
+            Expect($"{Favours.Open?.key} {Favours.Thanked.Count}" == left, $"as it was left: {left}");
+            yield break;
+        }
+
         IEnumerator LeafThrough()
         {
             var book = On<Notebook>();

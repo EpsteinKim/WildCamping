@@ -322,7 +322,7 @@ public class Kettle : Chore
     void Serve()
     {
         var sim = pot.Sim;
-        taste = sim.Taste();
+        taste = Favours.Season(sim.Taste());
         bool cooked = sim.pieces.Exists(x => x.food == Food.Fish && x.cooked >= 0.6f); // both before Ladle takes the pieces out
         broth = pot.Look();
         broth.a = Mathf.Max(broth.a, 0.75f);

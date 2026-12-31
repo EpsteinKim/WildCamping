@@ -989,6 +989,8 @@ public static class PlacesBuilder
             var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
             if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
             foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
+            // Whoever turns round from the water sees the path go on to both sides: tall grass before it hid all but the few steps to where it is met.
+            if (name != "lake stand") foreach (var p in ways[from].Where(p => (p - joins).magnitude < 8)) for (int i = 0; i < 25; i++) bare.Add(Vector2Int.FloorToInt((p + new Vector2(i % 5 - 2, i / 5 - 2) * 0.5f) * 2));
             if (Land.Small && name != "lake stand") Clear(at + (at - water).normalized * 8, 8); // room for the line behind
             // Here bait lies for certain (Forage), beside the way where one sees it while walking: whoever has the marks turned off would otherwise find none.
             if (name == "brook stand") Slab = at;
@@ -1156,14 +1158,15 @@ public static class PlacesBuilder
         var models = new List<GameObject>();
         MeshRenderer[] Part(string name) { models.Add(Model(name, (_, m) => m)); return models[^1].GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray(); }
         parts.Add((Part("signpost"), Matrix4x4.Rotate(Quaternion.Euler(0, Any(0, 360), 0)), default));
-        Vector2 sight = (at - from).normalized;
         for (int i = 0; i < boards.Length; i++)
         {
             int cell = System.Array.IndexOf(Boards, boards[i].name);
             var looks = Part(boards[i].name.Length > 2 ? "signboard_long" : "signboard_short");
+            Vector2 sight = (at - from).normalized;
             // It shows the way, but never so much along one's sight that its letters are lost.
             float turn = Vector2.SignedAngle(sight, boards[i].to - at);
-            turn = Mathf.Sign(turn) * Mathf.Clamp(Mathf.Abs(turn), 60, 120) * Mathf.Deg2Rad;
+            // But a board back to where one came from is for those who come from elsewhere, and points straight there: 60 degrees off, that to the camp showed the way to the fall.
+            turn = (Mathf.Abs(turn) > 135 ? turn : Mathf.Sign(turn) * Mathf.Clamp(Mathf.Abs(turn), 60, 120)) * Mathf.Deg2Rad;
             var way = new Vector2(sight.x * Mathf.Cos(turn) - sight.y * Mathf.Sin(turn), sight.x * Mathf.Sin(turn) + sight.y * Mathf.Cos(turn));
             bool right = looks[0].bounds.center.x > root.position.x; // which way the model's arrow points
             var stands = Quaternion.Euler(0, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg + (right ? -90 : 90), 0);
@@ -1194,6 +1197,9 @@ public static class PlacesBuilder
             stone.transform.SetPositionAndRotation(On(at + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * (0.05f + wide / 2)), Quaternion.Euler(Any(-12, 12), Any(0, 360), Any(-12, 12)));
             bounds = stone.GetComponentInChildren<MeshRenderer>().bounds.size;
             stone.transform.position += Vector3.up * (On(at).y + 0.025f + 0.55f * bounds.y - stone.GetComponentInChildren<MeshRenderer>().bounds.max.y);
+            // Of 8,000 faces close by nothing is seen on a stone of 20 cm, and its shadow falls on its own bed.
+            stone.GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith("LOD0")).sharedMesh = PlacesBuilder.Part(stone, "LOD1"); // Part here is the sign's own
+            foreach (var r in stone.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
             foreach (var c in stone.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         }
         foreach (var m in models) Object.DestroyImmediate(m);

@@ -961,7 +961,11 @@ public partial class Angler : MonoBehaviour
         bool fly = Way == Tackle.Fly;
         float pixel = Pixel(Lens), all = 0;
         for (int i = 1; i < n; i++) all += Vector3.Distance(linePoints[i - 1], linePoints[i]);
-        int keys = Mathf.Min(n, 24), k = 0; // room is left for the two ends besides
+        bool thins = !fly && sunkLine && sunkLine.enabled;
+        int keys = Mathf.Min(n, thins ? 30 : 24), k = 0; // room is left for the two ends besides
+        // Where the float stands in the view: its middle and how far round it the line is not drawn (some half its drawn height, fading over as much again by half).
+        var middle = bobber.position + bobber.up * (0.1f * bobber.localScale.y);
+        float clear = Mathf.Atan2(0.12f * bobber.localScale.y, Mathf.Max(1, Vector3.Distance(eye.position, middle))) * Mathf.Rad2Deg;
         float along = 0, last = -1;
         for (int i = 0; i < n; i++)
         {
@@ -977,6 +981,10 @@ public partial class Angler : MonoBehaviour
             float width = fly ? Mathf.Max(0.0018f, away * pixel * 2.25f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * MonoPixels); // the fly line half again as wide for its soft edges
             // A weight-forward line thins over its last 2.5 m to the leader (the front taper): drawn even to its end it was a rope.
             if (fly && leaderLine && leaderLine.enabled) width *= Mathf.Lerp(1, 0.6f, Mathf.InverseLerp(all - 2.5f, all, along));
+            // The float's line, taken up, thins out over its last two metres to the water: at 12 m real nylon is not seen there, and drawn on at
+            // a pixel and a half it ran down over the standing float and hid its tip just where the first touch is read. The eye completes it.
+            // And none of it where it would cross the float in the view, near as it is to the eye.
+            if (thins) width *= Mathf.Lerp(1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(all, all - 2, along)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(clear, 1.5f * clear, Vector3.Angle(linePoints[i] - eye.position, middle - eye.position))), takenUp);
             lineKeys[k++] = new Keyframe(t, width, 0, 0);
             last = t;
         }
@@ -1627,7 +1635,9 @@ public partial class Angler : MonoBehaviour
             // Flat, it rides the ripples half under, its axis at the top of the wave there, the belly end a little lower and the orange stem up out of
             // it (82 degrees, not 85), tipped as the wave under it slopes. Laid on the still level the waves came over it and it stood stiff.
             float stem = 0.12f * bobber.localScale.y, here = Wave(f), ahead = Wave(f + lieWay * stem), behind = Wave(f - lieWay * stem * 0.6f);
-            f.y = Mathf.Lerp(f.y, here - 0.012f * bobber.localScale.y, lies); // its belly half in: the axis a little under the top
+            // The axis at the top of the wave; the belly end, 8 degrees down, goes half in by itself. With the axis 4 cm under, the water was drawn
+            // over the orange stem and it turned pale pink by day (07-rods-floatlift).
+            f.y = Mathf.Lerp(f.y, here, lies);
             float slope = Mathf.Atan2(ahead - behind, stem * 1.6f) * Mathf.Rad2Deg;
             lying = Quaternion.AngleAxis(-(82 - 85) - slope, Vector3.Cross(lieWay, Vector3.up)) * lying;
         }

@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -202,6 +202,34 @@ public static partial class CampLifePlay
         }
 
         /// A fly after the day's fish (FlyBook), on two evenings, tied at the bench with the keys: the second of the same insect takes the first one's place on the wheel, and the notebook keeps both.
+        /// The float on the water as one sees it, at noon, at dusk and by night, the eye on it: cast from the beach with the button.
+        IEnumerator Afloat()
+        {
+            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
+            var from = player.transform.position;
+            var (stand, water) = (Vector3.zero, Vector3.zero);
+            for (int i = 0; i < 6000 && stand == Vector3.zero; i++)
+            {
+                var way = Quaternion.Euler(0, i % 40 * 9, 0) * Vector3.forward;
+                var p = from + way * (5 + i / 40);
+                if (Ground(p) is > 0.1f and < 0.35f && Ground(p + way * 8) < -0.8f && Ground(p + way * 16) < -1.2f) (stand, water) = (On(p), new Vector3(p.x, 0, p.z) + way * 14);
+            }
+            Expect(stand != Vector3.zero, "there is a beach before deep water");
+            if (stand == Vector3.zero) yield break;
+            foreach (float hour in new[] { 12.5f, 19.6f, 22.5f })
+            {
+                day.Show(24 + hour); yield return Go(stand, water); yield return Wait(6); // the eye gets used to the leap
+                angler.Hold = true; yield return Wait(0.8f); angler.Hold = false;
+                yield return Wait(6);
+                var bobber = Of<Transform>(angler, "bobber");
+                Expect(angler.Sim.Fish != FishState.Landed && Mathf.Abs(bobber.position.y) < 0.4f, $"{hour}: the float lies {Vector3.Distance(bobber.position, stand):0.0} m off");
+                yield return Shot($"afloat-{hour}");
+                Look(bobber.position); yield return Big($"afloat-{hour}-big", 1);
+                for (float t = 0; bobber.position.y < 0.6f && t < 25; t += Time.deltaTime) { angler.Hold = true; yield return null; } // wound in
+                angler.Hold = false; yield return Wait(2);
+            }
+        }
+
         /// Bands on the quill float (FloatBook): a crucian's in resin and the next day a carp's in charcoal, each at the bench with the keys, one a day, then the notebook's page of the float.
         IEnumerator Bands()
         {

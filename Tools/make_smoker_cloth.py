@@ -1,5 +1,6 @@
 """The canvas round the smoker as smoke leaves it: tarred black-brown at the top edge where it goes out, amber under that, run down in streaks by the rain,
-mud and ash along the hem. From the tent's own canvas (Assets/Art/Camp/tarp_d.jpg), a stretch without seams. One picture for the whole cloth, hem at the bottom.
+mud and ash along the hem. From the tent's own canvas (Assets/Art/Camp/tarp_d.jpg), a stretch without seams. One picture for the whole cloth, hem at the bottom, and a
+small mask (R metal, G occlusion, B threads, A smoothness): tar counts as metal, which here only takes away the 4 % every cloth mirrors. With it soot was half as bright as clean canvas by the fire.
 <venv>/bin/python Tools/make_smoker_cloth.py [folder]   (numpy, PIL)"""
 import os, sys
 import numpy as np
@@ -38,3 +39,6 @@ c = mix(c, (0.13, 0.122, 0.108), ash * 0.4)
 c *= weave
 out = sys.argv[1] if len(sys.argv) > 1 else f'{here}/Resources'
 Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(f'{out}/smoker_cloth.jpg', quality=92)
+flat = np.ones((H, W), np.float32)
+m = np.stack([np.clip(amber * 0.6 + tar, 0, 1), flat, flat, flat * 0.12], -1)
+Image.fromarray((m * 255).astype(np.uint8), 'RGBA').resize((512, 256), Image.BOX).save(f'{out}/smoker_cloth_m.png')

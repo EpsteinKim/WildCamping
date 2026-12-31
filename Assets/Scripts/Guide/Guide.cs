@@ -55,7 +55,7 @@ public partial class Guide : MonoBehaviour
     (string words, string keys, bool feed)? ready;
     bool back, wormless; // see Goals.Now
     bool sent; // the words send one to the brook, line out or not
-    float tickAge = 99, calledAge = 99, calm, others = 1, look, wait, search, listed, seen, played;
+    float tickAge = 99, calledAge = 99, stood, calm, others = 1, look, wait, search, listed, seen, played;
     Vector2 pen;
     bool mapped;
     Vector3 drawnAt;
@@ -447,6 +447,7 @@ public partial class Guide : MonoBehaviour
         var now = Look();
         var next = Goals.Next(now);
         if (goal.key != null && (next.key != goal.key && Goals.Done(goal.key, now) || goal.key == "noon" && next.key != "noon" && Noon.Done((int)(clock / 24), Angler.Catches) || goal.key is "wish" or "back" && next.words != goal.words && today.Exists(t => t.done && t.wish.Corner(clock) == goal.words))) (ticked, tickAge) = (goal.words, 0);
+        if (next.key != goal.key) stood = 0;
         goal = next;
         if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
         goalAt = Where(goal.where);
@@ -521,6 +522,9 @@ public partial class Guide : MonoBehaviour
     /// Things that stand in the camp have no place among the far marks: the camp has.
     static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Block or Goals.Bed or Goals.Rest or Goals.Lamp or Goals.Rack or Goals.Pot;
 
+    /// Neither a new goal nor an explanation for a while: time for what can as well be told later.
+    public bool Settled => stood >= Pace.Pause && Hint.Rested;
+
     // --- every frame
 
     bool Quiet => Time.timeScale == 0 || !Save.Open || walker.Gazing || walker.HandsFull && !journal.Map;
@@ -535,7 +539,7 @@ public partial class Guide : MonoBehaviour
     /// What a frame thinks, without keys or outlines: the checks call it themselves.
     public void Step(float dt)
     {
-        (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
+        (tickAge, calledAge, stood) = (tickAge + dt, calledAge + dt, stood + dt);
         Hint.Pass(dt);
         if (thrown && angler.LineOut) soaked += dt;
         Reckon();
@@ -677,7 +681,7 @@ public partial class Guide : MonoBehaviour
     {
         useful.Clear();
         foreach (var t in things) if (Stands(t)) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure or CampSpot.Kind.Rest or CampSpot.Kind.Dry or CampSpot.Kind.Bench or CampSpot.Kind.Smoke ? 5 : Wide);
-        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 || f.food == Food.Resin ? null : f.gone, Name(f.food), f.at, Wide);
+        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 || f.food == Food.Resin ? null : f.gone, f.food == Food.Worm && !f.lid ? "지렁이" : Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
             float far = (at - eye.position).magnitude, rank = round ? Rank(at) : far;

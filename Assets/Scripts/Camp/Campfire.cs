@@ -431,9 +431,9 @@ public class Campfire : MonoBehaviour
         spill = Application.isPlaying ? Mathf.MoveTowards(spill, evening, dt / 2) : evening;
         int step = Mathf.RoundToInt(12 * spill);
         glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, down: Mathf.Pow(4, step / 12f));
-        // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
+        // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes half of that for white: at 1850 K ash, stones, hand and coals were one orange; at 2600, as the cook's own light (Camper), only the coals are red.
         float flaming = Mathf.Lerp(2200, 2900, flames);
-        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 1850 : flaming, flaming, spill), 1500 * dt);
+        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 2600 : flaming, flaming, spill), 1500 * dt);
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);
@@ -452,11 +452,13 @@ public class Campfire : MonoBehaviour
         // A fresh log and a dying flame smoke the most.
         float raw = 0;
         foreach (var w in woods) if (w.log.Caught is > 0.02f and < 0.9f) raw += 0.5f;
+        float wet = 0; // wood from an open pile: white smoke and a hiss, until it has dried
+        if (Sim.Lit) foreach (var w in woods) wet = Mathf.Max(wet, w.log.Wet);
         float steam = Sim.Lit ? Sim.Rain * Mathf.Clamp01(flames + coals) : 0;
-        Hiss = steam;
-        rate.rateOverTime = Sim.Lit ? 20 + 20 * (1 - grown) + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam : 0;
+        Hiss = Mathf.Max(steam, 0.4f * wet);
+        rate.rateOverTime = Sim.Lit ? 20 + 20 * (1 - grown) + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam + 25 * wet : 0;
         var look = smoke.main;
-        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam + 0.45f * (1 - grown));
+        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam + 0.28f * wet + 0.45f * (1 - grown));
         smoke.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.06f, new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f) + shift, grown);
         // A thread at first, white from the twigs on and soon torn.
         look.startLifetime = new ParticleSystem.MinMaxCurve(lasts.x * Mathf.Lerp(0.3f, 1, grown), lasts.y * Mathf.Lerp(0.3f, 1, grown));
@@ -508,7 +510,7 @@ public class Campfire : MonoBehaviour
     float lightHeight = -1;
     public float LightHeight => lightHeight; // for the checks
 
-    /// Something roasts before the fire this frame (Camper): the light is redder and lower then, as from the coals.
+    /// Something roasts before the fire this frame (Camper): the light is lower then, as from the coals.
     public void Grill() => grillUntil = clock + 0.2f;
     Vector3 showAt, showWay;
 

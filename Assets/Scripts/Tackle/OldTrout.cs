@@ -128,6 +128,7 @@ public class OldTrout : MonoBehaviour
     {
         away = Save.Clock() + Wise.Learnt;
         hooked = Save.Clock();
+        if (Save.Open) Diary.Saw("old " + kind + " on", hooked); // every time: Hint.First, unlike Once, tells the notebook nothing
         if (Hint.First("old " + kind + " on")) Hint.Say($"{place}의 큰 {kind}다! 달아나면 손을 떼고, 멈추면 감으세요"); // now: from the queue it came when the fight was over
     }
 
@@ -140,7 +141,7 @@ public class OldTrout : MonoBehaviour
     {
         away = Save.Clock() + Wise.Down;
         Learn(Wise.Clue.Spooked);
-        if (Seen.Contains(kind)) Hint.Once("old shy", $"큰 {kind}가 놀라 가라앉았습니다. 두어 시간 뒤에 더 멀리서 던져 보세요");
+        if (Seen.Contains(kind)) Hint.Once("frightened", $"큰 {kind}가 놀라 가라앉았습니다. 두어 시간 뒤에 더 멀리서 던져 보세요");
         life?.Get<Rings>()?.Drop(Lie, 3.2f, 0.9f); // the bow wave of a big fish going down
         Wildlife.Say(WildSound.FishScatter, Lie, 0.6f);
     }

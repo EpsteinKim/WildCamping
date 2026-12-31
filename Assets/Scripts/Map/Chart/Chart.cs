@@ -21,6 +21,8 @@ public class Chart
 
     public bool Empty => Array.TrueForAll(land, b => b == 0);
     public bool Knows(int cell) => (land[cell >> 3] >> (cell & 7) & 1) != 0;
+    /// Whether the ground at a point is known.
+    public bool KnowsAt(float x, float z) => Mathf.Abs(x) < Half && Mathf.Abs(z) < Half && Knows((int)((z + Half) / Cell) * Side + (int)((x + Half) / Cell));
     public IEnumerable<int> Land => Enumerable.Range(0, Side * Side).Where(Knows);
 
     /// The ground around a point; what was not known before goes into `fresh`.

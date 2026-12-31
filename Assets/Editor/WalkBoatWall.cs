@@ -385,6 +385,77 @@ public static partial class WalkCheck
         FloatBook.Restore(null); Gear.Restore(null); Stuff.Restore(null); Angler.Catches.Clear(); Close();
     }
 
+    /// The notebook held up with its tabs, 1280 by 720, the keys at the foot and once the pad's; then the evening. Tools/unity.sh WalkCheck.Leaves "WALKED"
+    public static void Leaves()
+    {
+        Ready(12, 2);
+        (W, H) = (1280, 720);
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        var (paper, book, map, journal) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>(), player.GetComponent<SketchMap>(), player.GetComponent<Journal>());
+        if (Object.FindAnyObjectByType<global::Stream>() is { } stream) (Brook.Rocks, Brook.Pools) = (stream.rocks, stream.pools);
+        map.Begin(); map.Chart.See(1000, 0, 400, new());
+        Angler.Catches.Clear();
+        var bend = Brook.Down[Brook.Bend];
+        for (int i = 0; i < 14; i++) { var p = bend.at + bend.along * (i % 7 * 0.9f - 3) + new Vector2(bend.along.y, -bend.along.x) * ((i % 5 - 2) * 0.55f); Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f + i * 0.1f, hours = i * 12 + 6, where = "개울", reach = Beats.Bend, by = "fly:1", x = p.x, z = p.y, lie = (int)Lie.Stone }); }
+        Call(journal, "Start"); Shore();
+        void At(int spread, string name, bool pad = false)
+        {
+            typeof(Journal).GetMethod("Leaf", inside).Invoke(journal, new object[] { spread });
+            NotebookCheck.Picture(paper, root => { if (spread == Notebook.MapAt) map.Fill(root, paper); else typeof(Notebook).GetMethod("Draw", inside).Invoke(book, new object[] { root, spread }); }, $"{folder}/{name}-page.jpg", book.Spread);
+            NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("DrawTabs", inside).Invoke(book, new object[] { root }), $"{folder}/tabs.jpg", (RenderTexture)typeof(Notebook).GetField("names", inside).GetValue(book));
+            typeof(Journal).GetField("lift", inside).SetValue(journal, 1f);
+            ByPad(pad);
+            for (int i = 0; i < 12; i++) { Hint.Offer(Journal.Foot(spread == Notebook.MapAt)); Call(journal, "LateUpdate"); Play(0.1f); }
+            Shot(name); ByPad(false);
+        }
+        At(Notebook.PlacesAt + 2, "water"); At(Notebook.MapAt, "map"); At(Notebook.GearAt, "gear-pad", true);
+        Object.FindAnyObjectByType<Day>().Show(20.2f);
+        At(Notebook.FloatAt + 1, "fish-dusk");
+        Angler.Catches.Clear(); Close();
+    }
+
+    /// The pages of the places (WaterPage): not one fish, three, twenty at each, some from before there were spots. Tools/unity.sh WalkCheck.WaterPages "WALKED"
+    public static void WaterPages()
+    {
+        Ready(12, 2);
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        var (paper, book, map) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>(), player.GetComponent<SketchMap>());
+        if (Object.FindAnyObjectByType<global::Stream>() is { } stream) (Brook.Rocks, Brook.Pools) = (stream.rocks, stream.pools);
+        map.Begin();
+        map.Chart.See(1000, 0, 400, new());
+        Angler.Catches.Clear();
+        void Page(string name) { for (int i = 0; i < 4; i++) NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", inside).Invoke(book, new object[] { root, Notebook.PlacesAt + i }), $"{folder}/{name}-{i}.jpg"); }
+        Page("none");
+        var dice = new System.Random(5);
+        var read = typeof(Angler).GetMethod("Read", inside);
+        var ground = map.ground;
+        void Fish(int many)
+        {
+            foreach (var reach in Beats.All)
+            {
+                var (centre, metres) = ((Vector2, float))typeof(WaterPage).GetMethod("Lies", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { reach.name });
+                var kinds = Species.All.Where(s => Enumerable.Range(0, 24).Any(h => Beats.Lives(s, reach, h + 0.5f))).ToArray();
+                for (int n = 0, tries = 0; n < many && tries < 9000; tries++)
+                {
+                    var p = centre + new Vector2((float)dice.NextDouble() - 0.5f, ((float)dice.NextDouble() - 0.5f) * 0.8f) * metres;
+                    var at = new Vector3(p.x, 0, p.y); at.y = ground.SampleHeight(at) + ground.transform.position.y;
+                    float level = Brook.Level(at), deep = (float.IsNaN(level) ? 0 : level) - at.y;
+                    at.y += deep;
+                    var lie = deep < 0.35f ? Lie.None : ((Reading)read.Invoke(angler, new object[] { at })).Best.lie;
+                    if (deep < 0.35f || lie == Lie.None && tries % 9 > 0) continue;
+                    var kind = kinds[dice.Next(kinds.Length)];
+                    Angler.Catches.Add(new Catch { kind = kind.name, kg = 0.1f + (float)dice.NextDouble(), hours = dice.Next(9) * 24 + (dice.Next(3) > 0 ? 18.5 : 6.5), reach = reach.name, where = "개울", by = "bait:6", x = p.x, z = p.y, lie = (int)lie });
+                    n++;
+                }
+            }
+        }
+        Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 9, reach = Beats.Shore, where = "동쪽 물가", by = "bait:6" });
+        Fish(3); Page("three");
+        Fish(17); Page("twenty");
+        foreach (var c in Angler.Catches.GroupBy(c => c.reach)) Debug.Log($"WALK {c.Key}: {string.Join(", ", c.GroupBy(k => (Lie)k.lie).Select(g => g.Key + " " + g.Count()))}");
+        Angler.Catches.Clear(); Close();
+    }
+
     /// The float on the water 14 m off without and with five bands, at rest and raised by a crucian, by day and at dusk; apart from the hands, or one run takes 12 GB. Tools/unity.sh WalkCheck.BandedWater "WALKED"
     public static void BandedWater()
     {

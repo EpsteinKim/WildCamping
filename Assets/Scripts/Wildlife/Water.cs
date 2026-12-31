@@ -231,7 +231,9 @@ public class Rings : Creature
             vee.resolution = new Vector2Int(n, n);
         }
         vee.regionSize = Vector2.one * (Vee * size);
-        vee.amplitude = high;
+        // No steeper than the rings in Shape, or its far slopes fold into black lines: the waves of the arms lie 0.42 m apart in the picture, slanting by 23 degrees.
+        float slope = Mathf.Lerp(0.45f, 0.7f, Mathf.InverseLerp(12, 25, Flat(head, w.eye ? w.eye.transform.position : head)));
+        vee.amplitude = Mathf.Min(high, slope * 0.42f * 0.92f * size / (2 * Mathf.PI));
         var middle = head - way * ((Vee / 2 - 0.4f) * size);
         vee.transform.SetPositionAndRotation(new Vector3(middle.x, Wildlife.Still(head), middle.z), Quaternion.LookRotation(way));
         if (!vee.gameObject.activeSelf) vee.gameObject.SetActive(true);

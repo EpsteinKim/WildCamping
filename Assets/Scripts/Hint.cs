@@ -168,8 +168,8 @@ public class Hint : MonoBehaviour
         Ink.End();
     }
 
-    /// The middle of the line, as a share of the height.
-    public const float Line = 0.87f;
+    /// The middle of the line, as a share of the height. With a page before the eye it stands under it: it lay over the last rows.
+    public static float Line => Journal.Reading ? 0.965f : 0.87f;
 
     /// Between Ink.Begin and Ink.End.
     public void Draw(float wide, float high)

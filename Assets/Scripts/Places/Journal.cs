@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way, and E turns it over.
+/// Sheets of someone's journal. E lifts one to the eyes and then keeps it; J looks through the kept ones. N opens the player's own notebook the same way; there E turns a leaf on, Q one back, and the wheel or F goes from tab to tab.
 public class Journal : MonoBehaviour
 {
     /// One per Place, in the same order, then the empty last page.
@@ -35,7 +35,7 @@ public class Journal : MonoBehaviour
     Vector3 from;
     Quaternion fromTurn;
     float lift;
-    int near = -1, open;
+    int near = -1, open, turned; // turned: the frame a leaf was last turned in
     bool fetched; // from where it lay: the hands reach for it
 
     /// The map is before the eyes.
@@ -63,10 +63,15 @@ public class Journal : MonoBehaviour
     {
         if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || Fighting || walker.HandsFull || walker.Seated ? -1 : Nearest();
-        if (sheet && notebook && sheet == notebook.Body) { Hint.Offer((Map ? "왼쪽 버튼  표시하기        " : "") + (next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기")); }
+        bool book = sheet && notebook && sheet == notebook.Body;
+        if (book) Hint.Offer(Foot(Map));
         else if (sheet) Hint.Offer(next.Count > 0 ? "E  다음 장" : "E  접어 넣기");
         else if (near >= 0) Hint.Offer("E  읽기");
-        if (Controls.Pressed(Key.E))
+        if (book && Leaves.Asked(open - Book, Notebook.Spreads, Notebook.Begins, Controls.Pressed(Key.E), Controls.Pressed(Key.Q), Controls.Pressed(Key.F), Controls.Step) is var to and >= 0)
+        {
+            if (Time.frameCount - turned > 3) Leaf(to); // a page takes three frames to be written (LastPage.Print)
+        }
+        else if (Controls.Pressed(Key.E))
         {
             if (sheet) Turn();
             else if (near >= 0) Take(near);
@@ -85,13 +90,24 @@ public class Journal : MonoBehaviour
         else if (Controls.Pressed(Key.N))
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (Free()) { for (int i = 0, from = notebook ? notebook.From : 0; i < Notebook.Spreads; i++) next.Enqueue(Book + (from + i) % Notebook.Spreads); Turn(); }
+            else if (Free()) Leaf(notebook.From);
         }
         else if (Controls.Pressed(Key.M))
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (Free()) { next.Enqueue(Book + Notebook.MapAt); Turn(); }
+            else if (Free()) Leaf(Notebook.MapAt);
         }
+    }
+
+    /// The line at the foot while the notebook is open.
+    public static string Foot(bool map) => (map ? "왼쪽 버튼  표시하기     " : "") + "E  다음 장     Q  앞 장     휠, F  갈래     N  덮기";
+
+    void Leaf(int spread)
+    {
+        next.Clear();
+        next.Enqueue(Book + spread);
+        Turn();
+        turned = Time.frameCount;
     }
 
     bool Fighting => angler && angler.Engaged;
@@ -147,7 +163,7 @@ public class Journal : MonoBehaviour
         sheet = shown.transform;
         if (page == Last) GetComponent<LastPage>().Fill(shown);
         // A page taken from the world rises from where it lay; a kept one comes up from the chest.
-        bool lay = page >= Book ? was && page > Book : sheet.gameObject.activeSelf && !sheet.IsChildOf(eye); // a leaf of the notebook is turned where it is held
+        bool lay = page >= Book ? was : sheet.gameObject.activeSelf && !sheet.IsChildOf(eye); // a leaf of the notebook is turned where it is held
         sheet.SetParent(eye, true);
         sheet.gameObject.SetActive(true);
         if (!lay) sheet.SetLocalPositionAndRotation(Held + new Vector3(0.03f, -0.26f, -0.02f), Quaternion.Euler(50, 0, 6) * Upright);
@@ -172,7 +188,7 @@ public class Journal : MonoBehaviour
     {
         float night = Mathf.InverseLerp(0.02f, -0.07f, Day.ToSun(Day.Clock).y); // half an hour from the light of day to that of night: in one step the page was seen to switch as the sun went
         read = Time.frameCount;
-        var glow = Color.Lerp(Color.white * Glows, night > 0 ? Shine(fire, sheet.transform.position) * Night : default, night);
+        var glow = Color.Lerp(Color.white * Glows + Filled(sheet.transform), night > 0 ? Shine(fire, sheet.transform.position) * Night : default, night);
         if (sheet == lit && Mathf.Abs(night - dark) < 0.01f && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
         (lit, dark, shone) = (sheet, night, glow);
         block.SetVector(Glow, glow); // as it is: SetColor takes it for a colour of the screen, and 0.27 became 0.06
@@ -180,6 +196,7 @@ public class Journal : MonoBehaviour
         block.SetColor(Paper, Color.white * Mathf.Lerp(Shade, Dim, night));
         block.SetFloat(Gloss, 0); // no sky mirrored over the ink
         sheet.SetPropertyBlock(block);
+        if (sheet.transform.Find(Notebook.Tabs) is { } tabs) tabs.GetComponent<Renderer>().SetPropertyBlock(block);
     }
     static Renderer lit;
     static float dark;
@@ -187,6 +204,16 @@ public class Journal : MonoBehaviour
     static int read = -9;
     /// A page is in the hands.
     public static bool Reading => Time.frameCount - read < 3;
+
+    /// What the bright ground throws up at a page turned from the sun, and what comes through the sheet from behind: by the sky alone it was as dark as cement among sunlit gravel. None on a page in the sun, or it burnt out, and none from evening on, when the sky's light is raised (Day).
+    /// shortcut: a page turned to the sun counts as sunlit though a crown or the mountain shades it; ask the sun's shadow when that looks too dark
+    static Color Filled(Transform sheet)
+    {
+        var toSun = Day.ToSun(Day.Clock);
+        float sunlit = Mathf.InverseLerp(0, 0.5f, Vector3.Dot(sheet.up, toSun)) * Weather.Now.Shine; // its front looks along its own up
+        return Shaded * (Mathf.Lerp(0.6f, 0.4f, Weather.Now.Cloud) * (1 - sunlit) * Mathf.InverseLerp(0.05f, 0.25f, toSun.y));
+    }
+    static readonly Color Shaded = new(1, 0.91f, 0.78f);
 
     static Color Shine(Campfire fire, Vector3 at)
     {

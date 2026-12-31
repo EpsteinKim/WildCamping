@@ -78,6 +78,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor *= dimmed; surfaceData.specularColor *= dimmed;
 #endif
     Hold(surfaceData, held);
+    // The ash in the ring, only a little paler than its stones. Over it one leans to roast, and the eye shuts so far that this takes nothing there.
+    if (abs(_Thickness - 2) < 0.1) surfaceData.baseColor *= Dimmed(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.045, -1);
     if (abs(_Thickness - 0.55) < 0.01) surfaceData.baseColor = ByTheLamp(surfaceData.baseColor, GetAbsolutePositionWS(posInput.positionWS)); // the forked sticks others left on the shore (PlacesBuilder)
     // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
     float night = smoothstep(0.45, 0.28, SkyShare());

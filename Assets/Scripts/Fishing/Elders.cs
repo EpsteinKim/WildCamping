@@ -14,6 +14,7 @@ public static class Elders
     // `place` as OldTrout has it in the scene (PolishPlay "old" compares them).
     static readonly (string kind, string place, string way, bool brook)[] all = { ("무지개송어", "쓰러진 전나무 끝", "lure", false), ("산천어", "폭포 턱 밑", "fly", true) };
 
+    public static IEnumerable<string> Kinds => all.Select(o => o.kind);
     public static bool Is(string kind) => Array.Exists(all, o => o.kind == kind);
     public static string Place(string kind) => Array.Find(all, o => o.kind == kind).place;
     static string Tail(string kind) => $"큰 {kind} 노리기";

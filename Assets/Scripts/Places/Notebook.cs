@@ -197,6 +197,7 @@ public class Notebook : MonoBehaviour
         if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}{(wish.EndsWith("하나") ? "를" : "을")} 찾는다. 값을 두 배로 쳐 준다.");
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
+        if (trail.Count > 0) ahead.RemoveAll(s => s.StartsWith($"놓친 큰 {big}")); // "큰 놈" says it better
         // What one would like to do today stands above all; done, it says so.
         var wishes = today.Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
         // The first of each, then more of them while the page holds it.
@@ -252,14 +253,16 @@ public class Notebook : MonoBehaviour
         bool Open(Gear.Thing t) => Gear.Next(t) is { } next && next.Learnt(Angler.Catches);
         bool Can(Gear.Thing t) => Open(t) && Gear.Missing(Gear.Next(t).Value.needs, Have).Count == 0;
         float High(Gear.Thing t) => Open(t) && (!brief || Can(t)) ? 160 : 118;
-        float y = 160, total = all.Sum(High);
+        const float from = 150;
+        float y = from, total = all.Sum(High);
+        float tight = Mathf.Min(1, 2 * (LastPage.High - from - 8) / (total + 118)); // closer together, or the last ones run off the paper
         int side = 0;
         for (int i = 0; i < all.Length; i++)
         {
             var thing = all[i];
             bool can = Can(thing);
-            float high = High(thing);
-            if (side == 0 && y - 160 + high / 2 > total / 2) (side, y) = (1, 160); // as much on the one page as on the other
+            float high = High(thing) * tight;
+            if (side == 0 && y - from + high / 2 > total * tight / 2) (side, y) = (1, from); // as much on the one page as on the other
             var page = sheets[side];
             float top = y;
             y += high;
@@ -273,15 +276,15 @@ public class Notebook : MonoBehaviour
             }
             void Note(float down, string words, float wide = Broad)
             {
-                int size = 42;
+                int size = tight < 1 ? 38 : 42;
                 while (size > 32 && LastPage.Lines(words, size, wide).Count > 1) size -= 2;
                 foreach (var line in LastPage.Lines(words, size, wide)) { paper.Write(page, Side, down, wide, line, size); down += size + 4; }
             }
-            if (Gear.Next(thing) is not { } step) { Note(top + 68, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
-            if (!step.Learnt(Angler.Catches)) { Note(top + 68, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
+            if (Gear.Next(thing) is not { } step) { Note(top + 68 * tight, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
+            if (!step.Learnt(Angler.Catches)) { Note(top + 68 * tight, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
             if (can) paper.Write(page, Side + 505, top + 12, Broad - 505, "작업대에서 지금", 42);
-            Note(top + 66, "다음: " + Gear.Gain(thing));
-            if (!brief || can) Note(top + 112, Gear.Takes(step.needs, Have));
+            Note(top + 66 * tight, "다음: " + Gear.Gain(thing));
+            if (!brief || can) Note(top + 112 * tight, Gear.Takes(step.needs, Have));
         }
     }
 

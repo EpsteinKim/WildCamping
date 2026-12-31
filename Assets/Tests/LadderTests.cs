@@ -26,7 +26,7 @@ public class LadderTests
         void Spend(IEnumerable<Food> needs) { foreach (var f in needs) if (!Stuff.Is(f)) pouch[f]--; else Stuff.Spend(f); }
         var all = new List<Catch>();
         var (opened, wanted, steps, free) = (new Dictionary<string, int>(), new Dictionary<string, SortedSet<string>>(), new List<(string, int, int, string)>(), new List<int>());
-        var things = (Gear.Thing[])Enum.GetValues(typeof(Gear.Thing));
+        var things = ((Gear.Thing[])Enum.GetValues(typeof(Gear.Thing))).Where(t => t != Gear.Thing.Rings).ToArray(); // those wait for what was done, not for stuff (DeedTests)
         for (int day = 0; day < days; day++)
         {
             if (Visits.Comes(day))

@@ -29,7 +29,7 @@ public static class WorkbenchPage
         }
         for (int i = 0; i < board.rows.Count; i++)
         {
-            var (r, y) = (board.rows[i], 280 + i * Mathf.Min(108, (board.note != null ? 840f : 918f) / Mathf.Max(1, board.rows.Count - 1)));
+            var (r, y) = (board.rows[i], 280 + i * Mathf.Min(108, 800f / Mathf.Max(1, board.rows.Count - 1))); // the last one above the thumb
             var row = LastPage.Box(left, 0, y, LastPage.Wide, 90);
             if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.9f : 0.8f;
             if (i == board.at) LastPage.Box(left, Side - 34, y + 12, 11, 62).style.backgroundColor = Ink;

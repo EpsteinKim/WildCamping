@@ -185,7 +185,7 @@ public static partial class CampLifePlay
             {
                 day.Show(n * 24 + 5); yield return Wait(1); // the day's wishes are chosen in the morning
                 day.Show(n * 24 + 17.5); yield return Wait(1.5f);
-                var (wish, rig) = (Of<string>(guide, "wish"), Of<string>(guide, "rig"));
+                var (wish, rig) = (Of<string>(guide, "wish"), Wishes.Of(n, Angler.Catches).Find(w => w.wish.Old).wish.Step);
                 Expect(wish?.Contains("큰 무지개송어") == true && rig?.Contains(step) == true, $"{name}: {wish} | {rig} | {string.Join(" / ", Wishes.Of(n, Angler.Catches).Select(w => w.wish.Words))}");
                 yield return Shot("old-" + name + "-corner");
             }
@@ -210,7 +210,10 @@ public static partial class CampLifePlay
             yield return Page("lost");
             day.Show(7 * 24 + 17.5); yield return Wait(1.5f);
             Expect(Of<string>(guide, "wish")?.Contains("큰 무지개송어") != true, "the day after it is let be: " + Of<string>(guide, "wish"));
-            yield return Corner("again", 8, "손을 떼며");
+            yield return Corner("again", 8, "손을 뗀다");
+            yield return Go(bank, lie); yield return Wait(1.5f);
+            Expect(Of<Goals.Goal>(guide, "goal").keys.Contains("손을 뗀다"), "the step stands beside how to cast: " + Of<Goals.Goal>(guide, "goal").keys);
+            yield return Shot("old-again-there");
             yield return Page("again");
         }
 

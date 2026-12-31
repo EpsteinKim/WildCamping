@@ -197,7 +197,7 @@ public static partial class CampLifePlay
 
         IEnumerator RingsAgain()
         {
-            Expect(Gear.Level(Gear.Thing.Rings) == 2 && string.Join("|", Deeds.Wound) == "water 개울 굽이|old 무지개송어", "as they were left: " + string.Join("|", Deeds.Wound));
+            Expect(Gear.Level(Gear.Thing.Rings) == 2 && string.Join("|", Deeds.Wound) == "spate|water 개울 굽이", "as they were left: " + string.Join("|", Deeds.Wound));
             yield return OnTheRods("rings2");
         }
 

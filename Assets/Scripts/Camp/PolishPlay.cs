@@ -442,15 +442,13 @@ public static partial class CampLifePlay
             Expect(Said().lesson.Contains("장작 덮개"), "the notice: " + Said().lesson);
             yield return Shot("weather-notice");
             Log($"it lies {(sheet.position - pile).magnitude:0.0} m off");
-            yield return Walk(sheet.position, 1.3f);
-            Look(sheet.position); yield return Wait(0.4f);
+            yield return Go(sheet.position - wind * 1.3f, sheet.position); yield return Wait(0.4f); // not walked: the drying rack stands between
             Expect(Said().offer.Contains("덮개 집기"), $"offered {Vector3.ProjectOnPlane(sheet.position - player.transform.position, Vector3.up).magnitude:0.0} m from it: " + Said().offer);
             down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
             yield return Film("weather-take", 10, 0.2f);
             yield return Wait(0.3f);
             Expect(Doing() == "Carry", "E takes it up: " + Doing());
             yield return Shot("weather-carry");
-            yield return Walk(pile, 1.7f);
             yield return ToPile(pile); yield return Wait(0.2f);
             Expect(Said().offer.Contains("덮기"), "offered at the pile: " + Said().offer);
             down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
@@ -481,6 +479,8 @@ public static partial class CampLifePlay
             fire.Sim.Tick(100); yield return Wait(0.5f);
             Expect(fire.Sim.Lit && fire.Sim.Logs[^1].Caught > 0.9f && fire.Sim.Logs[^1].Wet == 0, "a hundred seconds on the wet one burns: " + State(fire.Sim));
             Expect(sheet.position == at, "nobody has moved the cover");
+            // A seat set down as well: a journey taken up from the title once lost it.
+            Call(On<Stool>(), "Build"); Call(On<Stool>(), "Set", On(hearth + new Vector3(-3, 0, -3)), 30f);
             Save.Write();
             Log($"left: off {Of<bool>(w, "off")} wet {w.Wet:0.000} at {sheet.position}");
             File.WriteAllText(Path.Combine(folder, "weather-left.txt"), $"{w.Wet:0.00} {sheet.position}");
@@ -506,6 +506,7 @@ public static partial class CampLifePlay
             var pile = camper.woodpile.position;
             string left = File.ReadAllText(Path.Combine(folder, "weather-left.txt")), now = $"{w.Wet:0.00} {sheet.position}";
             Expect(Of<bool>(w, "off") && left == now, $"as it was left: {left}, now {now}");
+            Expect(On<Stool>().There && !Save.Harmed, $"the seat still stands {On<Stool>().There}, the save was read whole {!Save.Harmed}");
             w.Lay();
             yield return ToPile(pile);
             yield return Shot("weather-before-log");

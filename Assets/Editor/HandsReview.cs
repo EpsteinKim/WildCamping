@@ -955,6 +955,23 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Strikes`: float and spinning rod, five seeds, no pictures: the line's pull every 0.1 s for 2 s after a strike with a fish on. STRIKE lines, to set two versions of the pose against each other.
+    static void Strikes()
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure }) for (int seed = 1; seed <= 5; seed++)
+        {
+            int k = seed;
+            Run(() =>
+            {
+                UnityEngine.Random.InitState(k); Call(angler, "NewRig"); Step(1); Thrown(way);
+                Hooked(0.4f * k, 9); angler.Hold = true; Step(Dt); angler.Hold = false;
+                var line = new System.Text.StringBuilder($"STRIKE {way} {k}:"); float most = 0, sum = 0;
+                for (int i = 0; i < 120; i++) { Step(Dt); float pull = angler.Sim.Tension; most = Mathf.Max(most, pull); sum += pull; if (i % 6 == 5) line.Append($" {pull:0.0}"); }
+                Debug.Log(line.Append($" N, most {most:0.0}, mean {sum / 120:0.00}, {angler.Sim.Fish}"));
+            });
+        }
+    }
+
     /// `ArmsBig`: the sleeves large, from the eye: at rest, winding, with a fish on, a trout in both arms; then the same looking 30 degrees down.
     static void ArmsBig() => Run(() =>
     {

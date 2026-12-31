@@ -1648,7 +1648,12 @@ public partial class Angler : MonoBehaviour
         // How far the hooked fish is drawn above where the sim has it (the seen stones of a brook); the line's last metre and a half and the hook go with it.
         raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
         float deep = waterAt - Sim.FishPosition.y;
-        beaten = Mathf.MoveTowards(beaten, Sim.Fish == FishState.Hooked && Sim.Stamina <= 0.2f && deep < 1.2f && Flat(Sim.FishPosition - transform.position).magnitude < 10 ? 1 : 0, dt / 1.5f);
+        // A small one has nothing to hold the depth with: over the last three metres it comes to the top on its side, skips and splashes, as on any film
+        // of a little crucian on a float rod. With the stamina rule alone an 82 g crucian drawn in over ten seconds on 7 m of line never got there
+        // (Tools: Logs/drawn/Run.cs, the game's FishingSim: 0.0 to 0.1 s at the top in six seeds; now 7.6 to 8.7 s from 2.5 m off). Only drawn: the sim is not touched.
+        float flatOff = Flat(Sim.FishPosition - transform.position).magnitude;
+        bool spent = Sim.Stamina <= 0.2f || Little > 0 && flatOff < 3 * Little;
+        beaten = Mathf.MoveTowards(beaten, Sim.Fish == FishState.Hooked && spent && deep < Mathf.Lerp(1.2f, 1.8f, Little) && flatOff < 10 ? 1 : 0, dt / Mathf.Lerp(1.5f, 0.8f, Little));
         if (AtTop > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Lerp(raised, WaterAt(Sim.FishPosition) + 0.03f * fish.Length - Sim.FishPosition.y, Mathf.SmoothStep(0, 1, AtTop)); // down as well: the line lifts a small one off the water, and it hung 5 cm over it. Rather more than half of it out: 3 to 4 cm of a fish of a kilo, and the thin root of its tail
         // On a fish that is drawn the line ends in the corner of its mouth on the side it comes from (Fish.Lip), not at the snout or under the
         // chin. Moved with dt while it is on the line; landed, ToMouth moves it (once a frame).
@@ -1999,7 +2004,7 @@ public partial class Angler : MonoBehaviour
             // A jump of the crossing from one point of the line to the next is not a movement.
             if (moved.magnitude < 0.3f) Cutting = moved.magnitude / dt;
             // From a slow run on: the line slicing sideways is what tells a run from the bank, more than the fish's own speed (at 0.6 a 2 kg trout's rush showed nothing).
-            if (Cutting > 0.3f && Sim.Tension > 1 && (cutIn -= dt) < 0)
+            if (Cutting > 0.3f && Sim.Tension > Mathf.Lerp(1, 0.3f, Little) && (cutIn -= dt) < 0) // a small one's line pulls a newton at most, and still cuts the water
             {
                 cutIn = Random.Range(0.04f, 0.09f);
                 rings.Cut(at, moved.normalized, Mathf.Min(Cutting, 4), 1);
@@ -2017,7 +2022,7 @@ public partial class Angler : MonoBehaviour
         bool top = AtTop > 0.9f;
         if (top && (slapIn -= dt) < 0)
         {
-            slapIn = Random.Range(1f, 2f);
+            slapIn = Random.Range(Mathf.Lerp(1, 0.35f, Little), Mathf.Lerp(2, 0.8f, Little)); // a small one skips and splashes all the way in
             fish.Slap();
             var tail = fish.Stem.position; tail.y = waterAt;
             rings.Drop(tail, 0.5f + fish.Length, 1);
@@ -2045,6 +2050,8 @@ public partial class Angler : MonoBehaviour
     }
     /// 0 to 1: a beaten fish near the angler lies on its side at the top, net or no net, as on any film of one. Only drawn there, as Topped.
     public float AtTop => Mathf.Max(Topped, beaten);
+    /// 1 for a fish of 100 g and less, 0 from 300 g: how much it is a small one, for how it is drawn.
+    float Little => Mathf.Clamp01((0.3f - kg) / 0.2f);
     Fish swimsOff; // let go, swimming off by itself
 
     /// The line under the water is not drawn: a thread thinner than a pixel is smoothed over frames above it, but below it is seen only through the

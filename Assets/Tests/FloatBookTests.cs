@@ -13,7 +13,7 @@ public class FloatBookTests
     public void EachKindIsToldAsTheGamePlaysIt()
     {
         string Said(string kind) => FloatBook.Words(FloatBook.Of(Species.Of(kind).nature));
-        Assert.That(Said("붕어"), Is.EqualTo("살짝 건드리더니 솟아 옆으로 기울었다"));
+        Assert.That(Said("붕어"), Is.EqualTo("살짝 건드리더니 솟아 옆으로 누웠다"));
         Assert.That(Said("잉어"), Is.EqualTo("오래 톡톡 건드리다가 쑥 잠겼다"));
         Assert.That(Said("빙어"), Is.EqualTo("잘게 파르르 떨다가 쑥 잠겼다"));
         Assert.That(Said(Species.Catfish), Is.EqualTo("건드리는 기색도 없이 천천히 가라앉았다"));
@@ -38,7 +38,7 @@ public class FloatBookTests
         Assert.That(FloatBook.Fresh(all, 49), Is.Null, "nor another of the same day after midnight");
         all.Add(Fish("잉어", 50));
         Assert.That(FloatBook.Fresh(all, 51).kind, Is.EqualTo("잉어"));
-        Assert.That(FloatBook.Line(band), Is.EqualTo("2일째 붕어, 살짝 건드리더니 솟아 옆으로 기울었다."));
+        Assert.That(FloatBook.Line(band), Is.EqualTo("2일째 붕어, 살짝 건드리더니 솟아 옆으로 누웠다."));
     }
 
     [Test]

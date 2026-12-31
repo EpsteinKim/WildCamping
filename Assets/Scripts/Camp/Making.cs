@@ -72,13 +72,13 @@ public class Making : Chore
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : null;
+        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
-        many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : Gear.Level(what.thing) > 0 ? 6 : 9;
+        many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : what.thing == Gear.Thing.Rings ? 11 : Gear.Level(what.thing) > 0 ? 6 : 9; // the thread is laid a turn in some 0.9 s: at 6 the hands raced
         bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
         bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;
@@ -92,7 +92,7 @@ public class Making : Chore
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
-        rubbed = spoon || fish || what.gives == null && what.thing is Gear.Thing.Sign or Gear.Thing.Rings || banded != null;
+        rubbed = spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
         var turn = fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon || fish)
         {
@@ -307,7 +307,7 @@ public class Making : Chore
             if (work.After(dt, t - Long)) return;
             over = true;
             work.Clear();
-            if (work is Melting or Engraving or Printing) { End(); return; } // seen already
+            if (work is Melting or Engraving or Winding or Printing) { End(); return; } // seen already
             thing.gameObject.SetActive(true);
             thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
             grip.Again();

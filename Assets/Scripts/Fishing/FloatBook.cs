@@ -18,7 +18,7 @@ public static class FloatBook
     public static string Words((Touch touch, Take take) how) => how.touch switch
     {
         Touch.None => "건드리는 기색도 없이", Touch.Faint => "건드리는 듯 마는 듯하더니", Touch.Light => "살짝 건드리더니", Touch.Shiver => "잘게 파르르 떨다가", Touch.Long => "오래 톡톡 건드리다가", _ => "톡톡 흔들리더니",
-    } + " " + how.take switch { Take.Lifts => "솟아 옆으로 기울었다", Take.Slow => "천천히 가라앉았다", Take.Gone => "단번에 사라졌다", _ => "쑥 잠겼다" };
+    } + " " + how.take switch { Take.Lifts => "솟아 옆으로 누웠다", Take.Slow => "천천히 가라앉았다", Take.Gone => "단번에 사라졌다", _ => "쑥 잠겼다" };
 
     /// Caught on the float for certain: not on the lead, and not in a save from before that was written down.
     static bool Floated(Catch c) => c.by != null && (c.by == "float" || c.by.StartsWith("bait:")) && Species.Of(c.kind) != null;

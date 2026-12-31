@@ -60,7 +60,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness *= input.color.r;
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
-    // By night what stands round the fire is amber, dimmer than the flames (Lamp.hlsl): poles by the place, pot, axe, stool and ropes by their own colour. Not the log one sits on and the block (specular colour), cloth, ash and lantern, nor what hangs over the flames.
+    // By night what stands round the fire is amber, dimmer than the flames (Lamp.hlsl): poles by the place, pot, axe, stool and ropes by their own colour. The log one sits on and the block (specular colour) as a whole. Not cloth, ash and lantern, nor what hangs over the flames.
     float2 held = 1; // of its colour, of what it mirrors
 #ifdef _SOOT
     // Measured on pictures: what is drawn is some five times less than ByTheFire reckons, and held by their full colour bare poles were black. So a fifth of it is told; of soot half, for its notches must not shine.
@@ -73,6 +73,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 place = GetAbsolutePositionWS(posInput.positionWS);
         held = lerp(1, float2(ByTheFire(place, _Hearth, surfaceData.baseColor.r * 0.2), ByTheFire(place, _Hearth, 0.008)), smoothstep(0.4, 0.6, length(place.xz - _Hearth.xz)));
     }
+#elif defined(_MATERIAL_FEATURE_SPECULAR_COLOR)
+    float dimmed = Dimmed(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.016);
+    surfaceData.baseColor *= dimmed; surfaceData.specularColor *= dimmed;
 #endif
     Hold(surfaceData, held);
     if (abs(_Thickness - 0.55) < 0.01) surfaceData.baseColor = ByTheLamp(surfaceData.baseColor, GetAbsolutePositionWS(posInput.positionWS)); // the forked sticks others left on the shore (PlacesBuilder)

@@ -6,8 +6,9 @@ SAMPLER(sampler_RockN);
 #include "Assets/Shaders/Among.hlsl"
 #include "Assets/Shaders/Spray.hlsl"
 #include "Assets/Shaders/LightNet.hlsl"
+#include "Assets/Shaders/Lamp.hlsl"
 
-float4 _SunLight, _SunWay; // set by Campfire.cs
+float4 _SunLight, _SunWay, _Hearth; // set by Campfire.cs
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
 // a brown film at the water, moss on the shaded side, lichen where it is dry.
@@ -154,6 +155,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         if (!stream) surfaceData.baseColor *= lerp(1, 0.6, under); // it stays about as dark as Drench left the rim above it: in the lake the foot of a dark rock was a pale veil from the waterline down
     }
     Shade(among, surfaceData);
+    float dimmed = Dimmed(p, _Hearth, hearth ? 0.09 : 0.045, 0.2); // Lamp.hlsl: by night the block and the ring by the fire were nearly white
+    surfaceData.baseColor *= dimmed; surfaceData.specularColor *= dimmed;
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= BlueHour() * OpenNight(hearth ? 1.15 : stream && input.color.g > 0.1 ? 1.2 : 1.2 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep as much as the path does: with all of it they were lamps. Those of the hearth lie in open gravel, sooty: a little less is taken than from it (Ground.hlsl)

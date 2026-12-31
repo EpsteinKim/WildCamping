@@ -9,7 +9,9 @@ using UnityEngine.UIElements;
 public static class WaterPage
 {
     const float Side = 82, Wide = 860, High = 800, Top = 130; // of the drawing on the page
-    const float Fish = 40;
+    const int NameSize = 54, LineSize = 62;
+    /// How long a fish is drawn: smaller where many lie.
+    static float Long(int many) => many > 12 ? 40 : 52;
 
     const string Deep = "깊은 물";
     static readonly Color Ink = new(0.07f, 0.07f, 0.11f);
@@ -68,18 +70,18 @@ public static class WaterPage
         void Write(float y)
         {
             float less = 1;
-            List<string> Broken((string words, int size, string letter) s) => LastPage.Lines(s.words, (int)(s.size * less), 1000 - (s.letter == null ? 0 : 60));
+            List<string> Broken((string words, int size, string letter) s) => LastPage.Lines(s.words, (int)(s.size * less), 1000 - (s.letter == null ? 0 : 70));
             while (less > 0.6f && y + said.Sum(s => Broken(s).Count * ((int)(s.size * less) + 5)) > LastPage.High - 45) less -= 0.05f;
             foreach (var s in said)
             {
-                float from = Side + 10 + (s.letter == null ? 0 : 50);
+                float from = Side + 10 + (s.letter == null ? 0 : 60);
                 int size = (int)(s.size * less);
                 if (s.letter != null) paper.Write(page, Side + 10, y, 60, s.letter, size);
                 foreach (var line in Broken(s)) { paper.Write(page, from, y, 1000, line, size); y += size + 5; }
             }
         }
         string more = PrintLine.Rolled(reach.name) ? " 찍은 천은 말아서 작업대 옆 상자에 두었다." : "";
-        if (!known) { Say(Beats.Line(reach, all) + more, 52); Say("아직 가까이 가 보지 못했다. 가서 보면 여기에 그린다.", 46); Write(Top + 30); return; }
+        if (!known) { Say(Beats.Line(reach, all) + more, 66); Say("아직 가까이 가 보지 못했다. 가서 보면 여기에 그린다.", 60); Write(Top + 30); return; }
 
         if (!drawn.TryGetValue(reach.name, out var sheet)) drawn[reach.name] = sheet = Survey(centre, metres, map.ground);
         static bool InBrook(string name) => name is Beats.Run or Beats.Bend; // the two pictures of the brook lie side by side: a fish on both is drawn on both
@@ -87,14 +89,15 @@ public static class WaterPage
         var groups = Spots.Gathered(here, metres / 9);
         var field = LastPage.Box(page, Side, Top, Wide, High);
         field.generateVisualContent += c => { foreach (var kind in sheet.strokes.GroupBy(s => (s.strong, s.thick))) Pen(c.painter2D, kind.Select(s => s.line), kind.Key.strong, kind.Key.thick); };
-        var marks = Marks(here, sheet);
+        float fish = Long(here.Count);
+        var marks = Marks(here, sheet, fish);
         // Each of its own, or the painter's triangles for all of it would be more than one drawing may have.
         LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c =>
         {
-            for (int i = 0; i < marks.Count; i++) Swims(c.painter2D, marks[i], here[i]);
+            for (int i = 0; i < marks.Count; i++) Swims(c.painter2D, marks[i], here[i], fish);
             foreach (var g in groups) Pen(c.painter2D, new[] { Round(g, here, marks) }, 0.8f, 3);
         };
-        var taken = marks.Select(m => new Rect(m.x - Fish / 2, m.y - Fish / 2, Fish, Fish)).ToList();
+        var taken = marks.Select(m => new Rect(m.x - fish / 2, m.y - fish / 3, fish, fish * 0.66f)).ToList();
         // A word stands on the side of its thing where it covers least: never another word or a fish.
         void Put(string words, float w, float h, int size, IEnumerable<Vector2> spots)
         {
@@ -109,34 +112,34 @@ public static class WaterPage
             }
             if (best is not { } to) return;
             taken.Add(to);
-            paper.Write(field, to.x, to.y, w + 40, words, size);
+            paper.Write(field, to.x, to.y, w * 1.5f, words, size); // in one line: Write takes the hand for wider than it is
         }
         for (int i = 0; i < groups.Count; i++)
         {
             var ring = Round(groups[i], here, marks);
             var mid = (ring[0] + ring[15]) / 2;
-            Put(Letter(i), 36, 46, 48, ring.Select(p => p + (p - mid).normalized * 28 - new Vector2(16, 26)));
+            Put(Letter(i), 44, 60, 64, ring.Select(p => p + (p - mid).normalized * 36 - new Vector2(20, 34)));
         }
         foreach (var name in sheet.names)
         {
-            float w = LastPage.Long(name.words, 36) * 0.85f;
-            if (name.words == Deep) { Put(Deep, w, 40, 36, new Vector2[] { new(0, 0), new(0, 45), new(0, -45), new(0, 90), new(0, -90) }.Select(o => name.at + o).Where(o => sheet.height(sheet.Back(o)) < -4).Select(o => o - new Vector2(w / 2, 20))); continue; } // it names the water it stands on
-            Put(name.words, w, 40, 36, new Vector2[] { new(18, -20), new(-w - 18, -20), new(-w / 2, -60), new(-w / 2, 22), new(26, -70), new(-w - 26, -70), new(26, 32), new(-w - 26, 32), new(60, -20), new(-w - 60, -20) }.Select(o => name.at + o));
+            float w = LastPage.Long(name.words, NameSize) * 0.85f;
+            if (name.words == Deep) { Put(Deep, w, 58, NameSize, new Vector2[] { new(0, 0), new(0, 45), new(0, -45), new(0, 90), new(0, -90) }.Select(o => name.at + o).Where(o => sheet.height(sheet.Back(o)) < -4).Select(o => o - new Vector2(w / 2, 29))); continue; } // it names the water it stands on
+            Put(name.words, w, 58, NameSize, new Vector2[] { new(20, -29), new(-w - 20, -29), new(-w / 2, -82), new(-w / 2, 26), new(28, -88), new(-w - 28, -88), new(28, 34), new(-w - 28, 34), new(66, -29), new(-w - 66, -29) }.Select(o => name.at + o));
         }
         // How far that is, on foot.
         bool brook = metres < 60;
         float bar = (brook ? 7 : 35) * Wide / metres;
         LastPage.Box(page, Side + Wide - bar - 8, Top + High + 18, bar, 16).generateVisualContent += c => Pen(c.painter2D, new[] { new Vector2[] { new(0, 8), new(bar, 8) }, new Vector2[] { new(0, 0), new(0, 16) }, new Vector2[] { new(bar, 0), new(bar, 16) } }, 0.7f, 2.5f);
-        paper.Write(page, Side + Wide - bar - 118, Top + High + 2, 200, brook ? "열 걸음" : "쉰 걸음", 36);
+        paper.Write(page, Side + Wide - bar - 158, Top + High - 6, 260, brook ? "열 걸음" : "쉰 걸음", 50);
 
-        Say(Beats.Line(reach, all) + more, 46);
-        for (int i = 0; i < groups.Count; i++) Say(Spots.Line(groups[i]), 46, Letter(i));
+        Say(Beats.Line(reach, all) + more, LineSize);
+        for (int i = 0; i < groups.Count; i++) Say(Spots.Line(groups[i]), LineSize, Letter(i));
         var own = all.Where(c => Beats.Of(c) == reach.name).ToList();
         int old = own.Count(c => !Spots.Noted(c)), off2 = own.Count(c => Spots.Noted(c) && !here.Contains(c));
-        if (here.Count == 0) Say("여기서 낚으면 문 자리마다 물고기를 하나씩 그려 넣는다.", 42);
-        if (old > 0) Say($"먼저 낚은 {Diary.Many(old)}는 자리를 적어 두지 않았다.", 40);
-        if (off2 > 0) Say($"{Diary.Many(off2)}는 이 그림 밖에서 물었다.", 40);
-        Write(Top + High + 56);
+        if (here.Count == 0) Say("여기서 낚으면 문 자리마다 물고기를 하나씩 그려 넣는다.", 56);
+        if (old > 0) Say($"먼저 낚은 {Diary.Many(old)}는 자리를 적어 두지 않았다.", 54);
+        if (off2 > 0) Say($"{Diary.Many(off2)}는 이 그림 밖에서 물었다.", 54);
+        Write(Top + High + 64);
     }
 
     static string Letter(int i) => i == 0 ? "ㄱ" : "ㄴ";
@@ -144,7 +147,7 @@ public static class WaterPage
     // ---- the fish
 
     /// Where each is drawn: on its spot, or beside it in the water when another lies there already.
-    static List<Vector2> Marks(List<Catch> here, Sheet sheet)
+    static List<Vector2> Marks(List<Catch> here, Sheet sheet, float fish)
     {
         var marks = new List<Vector2>();
         bool Wet(Vector2 at) { var p = sheet.Back(at); float y = sheet.height(p); return y < 0 || !float.IsNaN(Brook.Level(new Vector3(p.x, y + 0.3f, p.y))); }
@@ -156,8 +159,8 @@ public static class WaterPage
             {
                 var at = spot + new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * (6 * Mathf.Sqrt(i) * 1.6f);
                 // How much it lies on others. On land is worse than on any fish.
-                float over = marks.Sum(m => Mathf.Max(0, 1 - Mathf.Abs(m.x - at.x) / (Fish * 0.95f)) * Mathf.Max(0, 1 - Mathf.Abs(m.y - at.y) / (Fish * 0.5f)));
-                foreach (float end in new[] { -16f, 0, 16 }) if (!Wet(at + new Vector2(end, 0))) over += 100;
+                float over = marks.Sum(m => Mathf.Max(0, 1 - Mathf.Abs(m.x - at.x) / (fish * 0.95f)) * Mathf.Max(0, 1 - Mathf.Abs(m.y - at.y) / (fish * 0.5f)));
+                foreach (float end in new[] { -0.4f * fish, 0, 0.4f * fish }) if (!Wet(at + new Vector2(end, 0))) over += 100;
                 if (over < least) (best, least) = (at, over);
             }
             marks.Add(best);
@@ -166,9 +169,9 @@ public static class WaterPage
     }
 
     /// A small fish, filled, longer for a heavy one.
-    static void Swims(Painter2D pen, Vector2 at, Catch c)
+    static void Swims(Painter2D pen, Vector2 at, Catch c, float fish)
     {
-        float half = Mathf.Lerp(15, 24, Mathf.InverseLerp(0.1f, 3, c.kg)), turn = (Pencil.Roll((int)(c.hours * 60), 7) - 0.5f) * 0.7f;
+        float half = fish * Mathf.Lerp(0.38f, 0.6f, Mathf.InverseLerp(0.1f, 3, c.kg)), turn = (Pencil.Roll((int)(c.hours * 60), 7) - 0.5f) * 0.7f;
         Vector2 P(float x, float y) => at + new Vector2(x * Mathf.Cos(turn) - y * Mathf.Sin(turn), x * Mathf.Sin(turn) + y * Mathf.Cos(turn)) * half;
         pen.fillColor = Ink;
         pen.BeginPath();
@@ -225,7 +228,7 @@ public static class WaterPage
         var h = new float[Nx + 1, Ny + 1];
         Vector2 Knot(float i, float j) => new(i * Wide / Nx, j * High / Ny);
         for (int i = 0; i <= Nx; i++) for (int j = 0; j <= Ny; j++) h[i, j] = Height(s.Back(Knot(i, j)));
-        foreach (var (level, strong, thick) in new[] { (0f, 1f, 5f), (-2f, 0.45f, 2.5f), (-5f, 0.45f, 2.5f), (-9f, 0.45f, 2.5f) })
+        foreach (var (level, strong, thick) in new[] { (0f, 1f, 5f), (-2f, 0.7f, 3.2f), (-5f, 0.7f, 3.2f), (-9f, 0.7f, 3.2f) })
             for (int i = 0; i < Nx; i++)
                 for (int j = 0; j < Ny; j++)
                 {
@@ -270,8 +273,8 @@ public static class WaterPage
                 var way = new Vector2(run.x, -run.z).normalized;
                 float far = Mathf.Lerp(7, 46, run.magnitude / 1.5f);
                 var tip = at + way * far;
-                s.Add(0.5f, 3, at, tip);
-                if (run.magnitude > 0.45f) { var aside = new Vector2(-way.y, way.x); s.Add(0.5f, 3, tip - way * 9 + aside * 6, tip, tip - way * 9 - aside * 6); }
+                s.Add(0.75f, 3.6f, at, tip);
+                if (run.magnitude > 0.45f) { var aside = new Vector2(-way.y, way.x); s.Add(0.75f, 3.6f, tip - way * 9 + aside * 6, tip, tip - way * 9 - aside * 6); }
             }
         void Stone(Vector2 at, float r, int n)
         {

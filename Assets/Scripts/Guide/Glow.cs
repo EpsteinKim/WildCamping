@@ -39,6 +39,9 @@ public static class Glow
     /// How strongly the parts behind something show, 0 to 1: only while the player looks round.
     public static float Through;
     static readonly Dictionary<Renderer, Shape> known = new();
+    static readonly Dictionary<Transform, Renderer> covered = new();
+    /// A thing out of sight under another has no outline through it: the one over it is outlined instead, or nothing if there is none to show.
+    public static void Cover(Transform thing, bool under, Renderer over = null) { if (under) covered[thing] = over; else covered.Remove(thing); }
     static readonly Dictionary<(Component, bool), Renderer[]> wholes = new();
     /// Where the player looks from: what is farther off than some steps is drawn from its coarser model.
     public static Vector3 Eye;
@@ -46,7 +49,7 @@ public static class Glow
     const float Fade = 0.25f, Same = 0.6f; // seconds; metres within which a ring is taken for the one before
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { Shapes.Clear(); known.Clear(); wholes.Clear(); noted.Clear(); }
+    static void Forget() { Shapes.Clear(); known.Clear(); wholes.Clear(); noted.Clear(); covered.Clear(); }
 
     public static void Show(Renderer look, Color colour, float seconds)
     {
@@ -65,6 +68,7 @@ public static class Glow
     public static void Show(Component thing, Color colour, float seconds)
     {
         if (Off || !thing) return;
+        if (covered.TryGetValue(thing.transform, out var over)) { Show(over, colour, seconds); return; }
         foreach (var r in Whole(thing)) if (r && r.enabled && r.gameObject.activeInHierarchy) Show(r, colour, seconds);
     }
 
@@ -72,7 +76,8 @@ public static class Glow
     internal static void Hum(Component thing, Color colour, float seconds)
     {
         if (Off || !thing) return;
-        foreach (var r in Whole(thing)) if (r && r.enabled && r.gameObject.activeInHierarchy && !(known.TryGetValue(r, out var s) && s.colour.a > colour.a && Time.time < s.until)) Show(r, colour, seconds);
+        if (covered.TryGetValue(thing.transform, out var over) && !over) return;
+        foreach (var r in over ? new[] { over } : Whole(thing)) if (r && r.enabled && r.gameObject.activeInHierarchy && !(known.TryGetValue(r, out var s) && s.colour.a > colour.a && Time.time < s.until)) Show(r, colour, seconds);
     }
 
     static Renderer[] Whole(Component thing)

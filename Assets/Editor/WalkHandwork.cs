@@ -5,7 +5,7 @@ using UnityEngine.Rendering.HighDefinition;
 
 public static partial class WalkCheck
 {
-    /// A ring of thread wound on the blank (by day and by the tenth of a second: a781b98da), at dusk without fire. The resin off a spruce and the fish in the cork: up to 6424f4af1. The cord and the letting go: up to 884fb38cd. Tools/unity.sh WalkCheck.Handworks "WALKED"
+    /// A ring of thread wound on the blank by day, and the first one by the fire at night. The resin off a spruce and the fish in the cork: up to 6424f4af1. The cord and the letting go: up to 884fb38cd. Tools/unity.sh WalkCheck.Handworks "WALKED"
     public static void Handworks()
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -50,8 +50,9 @@ public static partial class WalkCheck
             Angler.Catches.Clear();
             foreach (int hour in new[] { 5, 18, 22 }) { Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 5 * 24 + hour, reach = Beats.Bend }); DayCloth.Print(DayCloth.Next(Angler.Catches).Value); }
             Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어" }); Gear.Made(Gear.Thing.Rings); Gear.Made(Gear.Thing.Rings);
-            Object.FindAnyObjectByType<Day>().Show(20.8f); HDCamera.GetOrCreate(cam).Reset();
-            Run("ring", Gear.Next(Gear.Thing.Rings).Value, new[] { 0.7f, 3f, 3.3f, 5.5f, 8.6f, 9.8f, 10.9f, 12.6f });
+            Run("ring-day", Gear.Next(Gear.Thing.Rings).Value, new[] { 9.2f, 10.3f, 11.5f, 12.5f, 13.6f, 13.9f, 14.2f, 14.5f, 14.8f });
+            Kindle(); Object.FindAnyObjectByType<Day>().Show(22.5f); HDCamera.GetOrCreate(cam).Reset(); Deeds.Restore(new());
+            Gear.Restore(null); Run("ring-fire", Gear.Next(Gear.Thing.Rings).Value, new[] { 9.2f, 10.3f, 11.5f, 12.5f, 13.6f, 13.9f, 14.2f, 14.5f, 14.8f });
             Deeds.Restore(null); DayCloth.Read(null);
         });
         Gear.Restore(null); Stuff.Restore(null); Close();

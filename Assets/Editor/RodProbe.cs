@@ -347,6 +347,66 @@ public static partial class TackleCheck
         Debug.Log($"RODS flyfar: aside/out{all}");
     });
 
+    /// A crucian's lift bite on the float some 14 m out, from the eye, enlarged (the eye's place, 13 degrees of view on the float): a cell as it
+    /// takes, then every 0.15 s; at noon (float-lift-day) and at 19:54 (float-lift-dusk), and the whole view at the last cell of each. Logged: the
+    /// sim's float and Raised, the drawn float's lean from upright, and the deepest drawn point of the line within 1 m of the float.
+    public static void RodFloatLift() => Run("rods-floatlift", 12, () =>
+    {
+        var shore = Shore();
+        var bobber = Of<Transform>(angler, "bobber");
+        var drawn = Of<LineRenderer>(angler, "line");
+        const int w = 480, h = 480;
+        foreach (var (name, hour) in new[] { ("day", 12.0), ("dusk", 19.9) })
+        {
+            Object.FindAnyObjectByType<Day>()?.Show(hour);
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-14, 0.6f, 0));
+            angler.TakeUp(Tackle.Float, true);
+            for (int i = 0; i < 150; i++) Step();
+            angler.Hold = true;
+            for (float t = 0; t < 1.3f; t += 1 / 60f) Step();
+            angler.Hold = false;
+            for (int i = 0; i < 600; i++) Step();
+            Stand(angler.transform.position, angler.Sim.FloatPosition);
+            for (int i = 0; i < 120; i++) Step();
+            var crucian = Species.Of("붕어");
+            typeof(Angler).GetMethod("Be", Inside).Invoke(angler, new object[] { crucian, 0.4f }); // as Meet, without asking whether this water has crucians
+            bool who = angler.Sim.SendFish(angler.Sim.HookPosition + new Vector3(1.5f, -0.3f, 1.5f), 0.4f, 12, crucian.nature);
+            for (int i = 0; i < 60 * 40 && angler.Sim.Fish != FishState.Taking; i++) Step();
+            Debug.Log($"RODS floatlift {name}: met {who}, {angler.Sim.Fish}, float {Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition):0.0} m away");
+            var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+            var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            for (int k = 0; k < 12; k++)
+            {
+                if (k > 0) for (float t = 0; t < 0.15f - 1e-4f; t += 1 / 60f) Step();
+                var keep = (cam.transform.rotation, cam.fieldOfView);
+                cam.transform.rotation = Quaternion.LookRotation(bobber.position - cam.transform.position);
+                (cam.targetTexture, cam.fieldOfView) = (small, 13);
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
+                (cam.transform.rotation, cam.fieldOfView) = keep;
+                float deepest = 0; var f = bobber.position;
+                for (int i = 0; i < drawn.positionCount; i++) { var p = drawn.GetPosition(i); if (new Vector2(p.x - f.x, p.z - f.z).magnitude < 1) deepest = Mathf.Min(deepest, p.y - Of<float>(angler, "waterAt")); }
+                if (k is 0 or 8)
+                {
+                    string pts = ""; var eyeFlat = new Vector2(cam.transform.position.x, cam.transform.position.z);
+                    for (int i = 0; i < drawn.positionCount; i++) { var p = drawn.GetPosition(i); float from = (new Vector2(p.x, p.z) - eyeFlat).magnitude; pts += $" {from:0.0}/{p.y - Of<float>(angler, "waterAt"):+0.00;-0.00}"; }
+                    var b = bobber.GetComponentInChildren<Renderer>().bounds;
+                    Debug.Log($"RODS floatlift {name} line from the eye (m out/height over the water):{pts}; float at {(new Vector2(f.x, f.z) - eyeFlat).magnitude:0.0}/{f.y - Of<float>(angler, "waterAt"):+0.00}, its bounds {b.min.y - f.y:+0.00;-0.00} to {b.max.y - f.y:+0.00}, scale {bobber.localScale.y:0.0}");
+                }
+                Debug.Log($"RODS floatlift {name} cell {k}: {angler.Sim.Fish}, raised {angler.Sim.Raised:0.00}, sim float {angler.Sim.FloatPosition.y - Of<float>(angler, "waterAt"):+0.000;-0.000} m, drawn lean {Vector3.Angle(bobber.up, Vector3.up):0} deg, line {deepest:0.00} m at its deepest within 1 m");
+            }
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes($"{folder}/float-lift-{name}.jpg", sheet.EncodeToJPG(90));
+            cam.targetTexture = rt;
+            BodyCheck.Render(cam, 8);
+            Shot($"float-lift-{name}-whole");
+            angler.Hold = true; for (int i = 0; i < 30; i++) Step(); angler.Hold = false; // struck: the rig away for the next hour
+            for (int i = 0; i < 300; i++) { angler.Reel = true; Step(); }
+            angler.Reel = false;
+        }
+    });
+
     /// The strike on the float rod, every 0.1 s: the float out and settled, the tap at the third cell, a 1 kg trout on at the fifth.
     public static void RodStrike() => Run("rods-strike", 12, () =>
     {

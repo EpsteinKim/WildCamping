@@ -267,8 +267,8 @@ public class Notebook : MonoBehaviour
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         if (trail.Count > 0) ahead.RemoveAll(s => s.StartsWith($"놓친 큰 {big}")); // "큰 놈" says it better
-        // What one would like to do today stands above all; done, it says so.
-        var wishes = today.Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
+        // What one would like to do today stands above all; done, it says so. What the trader asked for has its own words below.
+        var wishes = today.Where(w => !w.wish.Asked || Favours.Open == null).Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
         var favour = Favours.Lines(Trader.Has(gameObject), Angler.Catches, now);
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();

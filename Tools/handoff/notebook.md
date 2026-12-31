@@ -274,3 +274,11 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 보이는 곳: 찌의 흰 배, 물에 닿는 선 아래(`Mended.ShowBands`, `BandAt`). 끝과 주황은 그대로다. 만드는 손은 `Making.Paint`, 작업대 줄은 `Recipes.Way.Band`, 저녁 한 줄은 `Crafts.Next`(파리 다음), 수첩은 `Places/FloatPage.cs`(`Notebook.FloatAt`).
 - 그림: `WalkCheck.Banded`(손, 수첩 다섯 쪽), `WalkCheck.BandedWater`(14 m 앞의 찌를 띠 없이와 있이). 빌드 단계 `floatbook floatbook2`.
 - 붕어의 "누웠다"와 셋째 그림은 method가 솟은 찌를 물에 눕힌 뒤(15ce2fd4f)의 모습이다.
+
+## 물자리 (2026-12-31)
+- 수첩의 물가 쪽(`Notebook.PlacesAt`부터 네 장, 한 곳에 한 면)이 위에서 본 그림이 되었다. 전의 글(`Beats.Line`)은 그림 밑에 그대로 있다. `Places/WaterPage.cs`가 땅의 높이, `Brook`의 둑과 흐름, 개울의 돌, `Shallows`의 풀과 나무와 턱에서 한 번 뜨고(`Survey`) 간직한다. 그 뒤에는 쪽을 열 때 물고기만 새로 그린다.
+- 그 둘레를 아직 모르면(`Chart.KnowsAt`) 그리지 않고 그렇게 적는다. 물고기가 어디 있는지는 말하지 않는다. 그려지는 것은 낚은 것뿐이다.
+- 잡은 기록에 `x, z, lie`가 늘었다(걸린 자리와 그때 읽은 `Lie`). 옛 기록은 0이라 그림에 없고 몇 마리인지 밑에 적는다. 그림 밖에서 문 것도 적는다.
+- `Fishing/Spots.cs`: 셋 넘게 모인 곳 둘까지 ㄱ, ㄴ으로 두르고, 셋 중 둘 넘게 같은 것(자리, 어종, 방법, 때, 비)만 한 줄로 말한다.
+- 저녁의 한 줄 "water page"(`Crafts.Next`, 찌 쪽 다음): 한 곳에서 셋을 낚은 뒤 한 번.
+- 그림: `WalkCheck.WaterPages`(없음, 셋, 스물). 빌드 단계 `waters waters2`(낮, 어스름, 불가). 시험 `SpotsTests`.

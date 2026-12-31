@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -236,6 +236,48 @@ public static partial class CampLifePlay
             for (int i = 0; i < turns; i++) { yield return Press(Key.E); yield return Wait(1); }
             yield return Shot("floatbook-notebook"); yield return Press(Key.N); yield return Wait(1);
             Save.Write();
+        }
+
+        /// The pages of the places (WaterPage) in the hand: by day with nothing, then three and twenty fish, at noon, at dusk and by night at the fire.
+        IEnumerator WatersOnPaper()
+        {
+            var day = FindAnyObjectByType<Day>();
+            Angler.Catches.Clear();
+            // Out of the fire's reach the book opens at its first page; by the fire where something can be made.
+            IEnumerator Leaf(string name, float hour, params int[] spreads)
+            {
+                day.Show(hour); yield return Wait(8);
+                _ = On<Notebook>().From;
+                int at = On<Notebook>().From;
+                yield return Press(Key.N); yield return Wait(2);
+                foreach (int to in spreads)
+                {
+                    while (at != Notebook.PlacesAt + to) { yield return Press(Key.E); yield return Wait(1); at = (at + 1) % Notebook.Spreads; }
+                    yield return Wait(1); yield return Shot($"waters-{name}-{to}");
+                }
+                yield return Press(Key.N); yield return Wait(1);
+            }
+            yield return Leaf("none", 60, 0, 1, 2, 3);
+            Vector2 shore = new(995, 30);
+            void Fish(int n, float x, float z, float hour, global::Lie lie, string kind, string reach) =>
+                Angler.Catches.Add(new Catch { kind = kind, kg = 0.2f + 0.1f * (n % 9), hours = n % 6 * 24 + hour, where = "동쪽 물가", reach = reach, by = "bait:6", x = x, z = z, lie = (int)lie });
+            for (int i = 0; i < 3; i++) Fish(i, shore.x + i * 3, shore.y - i * 4, 18.5f, global::Lie.Drop, "붕어", Beats.Shore);
+            yield return Leaf("three", 84, 0);
+            for (int i = 3; i < 20; i++) Fish(i, shore.x - 25 + i * 37 % 40, shore.y - 40 + i * 23 % 75, i % 3 == 0 ? 6 : 18.5f, i % 2 == 0 ? global::Lie.Drop : global::Lie.None, i % 3 == 0 ? "잉어" : "피라미", Beats.Shore);
+            var bend = Brook.Down[Brook.Bend];
+            for (int i = 0; i < 6; i++) { var p = bend.at + bend.along * (i * 1.3f - 3); Fish(i, p.x, p.y, 6, global::Lie.Stone, "산천어", Beats.Bend); }
+            yield return Leaf("twenty", 132, 0, 2);
+            yield return Leaf("dusk", 139.9f, 0);
+            var (stand, _) = AtBench();
+            if (stand != Vector3.zero) yield return Go(stand, FindAnyObjectByType<Campfire>().transform.position);
+            yield return Leaf("fire", 142.5f, 0);
+            Save.Write();
+        }
+
+        IEnumerator WatersAgain()
+        {
+            Expect(Angler.Catches.Count == 26 && Angler.Catches.TrueForAll(Spots.Noted) && Angler.Catches.Exists(c => c.lie == (int)global::Lie.Stone), $"{Angler.Catches.Count} fish with their spots");
+            yield break;
         }
 
         IEnumerator BandsAgain()

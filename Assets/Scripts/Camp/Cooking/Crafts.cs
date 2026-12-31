@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 /// When a thing one can make or improve is first spoken of: once each, at the moment it would help, one at a time (Guide.Crafting asks). What it takes stands in the notebook (Gear.Line).
 public static class Crafts
@@ -67,7 +68,7 @@ public static class Crafts
     /// What to keep besides the key itself once a line has been told.
     public static IEnumerable<string> Marks(string key, int day, int part)
     {
-        if (key.StartsWith("ready ") || key == "float page") yield return Today(day);
+        if (key.StartsWith("ready ") || key is "float page" or "water page") yield return Today(day);
         if (key.StartsWith("ready ") || key.StartsWith("craft ") || key is "gear" or "day cloth") yield return Named(day, part);
     }
 
@@ -127,6 +128,9 @@ public static class Crafts
         // The page that shows what the float said, once, on an evening after such a fish.
         if (!quiet && s.part == 2 && !s.told("float page") && FloatBook.Told(s.all).Count > 0)
             return ("float page", "낚을 때 찌가 어떻게 움직였는지 수첩에 그려 두었습니다. N을 눌러 넘겨 보세요");
+        // The places drawn from above, once, when three fish of one place lie on its page.
+        if (!quiet && s.part == 2 && !s.told("water page") && s.all.FindAll(Spots.Noted).GroupBy(Beats.Of).Any(g => g.Key != null && g.Count() > 2))
+            return ("water page", "낚은 자리마다 수첩의 물가 그림에 물고기를 그려 두었습니다. N을 눌러 넘겨 보세요");
         // What the rest is bound with is made at the bench too.
         if (!s.told("cord") && s.all.Count > 1 && s.have(Food.Hair) > 1 && s.have(Food.Cord) == 0 && Stuff.Times(Food.Cord) == 0)
             return ("cord", "사슴 털로 노끈을 꼬면 쓸 데가 많습니다. 불가의 작업대를 보고 E를 누르세요");

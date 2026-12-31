@@ -160,7 +160,7 @@ public partial class Angler : MonoBehaviour
     Transform eye, rod, bobber, crank, rotor, spool, knob;
     Fish fish;
     Fish[] shoal;
-    string kind, taken, takenAt; // the kind, and where it was hooked: a fish from a brook is landed on the bank
+    string kind, taken, takenAt; Lie takenLie; // the kind, and where it was hooked: a fish from a brook is landed on the bank
     string scared;      // why a fish fled that nobody struck at, while Sim.Strike reports it
     Vector3 hookedAt;
     /// What is known of the kind that is at the bait or on the hook.
@@ -417,7 +417,7 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
-                (taken, takenAt, hookedAt) = (Where(), Reach(), Sim.FishPosition); Hint.Past(); /* the bell's "strike now" as well: it stood on under the fight */ Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "물고기가 걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "물고기가 걸렸다!"); break;
+                (taken, takenAt, hookedAt, takenLie) = (Where(), Reach(), Sim.FishPosition, Read(Sim.FloatPosition).Best.lie); Hint.Past(); /* the bell's "strike now" as well: it stood on under the fight */ Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "물고기가 걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "물고기가 걸렸다!"); break;
             case FishingEvent.Landed:
                 Brought();
                 CaughtKg = kg;
@@ -425,7 +425,7 @@ public partial class Angler : MonoBehaviour
                 string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}") + TiedBy(Pattern - 3)) : Way == Tackle.Lure ? Carved >= 0 ? Carving.By(Carved) : "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
                 string again = Returns.Met(kind, takenAt, kg, Catches, Save.Clock());
-                Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), reach = takenAt, released = Who.spared, by = by });
+                Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), reach = takenAt, released = Who.spared, by = by, x = hookedAt.x, z = hookedAt.z, lie = (int)takenLie });
                 LookCarved(); // it leaves the marks of its teeth
                 if (kind == Species.Eel) Hint.Once("eel slips", "뱀장어는 미끈거려 손에서 자꾸 빠져나가려 한다");
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept

@@ -13,7 +13,7 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 11, MapAt = 1, PlacesAt = 2, GearAt = 3, SeatAt = 4, FliesAt = 5, FloatAt = 6; // the days, the map, the places, what can be made on two, the box of flies, the float, the fish
+    public const int Spreads = 14, MapAt = 1, PlacesAt = 2, GearAt = 6, SeatAt = 7, FliesAt = 8, FloatAt = 9; // the days, the map, the places on four, what can be made on two, the box of flies, the float, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -220,16 +220,6 @@ public class Notebook : MonoBehaviour
         Write(right, y, "큰 놈", old);
     }
 
-    /// A line for each place one fishes at, four to a page.
-    void DrawPlaces(UnityEngine.UIElements.VisualElement[] sheets)
-    {
-        var paper = GetComponent<LastPage>();
-        for (int i = 0; i < Beats.All.Length; i++)
-        {
-            Entry(paper, sheets, i, Beats.All[i].name + (DayCloth.Done(Beats.All[i].name) ? ", 하루를 천에 찍음" : ""), Beats.Line(Beats.All[i], Angler.Catches) + (PrintLine.Rolled(Beats.All[i].name) ? " 찍은 천은 말아서 작업대 옆 상자에 두었다." : ""));
-        }
-    }
-
     /// The i-th of eight on the two pages: a name and its line under it.
     static void Entry(LastPage paper, UnityEngine.UIElements.VisualElement[] sheets, int i, string name, string text)
     {
@@ -337,7 +327,7 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
         if (at == 0) { DrawDays(sheets[0], sheets[1]); return; }
-        if (at == PlacesAt) { DrawPlaces(sheets); return; }
+        if (at is >= PlacesAt and < GearAt) { WaterPage.Draw(paper, sheets, (at - PlacesAt) * 2, Angler.Catches, GetComponent<SketchMap>()); return; }
         if (at == GearAt) { DrawGear(sheets); return; }
         if (at == SeatAt) { DrawSeat(sheets); return; }
         if (at == FliesAt) { DrawFlies(sheets); return; }

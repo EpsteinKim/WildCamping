@@ -214,7 +214,7 @@ public static partial class CampLifePlay
             foreach (var (kind, kg) in new[] { ("붕어", 0.4f), ("잉어", 3f) })
             {
                 double day = (2 + n) * 24;
-                FindAnyObjectByType<Day>().Show(day + 19.6f); yield return Wait(1);
+                FindAnyObjectByType<Day>().Show(day + 19.6f); yield return Wait(8); // the eye gets used to the leap from noon
                 Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = day + 17, where = "동쪽 물가", reach = Beats.Shore, by = "bait:" + (int)Food.Worm });
                 yield return Row(stand, round, "Band", Recipes.Group.Tackle);
                 if (!bench.Open) yield break;

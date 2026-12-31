@@ -52,16 +52,17 @@ public class Making : Chore
     public override void Use(CampSpot spot) { }
 
     /// The print of this fish: false where there is no cloth to be had, and it only hangs then.
-    public bool Print(Catch fish, Food[] needs)
+    public bool Print(Catch fish, Food[] needs, bool strip = false) // strip: for the day of a water (DayCloth)
     {
         if (!pouch) Awake();
         if (!Printing.Can(this, camper)) return false;
-        printed = fish;
+        (printed, onDay) = (fish, strip);
         Begin(Gear.Printing(camper.Bag.Any(f => f.kind == fish.kind && Mathf.Abs(f.kg - fish.kg) < 1e-3f) ? "숯으로 두드려 탁본 뜨기" : "놓아준 물고기를 잰 대로 그려 탁본 뜨기", needs));
         many = 3;
         return true;
     }
     Catch? printed;
+    bool onDay;
 
     public void Begin(Gear.Step what)
     {
@@ -333,7 +334,8 @@ public class Making : Chore
     void Finish()
     {
         done = true;
-        if (printed is { } fish)
+        if (printed is { } caught && onDay) GetComponent<PrintLine>().Strip(caught);
+        else if (printed is { } fish)
         {
             if (FishPrint.Hung.Count == 0 && Save.Open) Diary.Saw("print " + fish.kind, Save.Clock());
             GetComponent<PrintLine>().Make(Recipes.Prints);

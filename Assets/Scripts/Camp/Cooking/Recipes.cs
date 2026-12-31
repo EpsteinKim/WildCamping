@@ -8,7 +8,7 @@ public static class Recipes
     public enum Group { Tackle, Bait, Camp, Boat, Food, Stuff }
     public static readonly string[] Groups = { "낚시 도구", "미끼와 루어", "야영지", "배", "음식", "재료" };
     /// How it is begun: a step of the gear, a fly, a lure; or it is done elsewhere in the camp, at `where`.
-    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff, Print }
+    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff, Print, Cloth }
 
     public class Recipe
     {
@@ -67,6 +67,12 @@ public static class Recipes
         yield return new() { group = Group.Camp, way = Way.Print, key = "Print", name = "물고기 탁본", needs = ink, can = fish != null && Has(ink),
             gain = fish is { } c ? $"{c.kind} {FishPrint.Long(c) * 100:0} cm를 {(hangs ? "" : "천막 깁고 남은 ")}천에 숯먹으로 찍어 천막 곁에 건다" : "낚은 물고기를 천에 숯먹으로 찍어 천막 곁에 건다",
             hint = fish != null ? "" : hangs ? "걸린 것보다 큰 물고기를 낚으면 다시 찍을 수 있다" : "25 cm가 넘는 물고기를 낚으면 찍을 수 있다. 놓아준 물고기도 된다" };
+        var strip = DayCloth.Next(now.all);
+        var open = DayCloth.Open;
+        ink = strip == null ? Array.Empty<Food>() : open == null ? new[] { Food.Coal, Food.Cord } : new[] { Food.Coal }; // the cord to hang it by
+        yield return new() { group = Group.Camp, way = Way.Cloth, key = "DayCloth", name = "물의 하루", level = open?.fish.Count ?? 0, most = DayCloth.Parts.Length, needs = ink, learnt = DayCloth.Known(now.all), can = strip != null && Has(ink),
+            gain = strip is { } f ? $"{Beats.Of(f)}의 {DayCloth.Part(f.hours)} 칸에 {f.kind} {FishPrint.Long(f) * 100:0} cm를 찍는다. 한 물의 새벽, 저녁, 밤이 한 천에 모인다" : "한 물에서 새벽, 저녁, 밤에 낚은 물고기를 한 천에 모아 찍는다",
+            hint = !DayCloth.Known(now.all) ? "사흘쯤 지내 보면 한 물의 하루를 천에 담고 싶을 것이다" : strip != null ? "" : open != null ? $"{open.reach}에서 {DayCloth.Words(DayCloth.Empty(open))}에 낚아 오면 빈 칸을 찍을 수 있다" : "새 물에서 새벽이나 저녁, 밤에 한 마리 낚으면 시작할 수 있다" };
         foreach (var s in Gear.Stuffs)
         {
             var food = s.gives.Value;

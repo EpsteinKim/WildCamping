@@ -75,7 +75,7 @@ public static class Wishes
         foreach (var one in open)
             if ((boat || one.Wish.place != Beats.Isle) && Able(one.Wish, clock))
             {
-                Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { kind: null, back: not null and not Noon.Plan }); // to look out for one has come true
+                Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { kind: null, back: not null and not Noon.Plan and not DayCloth.Plan }); // to look out for one has come true
                 Diary.Saw(one.Wish.Key, clock);
                 return true;
             }
@@ -123,7 +123,7 @@ public static class Wishes
         // The first that can be done, at a place not yet chosen today; none of yesterday's, and one at most for the night.
         void First(IEnumerable<Wish> some)
         {
-            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && (w.Hunt || !before.Exists(b => b.Key == w.Key)) && (boat || w.place is not (Beats.Drop or Beats.Isle)) && Able(w, clock) && !(Late(w, clock) && chosen.Exists(c => Late(c, clock)))).ToList();
+            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && (w.Hunt || w.back == DayCloth.Plan || !before.Exists(b => b.Key == w.Key)) && (boat || w.place is not (Beats.Drop or Beats.Isle)) && Able(w, clock) && !(Late(w, clock) && chosen.Exists(c => Late(c, clock)))).ToList();
             if (able.Count > 0) chosen.Add(able[0]);
         }
         IEnumerable<T> Mixed<T>(IEnumerable<T> some) => some.ToList().OrderBy(_ => dice.Next()).ToList();
@@ -136,6 +136,9 @@ public static class Wishes
         First(hunted.Where(h => !chosen.Exists(c => c.kind == h.Kind)).Select(h => h.Wish));
         if (hunted.Count == 0) First(Quarry.AllMet(all) ? Further(all, day, Mixed) : Quarry.Leads(all, day));
 
+        // What the cloth begun still wants of its water: every day until it is full.
+        if (DayCloth.Open is { } cloth) First(DayCloth.Empty(cloth).Select(p => new Wish(cloth.reach, null, null, p, DayCloth.Plan)));
+
         // A clear noon at the brook: at the first chance until it has come true once, then every third day.
         if (Noon.Fine(day) && (day % 3 == 0 || !all.Exists(Noon.Is))) First(new[] { new Wish(Beats.Bend, null, null, "낮", Noon.Plan) });
 
@@ -144,7 +147,7 @@ public static class Wishes
         bool Rain(double from, double to) { for (double t = from; t < to; t += 0.5) if (Weather.At(t).Wet > 0.5f) return true; return false; }
         if (Spate.At(day * 24 + 21.5) > 0.3f) today.Add(new(Beats.Bend, null, "ledger", "밤"));
         if (Rain(clock, clock + 6)) today.Add(new(Beats.Mouth, null, null));
-        if (hunted.Count > 0) First(today);
+        if (hunted.Count > 0 && chosen.Count < 4) First(today);
 
         // Easy: any fish at a place that has given some, or from the bank by the camp.
         var known = Beats.All.Select(b => b.name).Where(n => n is Beats.Shore or Beats.Bend || all.Exists(c => Beats.Of(c) == n)).ToList();

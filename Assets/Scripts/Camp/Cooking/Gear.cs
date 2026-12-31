@@ -195,7 +195,7 @@ public static class Gear
     public static Recipes.Group In(Thing thing) => thing switch
     {
         Thing.Line or Thing.Reel or Thing.Float or Thing.Rest or Thing.Grip or Thing.Loops or Thing.Bell or Thing.Sign => Recipes.Group.Tackle,
-        Thing.Trap => Recipes.Group.Bait, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp => Recipes.Group.Boat, _ => Recipes.Group.Camp,
+        Thing.Trap => Recipes.Group.Bait, Thing.Spoon => Recipes.Group.Food, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp => Recipes.Group.Boat, _ => Recipes.Group.Camp,
     };
     public static int Most(Thing thing) => Steps.Count(s => s.thing == thing);
 

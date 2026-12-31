@@ -66,7 +66,7 @@ public static class Crafts
     public static IEnumerable<string> Marks(string key, int day, int part)
     {
         if (key.StartsWith("ready ")) yield return Today(day);
-        if (key.StartsWith("ready ") || key.StartsWith("craft ") || key == "gear") yield return Named(day, part);
+        if (key.StartsWith("ready ") || key.StartsWith("craft ") || key is "gear" or "day cloth") yield return Named(day, part);
     }
 
     /// What is worth a line now, or a null key.
@@ -109,6 +109,9 @@ public static class Crafts
         // All that was told once and never made: once a day from the second on.
         if (!quiet && s.day > 0 && Gear.Can(s.have, s.all) is { Count: > 0 } can)
             return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. 작업대를 보고 E를 누르세요");
+        // From the third day there is something to go after for days on end.
+        if (!quiet && !s.told("day cloth") && DayCloth.All.Count == 0 && DayCloth.Next(s.all) is { } begins)
+            return ("day cloth", $"{Beats.Of(begins)}의 새벽, 저녁, 밤을 한 천에 찍어 걸 수 있습니다. 불가의 작업대를 보고 E를 누르세요");
         // One at a time: fourteen were named within forty minutes of the second day, and none after. The next comes when all that was named is made, else in the next part of the day.
         bool waits = s.told(Named(s.day, s.part)) && Array.Exists(things, t => Gear.Level(t.thing) == 0 && (s.told(Key(t.thing)) || s.told(Ready(t.thing))));
         if (!waits) foreach (var (thing, when, words) in things)

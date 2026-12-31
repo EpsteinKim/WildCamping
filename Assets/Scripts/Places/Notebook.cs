@@ -190,6 +190,7 @@ public class Notebook : MonoBehaviour
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (Visits.Ahead(now, OfTomorrow(now)) is { } visit) ahead.Insert(0, visit); // first: fish should be ready for it
         if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}{(wish.EndsWith("하나") ? "를" : "을")} 찾는다. 값을 두 배로 쳐 준다.");
+        if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         // What one would like to do today stands above all; done, it says so.
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
@@ -218,7 +219,7 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         for (int i = 0; i < Beats.All.Length; i++)
         {
-            Entry(paper, sheets, i, Beats.All[i].name, Beats.Line(Beats.All[i], Angler.Catches));
+            Entry(paper, sheets, i, Beats.All[i].name + (DayCloth.Done(Beats.All[i].name) ? ", 하루를 천에 찍음" : ""), Beats.Line(Beats.All[i], Angler.Catches));
         }
     }
 

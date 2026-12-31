@@ -68,7 +68,7 @@ public partial class Angler
     readonly List<GameObject> rings = new();
     string ringed = "";
     static readonly Material[] threads = new Material[3];
-    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.62f, 0.07f, 0.045f), Deeds.Dye.Orange => new Color(0.78f, 0.42f, 0.03f), _ => new Color(0.86f, 0.83f, 0.74f) }, 0.12f);
+    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.52f, 0.1f, 0.075f), Deeds.Dye.Orange => new Color(0.71f, 0.41f, 0.11f), _ => new Color(0.83f, 0.78f, 0.65f) }, 0.12f);
 
     /// The rings of thread on every rod, from the grip on (Deeds): each on the bone it lies by, or it would stand off the blank when that bends.
     void ShowRings()

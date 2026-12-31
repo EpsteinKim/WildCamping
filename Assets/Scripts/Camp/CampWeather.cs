@@ -8,7 +8,7 @@ public class CampWeather : Chore
 {
     const float Wide = 1.5f, Deep = 1.15f, Thick = 0.012f, Flies = 3.2f, Folds = 0.45f;
     const float Reach = 0.7f, Gathered = 1.35f, Lets = 0.5f, Spread = 1.15f, Ends = 1.9f; // s: the hands at the rim, the cloth gathered in; let go of over the wood, spread
-    const int Nx = 31, Nz = 24;
+    const int Nx = 31, Nz = 25, Aside = 6, Afore = 4; // its net; how many leaves it is folded into, each five and six meshes long
 
     [Serializable] struct State { public double hours; public float wet; public bool off; public Vector3 at; public float yaw; }
     enum Act { None, Take, Carry, Cover, Drop }
@@ -22,7 +22,6 @@ public class CampWeather : Chore
     Transform sheet, bundle;
     Mesh mesh;
     Grip grip;
-    GameObject look; // what is seen of the bundle
     readonly Transform[] rims = new Transform[2]; // where each hand has the cloth
     readonly HandHold[] pinch = new HandHold[2], palm = new HandHold[2];
     readonly Vector3[] ends = new Vector3[2];
@@ -55,15 +54,7 @@ public class CampWeather : Chore
         sheet.GetComponent<MeshFilter>().sharedMesh = mesh = new Mesh { name = "Tarpaulin" };
         (sheet.GetComponent<MeshRenderer>().sharedMaterial, sheet.GetComponent<MeshRenderer>().shadowCastingMode) = (canvas, ShadowCastingMode.Off); // the low fire's light runs along its top, which came into its own shadow in patches (as ClothShade)
         bundle = new GameObject("Tarpaulin folded").transform;
-        if (GetComponent<Pouch>() is { folded: { } cloth })
-        {
-            var lies = Instantiate(cloth.gameObject, bundle).transform;
-            lies.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(90, 0, 0)); // the cloth's own up is z
-            lies.localScale *= 2.1f;
-            foreach (var r in lies.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, _ => canvas);
-            foreach (var c in lies.GetComponentsInChildren<Collider>(true)) c.enabled = false;
-            (look = lies.gameObject).SetActive(false);
-        }
+        Leaves();
         for (int i = 0; i < 2; i++)
         {
             rims[i] = new GameObject("Hand on the tarpaulin").transform;
@@ -87,7 +78,6 @@ public class CampWeather : Chore
     void Keep() => Save.Part("camp weather", () => new State { hours = last, wet = Wet, off = off || Busy, at = Busy ? Beside() : flown < 1 ? to.position : sheet ? sheet.position : default, yaw = Busy ? transform.eulerAngles.y : yaw }, s =>
     {
         if (act is not (Act.None or Act.Carry)) Straighten();
-        if (look) look.SetActive(false);
         back = false;
         (act, flown, last, Wet) = (Act.None, 1, s.hours, float.IsFinite(s.wet) ? Mathf.Clamp01(s.wet) : 0);
         off = tellOff = s.off && float.IsFinite(s.at.x + s.at.y + s.at.z + s.yaw) && camper.Within(s.at);
@@ -414,9 +404,9 @@ public class CampWeather : Chore
         (act, t, folding) = (next, 0, 1);
         if (next != Act.Take)
         {
-            // Where it will lie is known at once; it is seen there only as it leaves the hands.
+            // Where it will lie is known at once; it stays in the hands until it leaves them.
             if (next == Act.Cover) Lay(); else { off = true; Lay(to.position, transform.eulerAngles.y); }
-            sheet.gameObject.SetActive(false);
+            Heap(goal, 0);
         }
         // The rim nearest to the feet, and one hand to each side of it.
         var (feet, mid, least) = (transform.position, sheet.position, float.MaxValue);
@@ -470,7 +460,6 @@ public class CampWeather : Chore
             if (before < Reach)
             {
                 bundle.SetPositionAndRotation((ends[0] + ends[1]) / 2, Quaternion.Euler(0, transform.eulerAngles.y, 0));
-                if (look) Bounce.On(bundle);
                 grip = new Grip(bundle, eye, Gathered - Reach);
                 start = (Vector3[])shown.Clone();
                 Shade(true);
@@ -479,17 +468,18 @@ public class CampWeather : Chore
             Carry(dt);
             float k = Mathf.InverseLerp(Reach, Gathered, t);
             if (k < 1) { Heap(start, 1 - Mathf.SmoothStep(0, 1, k)); Hold(k); return; }
-            if (before < Gathered) { sheet.gameObject.SetActive(false); if (look) look.SetActive(true); }
+            if (before < Gathered) { folded.CopyTo(shown, 0); Show(); }
+            sheet.SetPositionAndRotation(bundle.position, bundle.rotation);
             Hold(1);
             if (t < Ends) return;
             Straighten();
             act = Act.Carry;
             return;
         }
-        if (act == Act.Carry) { Carry(dt); Hold(1); return; }
+        if (act == Act.Carry) { Carry(dt); sheet.SetPositionAndRotation(bundle.position, bundle.rotation); Hold(1); return; }
         // Down with it, and spread from the hands: they take it to the near rim, the rest falls over the wood.
-        if (t < Lets) { Carry(dt); Hold(1); return; }
-        if (before < Lets) { if (look) look.SetActive(false); sheet.gameObject.SetActive(true); Moved?.Invoke(); }
+        if (t < Lets) { Carry(dt); Heap(goal, 0); Hold(1); return; }
+        if (before < Lets) Moved?.Invoke();
         float laid = Mathf.InverseLerp(Lets, Spread, t);
         if (laid < 1) Heap(goal, Mathf.SmoothStep(0, 1, laid));
         else if (before < Spread) { goal.CopyTo(shown, 0); Show(); }
@@ -502,14 +492,37 @@ public class CampWeather : Chore
 
     void Carry(float dt) => grip.Hold(dt, new Vector3(0, -0.3f, 0.44f), Quaternion.identity, 0.7f);
 
-    /// Between the bundle in the hands (0) and how it `lies` (1).
+    Vector3[] folded; // the net in the hands, in the space of the bundle
+
+    /// To and fro along both sides, leaf upon leaf, as one folds a sheet; no two edges lie quite on each other.
+    void Leaves()
+    {
+        const float leaf = 0.0026f;
+        folded = new Vector3[Nx * Nz];
+        for (int i = 0; i < folded.Length; i++)
+        {
+            float u = i % Nx / (float)(Nx - 1) * Aside, v = i / Nx / (float)(Nz - 1) * Afore, turned = Mathf.PingPong(v, 1), low = Rise(u);
+            int half = Mathf.Min((int)v, Afore - 1);
+            // Every second leaf along lies upside down on the one before.
+            float y = Mathf.Lerp(half * Aside + (half % 2 == 0 ? low : Aside - low), v * Aside, Mathf.Clamp01(1 - 7 * Mathf.Min(turned, 1 - turned)));
+            float slip = 0.011f * Mathf.Sin(half * 4.1f + (int)u * 2.3f), skew = 0.05f * Mathf.Sin(half * 2.7f + 1);
+            var p = new Vector2((Mathf.PingPong(u, 1) - 0.5f) * Wide / Aside + slip, (turned - 0.5f) * Deep / Afore + slip * 0.8f);
+            p += new Vector2(p.y, -p.x) * skew;
+            // Soft: it hangs down past the hands on every side, more in front, and is never flat.
+            float hangs = 1.5f * p.x * p.x + (p.y < 0 ? 2.2f : 0.9f) * p.y * p.y, waves = 0.005f * Mathf.Sin(p.x * 31) * Mathf.Cos(p.y * 23); // the same in every leaf, or they cut through each other
+            folded[i] = new Vector3(p.x, y * leaf - hangs + waves, p.y);
+        }
+        static float Rise(float u) => Mathf.Floor(u) + Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1.2f, u % 1)) - (u >= 1 ? 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.2f, 0.2f, u % 1)) : 0) + 0.5f;
+    }
+
+    /// Between folded in the hands (0) and how it `lies` (1): drawn in towards the body first, then from both sides.
     void Heap(Vector3[] lies, float k)
     {
+        float deep = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1, k)), wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.8f, k)), high = Mathf.InverseLerp(0.1f, 1, k);
         for (int i = 0; i < shown.Length; i++)
         {
-            float u = (float)(i % Nx) / (Nx - 1) - 0.5f, v = (float)(i / Nx) / (Nz - 1) - 0.5f;
-            var held = bundle.TransformPoint(u * 0.3f, 0.012f * Mathf.Sin(u * 21) * Mathf.Cos(v * 17), v * 0.22f);
-            shown[i] = Vector3.Lerp(sheet.InverseTransformPoint(held), lies[i], k);
+            var (at, to) = (bundle.InverseTransformPoint(sheet.TransformPoint(lies[i])), folded[i]);
+            shown[i] = sheet.InverseTransformPoint(bundle.TransformPoint(Mathf.Lerp(to.x, at.x, wide), Mathf.Lerp(to.y, at.y, high), Mathf.Lerp(to.z, at.z, deep)));
         }
         Show();
     }
@@ -517,13 +530,15 @@ public class CampWeather : Chore
     /// The hands on the rim where it lies (0), palm down, or under the bundle (1).
     void Hold(float k, float closed = 1)
     {
+        // They keep the rim between thumb and fingers and slip under it when it is folded: open before that, the thumbs stood through the cloth.
+        float open = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1, k));
         k = Mathf.SmoothStep(0, 1, k);
         for (int i = 0; i < 2; i++)
         {
-            var under = bundle.TransformPoint(0.18f * i - 0.09f, -0.012f, 0);
+            var under = bundle.TransformPoint(0.2f * i - 0.1f, -0.006f, 0);
             rims[i].SetPositionAndRotation(Vector3.Lerp(ends[i], under, k), Quaternion.Slerp(Quaternion.Euler(40, transform.eulerAngles.y, 0), bundle.rotation, k));
-            (pinch[i].Closed, pinch[i].Regrip) = (closed, (palm[i], k));
-            camper.Held[i] = k >= 1 ? palm[i] : pinch[i];
+            (pinch[i].Closed, pinch[i].Regrip) = (closed, (palm[i], open));
+            camper.Held[i] = open >= 1 ? palm[i] : pinch[i];
         }
     }
 }

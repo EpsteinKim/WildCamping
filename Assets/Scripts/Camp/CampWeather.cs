@@ -71,9 +71,11 @@ public class CampWeather : Chore
             return stone.transform;
         });
         Lay();
+        Keep();
     }
 
-    void Start() => Save.Part("camp weather", () => new State { hours = last, wet = Wet, off = off || Busy, at = Busy ? Beside() : flown < 1 ? to.position : sheet ? sheet.position : default, yaw = Busy ? transform.eulerAngles.y : yaw }, s =>
+    /// Once the camp stands, not in Start: ChoreSounds may add this before Camper has begun it, and a journey opened in between was handed to it without a camp.
+    void Keep() => Save.Part("camp weather", () => new State { hours = last, wet = Wet, off = off || Busy, at = Busy ? Beside() : flown < 1 ? to.position : sheet ? sheet.position : default, yaw = Busy ? transform.eulerAngles.y : yaw }, s =>
     {
         if (act is not (Act.None or Act.Carry)) Straighten();
         back = false;

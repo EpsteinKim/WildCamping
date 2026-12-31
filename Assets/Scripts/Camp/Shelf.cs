@@ -17,7 +17,13 @@ public class Shelf : MonoBehaviour
 
     public bool Stands => shelf && shelf.activeSelf;
 
-    public void Begin(Camper owner) => (camper, stool, rests) = (owner, GetComponent<Stool>(), GetComponent<Rests>());
+    Vector3 stood; // where it was first put up: x and z, and as y the degrees it is turned; zero before that. Else a stool or the player in the way moved it at the next start
+
+    public void Begin(Camper owner)
+    {
+        (camper, stool, rests) = (owner, GetComponent<Stool>(), GetComponent<Rests>());
+        Save.Part("shelf", () => stood, at => { stood = at; if (shelf && at != default) Place(); }, _ => default);
+    }
 
     /// Rests are planted and pulled up, and the seat taken along, in many places: whether anything has changed is a comparison of numbers.
     void Update()
@@ -75,27 +81,31 @@ public class Shelf : MonoBehaviour
         return thing;
     }
 
-    /// Beside the way from the fire to the bed, two steps off it, its front to the fire.
+    /// Beside the way from the fire to the bed, two steps off it, its front to the fire and in its light.
     void Place()
     {
+        float Height(Vector3 p) => camper.ground.SampleHeight(p) + camper.ground.transform.position.y;
+        if (stood != default) { shelf.transform.SetPositionAndRotation(new(stood.x, Height(stood), stood.z), Quaternion.Euler(0, stood.y, 0)); return; }
         var fire = camper.fire.transform.position;
         var spots = FindObjectsByType<CampSpot>(FindObjectsSortMode.None);
         var things = spots.Where(s => s.kind is not (CampSpot.Kind.Fire or CampSpot.Kind.Boat)).Select(s => s.transform.position).ToArray();
-        var bed = System.Array.Find(spots, s => s.kind == CampSpot.Kind.Bed);
+        var bed = spots.Where(s => s.kind == CampSpot.Kind.Bed).OrderBy(s => (s.transform.position - fire).sqrMagnitude).FirstOrDefault(); // the camp's own: there are beds by the boat and on the wall too, and Unity names them in no order
         var way = Vector3.ProjectOnPlane(bed ? bed.transform.position - fire : Vector3.forward, Vector3.up).normalized;
         (Vector3 at, Quaternion turn, float good) best = (default, default, float.NegativeInfinity);
-        for (int turned = -60; turned <= 60; turned += 5)
-            foreach (float off in new[] { 2.7f, 3f, 3.3f })
+        for (int turned = -110; turned <= 110; turned += 5)
+            foreach (float off in new[] { 2.7f, 3f, 3.3f, 3.6f })
             {
                 var to = Quaternion.Euler(0, turned, 0) * way;
                 var at = fire + to * off;
-                at.y = camper.ground.SampleHeight(at) + camper.ground.transform.position.y;
+                at.y = Height(at);
                 var turn = Quaternion.LookRotation(-to);
-                float good = -Mathf.Abs(Mathf.Abs(Mathf.Sin(turned * Mathf.Deg2Rad)) * off - 2f); // so many metres off the way: at 1.5 the tent's guy line went through it
+                float aside = Mathf.Abs(Mathf.Sin(turned * Mathf.Deg2Rad)) * off, good = -Mathf.Max(3 * (2 - aside), aside - 2) - 0.005f * Mathf.Abs(turned); // so many metres off the way: at 1.5 the tent's guy line went through it
                 if (Physics.CheckBox(at + Vector3.up * 0.45f, new Vector3(0.7f, 0.3f, 0.4f), turn, ~0, QueryTriggerInteraction.Ignore)) good -= 5;
+                if (Physics.Linecast(fire + Vector3.up * 0.6f, at + to * -0.4f + Vector3.up * 0.15f, ~0, QueryTriggerInteraction.Ignore)) good -= 2; // behind the wall of logs its ground was black by night
                 foreach (var p in things) good -= Mathf.Max(0, 1 - Vector3.ProjectOnPlane(p - at, Vector3.up).magnitude) * 2;
                 if (good > best.good) best = (at, turn, good);
             }
         shelf.transform.SetPositionAndRotation(best.at, best.turn);
+        stood = new(best.at.x, best.turn.eulerAngles.y, best.at.z);
     }
 }

@@ -29,6 +29,7 @@ public class Drying : Chore
     double lit = double.NaN;
     ParticleSystem fume;
     Light smokerGlow;
+    Material coals; // the smoker's
     float leaned = -9;
     static readonly AnimationCurve Leaning = new(new Keyframe(0, 0), new Keyframe(0.35f, 0.5f), new Keyframe(1, 1));
     GameObject built; // the smoker itself, shown once it is made
@@ -343,6 +344,7 @@ public class Drying : Chore
                 }
             }
             if (smokerGlow && smokerGlow.enabled != on) smokerGlow.enabled = on;
+            if (coals) coals.SetVector("_Burn", new Vector4(1, on ? 0.35f : 0, 0.5f, 1)); // loose coals, choked under green wood: a dull red in the gaps (Heat.hlsl)
         }
         if (bodies.Count == 0 && (smoke || !camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
         float away = (rack.position - eye.position).sqrMagnitude;
@@ -548,6 +550,7 @@ public class Drying : Chore
             cloth.SetFloat("_NormalScale", 0);
             (own["tarp"], own["soot"]) = (cloth, cloth);
         }
+        if (own.TryGetValue("ash", out var ash)) own["coal"] = ash; // the model's round plate under the fire is its ash; the coals lie on it (below)
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
             var mats = r.sharedMaterials;
@@ -569,6 +572,18 @@ public class Drying : Chore
                 st.localScale = Vector3.one * (0.13f + 0.02f * Mathf.Sin(i * 2.1f)) / Mathf.Max(0.05f, stone.sharedMesh.bounds.size.magnitude);
                 if (st.TryGetComponent<MeshRenderer>(out var sr)) sr.shadowCastingMode = ShadowCastingMode.Off;
             }
+        // Coals like those raked out of the camp fire (Tools/make_coals.py).
+        Renderer[] looks = null;
+        if (camper.fire.rakedShape && embers)
+        {
+            var bed = Instantiate(camper.fire.rakedShape, root).transform;
+            bed.name = "Smoker coals";
+            bed.SetPositionAndRotation(embers.position + Vector3.down * 0.02f, Quaternion.Euler(0, 40, 0));
+            looks = bed.GetComponentsInChildren<Renderer>();
+            var coal = new Material(looks[0].sharedMaterial) { name = "smoker coals" };
+            coal.SetColor("_BaseColor", new Color(0.62f, 0.6f, 0.58f)); // the camp fire's glare does not lie on them: as pale as the hearth's they were white crumbs
+            foreach (var r in looks) (r.sharedMaterial, r.shadowCastingMode) = (coal, ShadowCastingMode.Off);
+        }
         Light glowMade = null;
         // The embers' glow from below, no shadow: what lights the fish at dusk.
         if (camper.fire.GetComponentInChildren<Light>(true) is { } flame && embers)
@@ -593,6 +608,7 @@ public class Drying : Chore
         else rack.localPosition = new Vector3(0, 0.95f, 0);
         var smoker = camper.gameObject.AddComponent<Drying>();
         (smoker.smoke, smoker.rack, smoker.cord, smoker.near, smoker.far, smoker.dried, smoker.built, smoker.smokerGlow) = (true, rack, pole.cord, pole.near, pole.far, pole.dried, root.gameObject, glowMade);
+        if (looks != null) smoker.coals = looks[0].sharedMaterial;
         smoker.Find();
         // A thin blue-grey smoke seeping from the top edge and a little through the opening, leaning with the wind: the camp fire's system, made steady (Smoke.shader _Steady), 25 or so.
         if (camper.fire.smoke)

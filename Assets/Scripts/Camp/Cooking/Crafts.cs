@@ -118,6 +118,9 @@ public static class Crafts
         if (!waits) foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
                 return (Key(thing), words + ". 필요한 것은 N을 눌러 수첩에서 보세요");
+        // The evening's own work, on every day that showed something: when all else is made this is what is left to do by the fire.
+        if (!quiet && s.part == 2 && s.day > 1 && s.have(Food.Feather) > 0 && s.have(Food.Hair) > 0 && FlyBook.Fresh(s.all, s.day * 24 + 23.99) is { } fresh)
+            return (Today(s.day), $"{FlyBook.Eaten(fresh)}를 닮은 파리를 불가의 작업대에서 맬 수 있습니다");
         // What the rest is bound with is made at the bench too.
         if (!s.told("cord") && s.all.Count > 1 && s.have(Food.Hair) > 1 && s.have(Food.Cord) == 0 && Stuff.Times(Food.Cord) == 0)
             return ("cord", "사슴 털로 노끈을 꼬면 쓸 데가 많습니다. 불가의 작업대를 보고 E를 누르세요");

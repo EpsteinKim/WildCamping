@@ -195,6 +195,7 @@ public class Notebook : MonoBehaviour
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (Visits.Ahead(now, OfTomorrow(now)) is { } visit) ahead.Insert(0, visit); // first: fish should be ready for it
         if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}{(wish.EndsWith("하나") ? "를" : "을")} 찾는다. 값을 두 배로 쳐 준다.");
+        if (FlyBook.Ahead(Angler.Catches, now) is { } fly) ahead.Add(fly);
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         if (trail.Count > 0) ahead.RemoveAll(s => s.StartsWith($"놓친 큰 {big}")); // "큰 놈" says it better
@@ -323,7 +324,7 @@ public class Notebook : MonoBehaviour
             if (small && known) paper.Write(page, Side + 440, y + 60, Broad - 440, fly.name, 68);
             y += small ? 210 : 350;
             if (known && !small) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
-            string words = known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
+            string words = known && FlyBook.Story(fly.key, Angler.Catches) is { } story ? fly.does.Split(". ")[0] + ". " + story : known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
             foreach (var line in LastPage.Lines(Widow(words), 56, Broad)) { paper.Write(page, Side, y, Broad, line, 56); y += 60; }
         }
     }
@@ -473,7 +474,7 @@ public class Notebook : MonoBehaviour
     static string Learnt(List<Catch> met)
     {
         string line = Retrieve.Note(met[0].kind, out int most);
-        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by == "nymph" || c.by.StartsWith("tied:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => c.by).OrderByDescending(g => g.Count()))
+        foreach (var g in met.Where(c => c.by != null && (c.by.StartsWith("fly:") || c.by == "nymph" || c.by.StartsWith("tied:") || c.by.StartsWith("bait:") || c.by.StartsWith("ledger"))).GroupBy(c => FlyBook.Plain(c.by)).OrderByDescending(g => g.Count()))
         {
             if (g.Count() <= most) break;
             var (way, n) = (g.Key.Split(':'), g.Count());

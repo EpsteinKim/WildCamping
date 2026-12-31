@@ -23,7 +23,7 @@ public static class Recipes
         public bool Finished => most > 0 && level == most;
     }
 
-    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash, fire; public Carving.Cut? line; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
+    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash, fire; public Carving.Cut? line; public string eaten; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
 
     /// What can be made now first, then what lacks stuff, then what is not learnt yet, last what is as good as it gets.
     public static List<Recipe> Of(Group group, Now now) =>
@@ -51,7 +51,7 @@ public static class Recipes
             yield return r;
         }
         var fly = new[] { Food.Feather, Food.Hair };
-        yield return new() { group = Group.Bait, way = Way.Fly, key = "Fly", name = "플라이", gain = $"물 위의 벌레를 닮은 파리 한 마리. 지금 {now.flies}마리", needs = fly, can = Has(fly) };
+        yield return new() { group = Group.Bait, way = Way.Fly, key = "Fly", name = "플라이", gain = now.eaten != null ? $"{now.eaten}를 닮은 파리. 무엇을 낚았는지 수첩에 남는다" : $"물 위의 벌레를 닮은 파리 한 마리. 지금 {now.flies}마리", needs = fly, can = Has(fly) };
         var lure = new[] { Food.Twigs, now.have(Food.Feather) > 0 || now.have(Food.Hair) == 0 ? Food.Feather : Food.Hair };
         yield return new() { group = Group.Bait, way = Way.Lure, key = "Lure", name = "나무 루어", gain = $"빛깔과 모양을 골라 깎는 루어. 지금 {now.lures}개", needs = lure, can = Has(lure) && now.whittles, hint = now.whittles ? "" : "바늘을 쓸 여벌 루어가 둘 있어야 한다. 낚싯대 받침에서 루어를 새로 달면 채워진다" };
         if (now.lures > 0)

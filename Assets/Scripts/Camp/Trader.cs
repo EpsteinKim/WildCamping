@@ -151,7 +151,7 @@ public class Trader : Chore
         // Not the one on the line: those behind it move up by one.
         int fly = angler.Tied.Count - 1;
         if (3 + fly == angler.Pattern) fly--;
-        Add(Barter.Fly, Trade.Name(Barter.Fly), angler.Tied.Count - (angler.Pattern >= 3 ? 1 : 0), () => { angler.Tied.RemoveAt(fly); if (angler.Pattern > 3 + fly) angler.Tie(angler.Pattern - 1); });
+        Add(Barter.Fly, Trade.Name(Barter.Fly), angler.Tied.Count - (angler.Pattern >= 3 ? 1 : 0), () => angler.Part(fly));
         Add(Barter.Feather, Trade.Name(Barter.Feather), pouch.Count(Food.Feather), () => pouch.Spend(Food.Feather));
         Add(Barter.Hair, Trade.Name(Barter.Hair), pouch.Count(Food.Hair), () => pouch.Spend(Food.Hair));
         return all;

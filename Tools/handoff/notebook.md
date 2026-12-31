@@ -258,3 +258,10 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - `Gear.Thing.Rings` (enum 끝), 여섯 단계. 엿새째부터(120시간), 해낸 일 하나에 고리 하나: 다 채운 물의 하루(흰 실), 늙은 놈(붉은 실), 빗속의 한 마리와 불은 개울의 한 마리(푸른 실). 일은 `Fishing/Deeds.cs`가 잡은 기록과 천에서 읽고, 감은 차례는 저장 "deeds"에 남는다("gear"보다 먼저 읽는다). 재료는 상인의 밀랍 끈과 송진 하나씩. 보기만 좋다.
 - 그림: `Mended.ShowRings`가 세 낚싯대의 손잡이 위에 감는다. 고리마다 가까운 뼈에 달려 대와 함께 휜다. 찍기: `WalkCheck.Ringed`, 빌드 단계 `rings rings2`.
 - 수첩 장비 쪽은 스물세 줄부터 간격이 저절로 좁아진다(`tight`). 하나 더 늘면 다시 볼 것.
+
+## 그날의 파리 (2026-12-31)
+- `Fishing/FlyBook.cs`: 벌레 먹는 물고기가 하루 안에 보여 준 벌레(`Openings`의 조건 그대로)를 닮게 매면 파리가 날, 물고기, 빛깔을 가진다("12일째 검은 깔따구 파리"). 빛깔은 날과 벌레로 정해지고 눈으로만 다르다. 무는 것은 전처럼 벌레(`Hatches.Matches`)로만 정한다.
+- 잡은 기록의 `by`는 `tied:빛:크기:자리`. 자리는 `FlyBook.All`의 차례라 하나도 빼지 않는다. 벌레만 볼 때는 `FlyBook.Plain`.
+- `Tackle/TiedFlies.cs`: 같은 벌레의 새 파리가 휠에서 앞의 것을 대신하고, 앞의 것은 수첩에 남는다. 맨 파리를 뺄 때는 `angler.Part(i)`(상인도). 저장 "fly book", "tied notes".
+- 말하는 곳: 작업대의 플라이 줄, 매는 손 밑의 글, 수첩의 파리 상자(`Story`), 지난 며칠(`On`), 내일(`Ahead`), 저녁의 한 줄(`Crafts.Next`).
+- 그림: `WalkCheck.FlyOfDay`, `WalkCheck.FlyTints`(빛깔 전부). 빌드 단계 `flybook flybook2`.

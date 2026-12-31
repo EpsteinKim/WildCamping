@@ -9,7 +9,7 @@ public class Printing : Handwork
 {
     const float High = 0.44f, Back = 0.2f, Before = 0.52f; // m: the eyes over the cloth and behind its middle; its middle from the feet
     const float Laid = 0.65f, From = 0.8f; // s: the cloth lies; the first dab
-    const int Dabs = 8, Nx = 48, Ny = 18;
+    const int Dabs = 8, Nx = 48;
     static readonly Color Coal = new(0.012f, 0.011f, 0.01f);
 
     readonly Walker walker;
@@ -22,8 +22,11 @@ public class Printing : Handwork
     RenderTexture shown;
     Material skin, brush;
     Mesh sheet;
-    readonly Vector3[] at = new Vector3[(Nx + 1) * (Ny + 1)];
-    readonly float[] bump = new float[(Nx + 1) * (Ny + 1)];
+    readonly int Ny; // rows of the cloth, of some 2 cm
+    readonly Vector3[] at;
+    readonly float[] bump;
+    readonly (float from, float to)[] bands; // of the day's cloth (PrintLine.OnDay); null for a sheet of its own
+    readonly float size, shows; // how long the fish is, m; how much of it is on the cloth, 0 to 1
     readonly float length, wide, apart; // of the sheet, m; half the way between the hands
     readonly Vector3 stands = Vector3.up * Camper.Standing, from; // `from`, `to`: the feet
     Vector3 inward, side, kneels, to;
@@ -35,11 +38,18 @@ public class Printing : Handwork
 
     public static bool Can(Making making, Camper camper) => Ink.Paint && !camper.Seated && camper.ground && PrintLine.Canvas();
 
-    public Printing(Making making, Camper camper, Catch c) : base(making, camper)
+    public Printing(Making making, Camper camper, Catch c, bool day) : base(making, camper)
     {
         (self, walker, body) = (making.transform, making.GetComponent<Walker>(), making.GetComponent<CharacterController>());
-        (length, place, fish) = PrintLine.On(c);
-        wide = length * PrintLine.Wide;
+        if (day) (length, wide, place, fish, size, bands) = PrintLine.OnDay(c);
+        else
+        {
+            (length, place, fish) = PrintLine.On(c);
+            (wide, size) = (length * PrintLine.Wide, FishPrint.Long(c));
+        }
+        shows = Mathf.Min(1, (1 - fish.x) / fish.width);
+        Ny = day ? Mathf.CeilToInt(wide / 0.02f) : 18;
+        (at, bump) = (new Vector3[(Nx + 1) * (Ny + 1)], new float[(Nx + 1) * (Ny + 1)]);
         apart = Mathf.Min(0.24f, length / 2 - 0.02f);
         (kept, from, to) = (c, self.position, self.position);
         walker.Seated = true;
@@ -110,7 +120,7 @@ public class Printing : Handwork
         float over = 0;
         for (int i = 0; i < 35; i++) over = Mathf.Max(over, frame.InverseTransformPoint(On((i % 7 / 6f - 0.5f) * length, (i / 7 / 4f - 0.5f) * wide)).y);
         frame.position += normal * (over + 0.012f);
-        kneels = to + best * (Before - Back) + Vector3.up * (frame.position.y - to.y + High + 0.25f * (length - 0.62f));
+        kneels = to + best * (Before - Back) + Vector3.up * (frame.position.y - to.y + High + 0.25f * (Mathf.Max(length, 1.7f * wide) - 0.62f));
         yield return 0;
 
         // A spare piece of canvas under it, its edges on the ground.
@@ -122,17 +132,20 @@ public class Printing : Handwork
         while (loads is { isDone: false }) yield return 0;
         var ink = loads != null ? (Texture2D)loads.asset : Resources.Load<Texture2D>("fishprints");
         // Its smaller sizes made by hand: of themselves they came only with the first dab, and till then the cloth was black wherever it was seen small or aslant.
-        shown = new RenderTexture(1024, 360, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = false, anisoLevel = 8 };
+        shown = new RenderTexture(1024, bands != null ? Mathf.RoundToInt(1024 * wide / length) : 360, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = false, anisoLevel = 8 };
         brush = new Material(Ink.Paint) { mainTexture = ink };
         var was = RenderTexture.active;
         RenderTexture.active = shown;
         GL.Clear(false, true, Color.white);
         RenderTexture.active = was;
+        bool begun = bands != null && self.GetComponent<PrintLine>().Already(shown, bands);
         shown.GenerateMips();
         yield return 0;
         skin = PrintLine.Sailcloth();
         skin.SetTexture("_BaseColorMap", shown);
+        if (begun) skin.SetColor("_BaseColor", Color.white); // the picture has the cloth's own colour
         if (bump.Max() == 0) Dab(new Vector2(0.5f, 0.5f), 9, 0.2f); // as it was measured
+        if (bands is { Length: 3 }) Fold(bands[2].to - bands[2].from);
         sheet = Grid(Nx, Ny, (u, v) => new Vector3((u - 0.5f) * length, 0, (v - 0.5f) * wide));
         sheet.MarkDynamic();
         cloth = Lies("Cloth", sheet, skin);
@@ -195,7 +208,7 @@ public class Printing : Handwork
         if (!pole || model < 0) yield break;
         var of = angler.fishes[model];
         var mesh = pole.near[model];
-        float size = FishPrint.Long(c), thick = 0;
+        float thick = 0;
         var r = of.round;
         for (int k = 0; k * 10 + 9 < r.Length; k++) thick = Mathf.Max(thick, r[k * 10 + 5]);
         // The middle of its picture and its own lie on each other.
@@ -230,6 +243,21 @@ public class Printing : Handwork
                 int p = j * (Nx + 1) + i;
                 bump[p] = Mathf.Max(bump[p], 0.24f * (bump[p - 1] + bump[p + 1] + bump[p - Nx - 1] + bump[p + Nx + 1]));
             }
+        // Where the fish runs off the cloth the rim goes over it in one soft bow: the highest round about, evened out, so that it never dips into the fish.
+        const int Rim = 10, Near = 3;
+        var (high, soft) = (new float[Ny + 1], new float[Ny + 1]);
+        for (int i = Nx - Rim; i <= Nx; i++)
+        {
+            float Mean(float[] of, int j) { float sum = 0; for (int k = -Near; k <= Near; k++) sum += j + k > Ny ? 0 : of[Mathf.Max(0, j + k)]; return sum / (2 * Near + 1); }
+            for (int j = 0; j <= Ny; j++) { high[j] = 0; for (int k = Mathf.Max(0, j - 2 * Near); k <= Mathf.Min(Ny, j + 2 * Near); k++) high[j] = Mathf.Max(high[j], bump[k * (Nx + 1) + i]); }
+            for (int j = 0; j <= Ny; j++) soft[j] = Mean(high, j);
+            for (int j = 0; j <= Ny; j++)
+            {
+                int p = j * (Nx + 1) + i;
+                float even = Mathf.Lerp(bump[p], Mean(soft, j), (i - Nx + Rim) / (Rim * 0.7f));
+                bump[p] = Mathf.Max(bump[p], even);
+            }
+        }
     }
 
     static Mesh Grid(int nx, int ny, System.Func<float, float, Vector3> where)
@@ -283,6 +311,34 @@ public class Printing : Handwork
         sheet.RecalculateBounds();
     }
 
+    /// An hour of the cloth is tucked away under what lies nearer, so many points of it (PrintLine.OnDay): that edge stands up a little, and its shadow is on what still looks out.
+    void Fold(float nearer)
+    {
+        float all = bands.Sum(b => b.to - b.from), v = nearer / all, deep = 60 / all;
+        for (int j = 0; j <= Ny; j++)
+            if (v - j / (float)Ny is >= 0 and var off && off * wide < 0.06f)
+                for (int i = 0; i <= Nx; i++) bump[j * (Nx + 1) + i] = Mathf.Max(bump[j * (Nx + 1) + i], 0.011f * (1 - off * wide / 0.06f));
+        var was = RenderTexture.active;
+        RenderTexture.active = shown;
+        var ink = brush.mainTexture;
+        brush.mainTexture = Texture2D.whiteTexture;
+        GL.PushMatrix();
+        GL.LoadOrtho();
+        brush.SetPass(0);
+        GL.Begin(GL.QUADS);
+        void Band(float from, float to, float dark, float fades)
+        {
+            foreach (var (x, y, a) in new[] { (0, from, dark), (1, from, dark), (1, to, fades), (0, to, fades) }) { GL.Color(new Color(0.03f, 0.024f, 0.016f, a)); GL.TexCoord2(0.5f, 0.5f); GL.Vertex3(x, y, 0); }
+        }
+        Band(v, v + 3 / all, 0.85f, 0.75f);
+        Band(v + 3 / all, v + deep, 0.7f, 0);
+        GL.End();
+        GL.PopMatrix();
+        brush.mainTexture = ink;
+        RenderTexture.active = was;
+        shown.GenerateMips();
+    }
+
     /// Charcoal on the cloth round here, in shares of the fish: its print shows as far as the rag went.
     void Dab(Vector2 middle, float round, float dark)
     {
@@ -313,7 +369,7 @@ public class Printing : Handwork
         shown.GenerateMips();
     }
 
-    static Vector2 Spot(int i) => new((i + 0.5f) / Dabs, i % 2 == 0 ? 0.6f : 0.42f);
+    Vector2 Spot(int i) => new((i + 0.5f) / Dabs * shows, i % 2 == 0 ? 0.6f : 0.42f);
     Vector3 OnCloth(Vector2 spot)
     {
         float u = fish.x + fish.width * spot.x, v = fish.y + fish.height * spot.y;
@@ -389,7 +445,7 @@ public class Printing : Handwork
         rag.position = Vector3.Lerp(Home(1), to + Vector3.up * (0.03f + off), Ease(Laid - 0.25f, From + 0.1f, t));
         if (f >= 0 && k > 0.5f && dabbed < i) { dabbed = i; Dab(now, 0.17f, 0.92f); if (i == Dabs - 1) Dab(new Vector2(0.5f, 0.5f), 9, 0.35f); }
         // The left hand flat before the snout, or on it where the fish fills the cloth: as high as the cloth lies there.
-        float snout = (fish.x - 0.5f) * this.length, x = Mathf.Max(-0.3f, snout - 0.07f), z = x > snout ? 0.01f - wide / 2 : -0.22f * wide; // clear of the dabs
+        float snout = (fish.x - 0.5f) * this.length, x = Mathf.Max(-0.3f, snout - 0.07f, -this.length / 2), z = x > snout ? 0.01f - wide / 2 : -0.22f * wide; // clear of the dabs
         Vector3 palm = Top(x, z), tips = Top(x + 0.02f, z + 0.1f);
         flat.SetPositionAndRotation(Vector3.Lerp(left.position, palm, Ease(Laid, Laid + 0.25f, t)), Quaternion.LookRotation(tips - palm, -frame.up));
         (camper.Held[0], camper.Held[1]) = (onCloth, onRag);

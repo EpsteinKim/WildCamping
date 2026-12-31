@@ -542,7 +542,7 @@ public static partial class WalkCheck
         double Took() { double ms = watch.Elapsed.TotalMilliseconds; watch.Restart(); return ms; }
         making.Print(new Catch { kind = "산천어", kg = 1.2f, hours = 30 }, new[] { Food.Coal }); Debug.Log($"WALK cost begun {Took():0.0} ms"); Call(making, "End"); Took();
         Printing.Can(making, camper); Debug.Log($"WALK cost can {Took():0.0} ms");
-        var work = new Printing(making, camper, new Catch { kind = "산천어", kg = 1.2f, hours = 30 }); Debug.Log($"WALK cost made {Took():0.0} ms");
+        var work = new Printing(making, camper, new Catch { kind = "산천어", kg = 1.2f, hours = 30 }, false); Debug.Log($"WALK cost made {Took():0.0} ms");
         var ready = (System.Collections.IEnumerator)Of(work, "ready");
         Took();
         for (int i = 0; ready.MoveNext(); i++) { double ms = Took(); if (ms > 1) Debug.Log($"WALK cost step {i}: {ms:0.0} ms"); Took(); }
@@ -1485,32 +1485,32 @@ public static partial class WalkCheck
         Caught("잉어", 4.2f, 40, Beats.Wood); Caught("쏘가리", 1.1f, 42, Beats.Shore);
         var prints = player.GetComponent<PrintLine>(); if (!prints) prints = player.AddComponent<PrintLine>(); Call(prints, "Start"); while (prints.Make(Recipes.Prints)) { }
         var line = GameObject.Find("Fish prints").transform; var fire = camper.fire.transform.position;
-        void See(string name, float near = 1.7f) { Draw(prints); Stand(line.position + line.forward * near, line.position + Vector3.up * 1.15f); Play(0.5f); Shot(name); }
-        void Next() { if (DayCloth.Next(Angler.Catches) is { } c) prints.Strip(c); else Debug.Log("WALK nothing to print"); Play(0.5f); Debug.Log($"WALK said: {line_()}"); }
-        string line_() => (string)Of(Object.FindAnyObjectByType<Hint>(), "note");
-        // The first by the hands, as the bench begins it; broken off once.
+        void See(string name, float near) { Stand(line.position + line.forward * near, line.position + Vector3.up * 1.15f); Play(0.5f); Shot(name); }
         var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
         typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
-        Caught("산천어", 0.35f, 66, Beats.Bend); camper.GiveFish(0.35f, "산천어"); Stuff.Put(Food.Coal); Stuff.Put(Food.Cord);
-        Recipes.Recipe Row() => Recipes.Of(Recipes.Group.Camp, new Recipes.Now { all = Angler.Catches, have = Stuff.Have }).Find(r => r.key == "DayCloth");
-        Stand(fire + new Vector3(2.4f, 0, 0.6f), fire); Play(0.5f); Debug.Log($"WALK row can {Row().can}: {Row().gain}");
-        pouch.Craft(Row()); Play(2); Call(making, "End"); Play(3); Debug.Log($"WALK broken off: coal {Stuff.Have(Food.Coal)}, cord {Stuff.Have(Food.Cord)}, cloths {DayCloth.All.Count}");
-        Stand(fire + new Vector3(2.4f, 0, 0.6f), fire); Play(0.5f); pouch.Craft(Row()); Play(4.5f); Shot("0-hands"); Play(4);
-        Debug.Log($"WALK by hand: coal {Stuff.Have(Food.Coal)}, cord {Stuff.Have(Food.Cord)}, cloths {DayCloth.All.Count}, prints {FishPrint.Hung.Count}, seated {player.GetComponent<Walker>().Seated}, said {line_()}");
-        See("1-begun");
-        Caught(Species.Catfish, 1.2f, 69 + 24, Beats.Bend); Next(); See("2-night");
-        var page = player.GetComponent<LastPage>(); var book = player.GetComponent<Notebook>();
-        var now = new Recipes.Now { all = Angler.Catches, have = Stuff.Have };
-        var board = new Recipes.Board(now) { group = Recipes.Group.Camp }; board.rows = Recipes.Of(Recipes.Group.Camp, now); board.at = board.rows.FindIndex(r => r.key == "DayCloth");
-        NotebookCheck.Picture(page, root => WorkbenchPage.Draw(page, root, board, Stuff.Have), $"{folder}/bench.png");
-        NotebookCheck.Picture(page, root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(book, new object[] { root, 0 }), $"{folder}/notebook.png");
-        Caught("곤들매기", 0.5f, 125, Beats.Bend); Next(); See("3-near", 0.95f);
-        NotebookCheck.Picture(page, root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(book, new object[] { root, Notebook.PlacesAt }), $"{folder}/places.png");
-        Caught("빙어", 0.02f, 150 - 8 + 24, Beats.Isle); Caught("피라미", 0.03f, 162 + 24, Beats.Isle); Next(); Draw(prints);
-        Stand(fire + new Vector3(-1.5f, 0, -2.6f), line.position + Vector3.up); Play(0.5f); Shot("4-from-the-fire");
-        Object.FindAnyObjectByType<Day>().Show(18.9f); Kindle(); See("5-dusk");
-        Object.FindAnyObjectByType<Day>().Show(21.7f); See("6-night");
-        FishPrint.Read(null); DayCloth.Read(null); Close();
+        // Each by the hands as the bench begins it: the cloth laid before the first dab, and the fish done.
+        void Print(string name, string kind, float kg, double hours, string reach, string key = "DayCloth")
+        {
+            Caught(kind, kg, hours, reach); camper.GiveFish(kg, kind); Stuff.Put(Food.Coal); Stuff.Put(Food.Cord);
+            var row = Recipes.Of(Recipes.Group.Camp, new Recipes.Now { all = Angler.Catches, have = Stuff.Have }).Find(r => r.key == key);
+            Stand(fire + new Vector3(2.4f, 0, 0.6f), fire); Play(0.5f); pouch.Craft(row);
+            float T() => (float)Of(making, "t");
+            for (int i = 0; i < 200 && T() < 0.75f; i++) Play(0.05f);
+            Shot(name + "-laid");
+            for (int i = 0; i < 200 && T() >= 0 && T() < 4.2f && making.Busy; i++) Play(0.05f);
+            Shot(name + "-done"); Play(5);
+            Debug.Log($"WALK {name}: row {row.can}, cloths {DayCloth.All.Count}, prints {FishPrint.Hung.Count}, said {Of(Object.FindAnyObjectByType<Hint>(), "note")}");
+            Draw(prints);
+        }
+        Print("0-own", "산천어", 1.2f, 45, Beats.Bend, "Print");
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.35f, hours = 66, where = Beats.Bend, reach = Beats.Bend }); DayCloth.Print(Angler.Catches[^1]); Draw(prints);
+        Print("3-night", Species.Catfish, 1.2f, 72 + 22, Beats.Bend);
+        Angler.Catches.Add(new Catch { kind = "곤들매기", kg = 0.5f, hours = 101, where = Beats.Bend, reach = Beats.Bend }); DayCloth.Print(Angler.Catches[^1]);
+        Print("4-dawn", "잉어", 4.2f, 96 + 6, Beats.Wood);
+        Print("5-night", "잉어", 1.5f, 96 + 22, Beats.Wood);
+        DayCloth.Read(new() { new() { reach = Beats.Shore, fish = { new Catch { kind = "산천어", kg = 0.35f, hours = 118, reach = Beats.Shore } } } }); Draw(prints);
+        Print("6-dawn", "산천어", 0.6f, 120 + 5, Beats.Shore);
+        DayCloth.Read(null); FishPrint.Read(null); Close();
     }
 
     /// What the camp gains by the traveller's own work: the box by the bench, the wall behind the fire, the shelf, the prints; by day, at dusk and by the fire at night. Tools/unity.sh WalkCheck.OwnCamp "WALKED"

@@ -238,3 +238,7 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - `Fishing/DayCloth.cs`: 한 물(`Beats`)의 새벽, 저녁, 밤에 낚은 물고기를 한 천에 모아 찍는다. 셋째 날(48시간)부터 작업대 야영지 쪽의 "물의 하루". 첫 칸은 가장 최근에 낚은 것(어느 물인지가 그것으로 정해진다), 나머지는 시작한 뒤 그 물에서 빈 때에 낚은 것만. 열린 천은 하나뿐, 여덟 물에 하나씩.
 - 빈 칸은 아침마다 그날 해 볼 것에 든다(`DayCloth.Plan`, `Wishes.Pick`), 수첩 첫 장에도 적힌다. 찍는 동작은 `Printing` 그대로, 천은 `PrintLine`의 남는 두 장(탁본 셋 뒤)에 걸린다. 그림은 늘지 않았다.
 - 저장 이름 "day cloths". 시험 `DayClothTests`, 사진 `WalkCheck.DayOfWater`. 숟가락은 야영지 쪽이 열 줄을 넘어 음식 쪽으로 옮겼다.
+- 둘째 칸부터는 앞서 찍은 물고기가 보인다: `PrintLine.OnDay`가 천의 두 칸(지금 칸과 가장 가까운 찍은 칸)을 접어 잡고, `Already`가 줄에 걸린 그림을 그대로 옮긴다. 43 cm가 넘으면 꼬리가 천 밖으로 나간다. 75 cm가 넘으면 그 크기로 그친다.
+- 한 때를 건너뛰면 그 이름이 접힌 자리 밑에서 내다보인다(`Printing.Fold`). 큰 물고기 위의 오른쪽 가장자리는 `Printing.Fish` 끝에서 고른다: 언제나 물고기보다 높게 두어야 배가 비치지 않는다.
+- 줄에 못 걸리는 오래된 천은 상자에 말아 둔 것으로 수첩에 적힌다(`PrintLine.Rolled`). 상자 안에는 보이지 않는다.
+- 빌드 점검: `Tools/check_polish.sh <이름> day day2 day3` (day3는 "day cloths"가 없는 저장).

@@ -483,7 +483,11 @@ public static partial class WalkCheck
             var map = player.GetComponent<SketchMap>(); map.Begin();
             Is(Look().falls && !Look().wood, "at noon the fall is asked for, the wood not yet");
             Object.FindAnyObjectByType<Day>().Show(17.5f); Is(Look().wood, "at half past five the wood");
-            map.Chart.Note("폭포", true); map.Chart.Note("잠긴 나무", true); Is(!Look().falls && !Look().wood, "neither once one has been there");
+            map.Chart.Note("폭포", true); map.Chart.Note("잠긴 나무", true); Is(Look().falls && !Look().wood, "the map's word is enough for the wood, not for the fall");
+            var was = player.transform.position;
+            void At(Vector2 p) => player.transform.position = new Vector3(p.x, 5, p.y);
+            At(Brook.Down[Brook.Bend].at); Is(Look().falls, "at the bend the fall is still asked for");
+            At(Brook.Place(18, 17)); Is(!Look().falls, "at the end of its path no more"); player.transform.position = was; Is(!Look().falls, "nor after");
         });
         Part("trader", () =>
         {

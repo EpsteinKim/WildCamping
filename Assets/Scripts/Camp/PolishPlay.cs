@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "log" => SeatLog(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -168,6 +168,50 @@ public static partial class CampLifePlay
             yield return Print("bench", stand, false);
             Keep("무지개송어", 2.5f);
             yield return Print("peg", On(hearth + new Vector3(2.4f, 0, 0.6f)), false);
+        }
+
+        /// A round lifted off the pile with F, carried some steps and set down with E: the hands on the wood, the arms clear of the pile, once looking steeply down.
+        IEnumerator SeatLog()
+        {
+            var (stool, walker) = (On<Stool>(), On<Walker>());
+            FindAnyObjectByType<Day>().Show(12);
+            var block = FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(s => s.kind == CampSpot.Kind.Block).transform.position;
+            var (heap, hearth) = (On<Chopper>().rounds.position, FindAnyObjectByType<Campfire>().transform.position);
+            string Doing() => Of<object>(stool, "act").ToString();
+            IEnumerator Until(string act, float most) { for (float w = 0; Doing() != act && w < most; w += Time.deltaTime) yield return null; }
+            IEnumerator Strip(string name, params float[] at)
+            {
+                foreach (float t in at) { while (stool.Busy && Of<float>(stool, "t") < t) yield return null; yield return Shot($"log-{name}-{t:0.00}"); }
+            }
+
+            // At the block where one can stand and is offered it, the nearest to the pile first.
+            var round = Enumerable.Range(0, 12).Select(i => On(block + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * 1.1f)).OrderBy(p => (p - heap).sqrMagnitude)
+                .Where(p => !Physics.CheckSphere(p + Vector3.up * 0.9f, 0.3f, ~0, QueryTriggerInteraction.Ignore));
+            foreach (var p in round)
+            {
+                yield return Go(p, block + Vector3.up * 0.2f);
+                yield return Press(Key.F);
+                if (stool.Busy) break;
+            }
+            Expect(stool.Busy, "F at the block takes a round");
+            if (!stool.Busy) yield break;
+            Log($"{Vector3.ProjectOnPlane(player.transform.position - heap, Vector3.up).magnitude:0.00} m from the pile, the hand that waits: {Of<int>(stool, "waits")}");
+            yield return Strip("lift", 0.5f, 0.75f, 0.98f, 1.1f, 1.3f, 1.8f);
+            yield return Until("Carry", 3);
+            Expect(Doing() == "Carry" && !walker.Seated, "it is in the arms");
+
+            Look(player.transform.position + (player.transform.position - hearth)); walker.Pitch = 15;
+            var from = player.transform.position;
+            down.Add(Key.W); Send(); yield return Wait(1.6f); down.Remove(Key.W); Send();
+            Log($"carried {Vector3.ProjectOnPlane(player.transform.position - from, Vector3.up).magnitude:0.00} m");
+            walker.Pitch = 78; yield return Wait(0.6f); yield return Shot("log-steep");
+
+            for (int i = 0; i < 6 && Doing() == "Carry"; i++) { Turn(player.transform.eulerAngles.y + (i > 0 ? 60 : 0), 45); yield return Wait(0.3f); yield return Press(Key.E); }
+            Expect(Doing() == "Lower", "E sets it down");
+            yield return Strip("down", 1);
+            yield return Until("None", 4);
+            Expect(stool.There && !stool.Busy && !walker.Seated, $"it stands, {stool.There}, and so does the player");
+            if (stool.There) { Look(stool.At + Vector3.up * 0.2f); yield return Wait(0.5f); yield return Shot("log-stands"); }
         }
 
         IEnumerator Steam()

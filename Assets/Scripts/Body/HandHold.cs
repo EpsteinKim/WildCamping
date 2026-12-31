@@ -6,6 +6,11 @@ public class HandHold
     public Transform on;
     /// 0: the open hand on its way, 1: closed round the thing.
     public float Closed = 1;
+    /// How far `Closed` goes on this thing. Round one wider than any fist the hand is there with its fingers still open: counted as on its way, it stayed up to 9 cm off the wood.
+    public float Full = 1;
+    public float Arrived => Mathf.Clamp01(Closed / Full);
+    /// Where the hand comes from, seen from the eye and level; without it from beside the hip.
+    public Vector3? From;
     /// Degrees a fist may be turned about the bar, towards where the elbow hangs.
     public float Turns;
     /// Where the elbow lies from the wrist, in the world, for work that the sleeve would hide; without it the elbow goes where people's usually does.
@@ -47,7 +52,7 @@ public class HandHold
         to.Set(held);
         to.Rotation = on.rotation * held.Rotation * Quaternion.Euler(0, 0, side * Rolled);
         // It comes from the heel of the hand and a little above, so that the open fingers pass the thing on both sides.
-        to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Closed * 1.6f)) + Vector3.down * (0.04f * Mathf.Sin(Rolled * Mathf.Deg2Rad)); // the thumb's edge stays under what it carried
+        to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Arrived * 1.6f)) + Vector3.down * (0.04f * Mathf.Sin(Rolled * Mathf.Deg2Rad)); // the thumb's edge stays under what it carried
         if (gathers) { to.Wrist += on.rotation * new Vector3(0, 0.05f, 0.05f) * (1 - Mathf.Clamp01(Closed * 1.6f)); to.Fingers(Grips.Gaping, held, Mathf.Clamp01(k * 2 - 1)); return; } // from above, half open, and closing as it meets them
         // Fingertips part by an inch and no more; opened as a fist is, the index finger alone shot up straight.
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(pinch ? held.Bend[f, j] - (f is 1 or 2 ? 14 - 3 * j : 3) : HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Clamp01(k * 2 - 1));

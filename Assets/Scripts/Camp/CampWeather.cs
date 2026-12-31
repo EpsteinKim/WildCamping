@@ -26,6 +26,7 @@ public class CampWeather : Chore
     readonly Transform[] rims = new Transform[2]; // where each hand has the cloth
     readonly HandHold[] pinch = new HandHold[2], palm = new HandHold[2];
     Vector3 inward, stride; // from the side of the cloth nearest to the body to the one across, in the space of the sheet; the way to where one kneels
+    Vector3 kneel; // and that place
     float broad, deep; // m: that side, and how far the other is from it
     Pose bed, stack; // the sheet, and on it the folded cloth
     Vector3[] bedding, flat; // the lying net without its creases, and what of them is left at the moment
@@ -35,6 +36,8 @@ public class CampWeather : Chore
     Guide guide;
     Pot pot;
     Angler angler;
+    GroundCover grass;
+    readonly System.Collections.Generic.List<Vector4> tufts = new();
     readonly RaycastHit[] under = new RaycastHit[16];
 
     /// For sound: the sheet taken up, laid down or carried off.
@@ -52,6 +55,7 @@ public class CampWeather : Chore
         base.Begin(owner);
         (pot, angler, chopper) = (FindAnyObjectByType<Pot>(), GetComponent<Angler>(), GetComponent<Chopper>());
         guide = GetComponent<Guide>();
+        grass = FindAnyObjectByType<GroundCover>();
         if (sheet || !Pile || !StuffBox.Camp().TryGetValue("tarp", out var canvas)) return;
         casters = Array.FindAll(Pile.GetComponentsInChildren<Renderer>(true), r => r.shadowCastingMode == ShadowCastingMode.On);
         sheet = new GameObject("Tarpaulin over the wood", typeof(MeshFilter), typeof(MeshRenderer)).transform;
@@ -84,7 +88,7 @@ public class CampWeather : Chore
         back = false;
         (act, flown, last, Wet) = (Act.None, 1, s.hours, float.IsFinite(s.wet) ? Mathf.Clamp01(s.wet) : 0);
         off = tellOff = s.off && float.IsFinite(s.at.x + s.at.y + s.at.z + s.yaw) && camper.Within(s.at);
-        if (off) Lay(s.at, s.yaw); else Lay();
+        if (off) { Lay(s.at, s.yaw); Press(); } else { Lay(); if (grass) grass.Free(); }
     }, _ => default); // on another land it lies over the wood
 
     Vector3 Beside() => transform.position + Vector3.up * (Height(transform.position) - transform.position.y);
@@ -198,8 +202,16 @@ public class CampWeather : Chore
         at.y = Height(at);
         sheet.SetPositionAndRotation(at, Quaternion.Euler(0, turn, 0));
         sheet.gameObject.SetActive(true);
+        tufts.Clear();
+        if (off && grass) grass.Under(at, sheet.right, Patch, Downwind, tufts);
         Drape();
     }
+
+    static readonly Vector2 Patch = new(Wide / 2, Deep / 2); // the grass it presses down
+
+    /// Its weight comes to rest on the grass.
+    void Press() { if (off && grass) grass.Press(sheet.position, sheet.right, Patch, Downwind); }
+    static Vector3 Downwind => Quaternion.Euler(0, -Wind.Heading, 0) * Vector3.right;
 
     /// The cloth as a net of points over ground and logs: it falls no steeper than cloth does, and is drawn in where it falls, so that it stays as long as it is.
     void Drape()
@@ -225,9 +237,12 @@ public class CampWeather : Chore
             for (int i = 0; i < at.Length; i++)
             {
                 var p = sheet.TransformPoint(at[i].x, 0, at[i].z);
-                float y = Height(p) + 0.03f; // the shingle is drawn a little above the ground's own height
+                bool rim = i % Nx is 0 or Nx - 1 || i / Nx is 0 or Nz - 1;
+                float y = Height(p) + (off && !rim ? 0.055f : 0.03f); // the shingle is drawn a little above the ground's own height, and about the camp pebbles lie on it that nothing can feel
                 for (int k = off ? 0 : Physics.RaycastNonAlloc(p + Vector3.up * 1.2f, Vector3.down, under, 1.3f, ~0, QueryTriggerInteraction.Ignore); k-- > 0;)
                     if (under[k].transform.IsChildOf(Pile)) y = Mathf.Max(y, under[k].point.y + Thick);
+                // On grass it lies on the tufts bent under it and sags between them.
+                foreach (var tuft in tufts) y = Mathf.Max(y, tuft.y + 0.03f + tuft.w - 0.7f * Mathf.Max(0, new Vector2(p.x - tuft.x, p.z - tuft.z).magnitude - 0.12f));
                 solid[i] = y - foot;
             }
             // Over the gaps between the logs it lies from one to the next, and none of their edges comes through.
@@ -334,32 +349,39 @@ public class CampWeather : Chore
         }
     }
 
-    /// Down the wind from the lake to open dry ground some steps off. `seen`: it happens now, before the eyes.
+    /// Down the wind from the lake to open dry ground some steps off, with room to kneel beside it. `seen`: it happens now, before the eyes.
     public void BlowOff(bool seen)
     {
         if (!sheet) return;
-        Vector3 wind = Quaternion.Euler(0, -Wind.Heading, 0) * Vector3.right, fire = camper.fire.transform.position;
+        Vector3 wind = Downwind, fire = camper.fire.transform.position, best = default;
+        float least = float.MaxValue, aside = 0;
         foreach (float far in new[] { 7f, 5.5f, 8.5f, 4 })
             foreach (int turn in new[] { 0, 20, -20, 40, -40, 65, -65, 90, -90 })
             {
                 var at = Pile.position + Quaternion.Euler(0, turn, 0) * wind * far;
                 at.y = Height(at);
-                if (at.y < WaterLevel.Still(at) + 0.4f || (at - fire).sqrMagnitude < 3 * 3 || Rain.Cover(at) > 0 || Physics.CheckBox(at + Vector3.up * 0.55f, new Vector3(0.8f, 0.4f, 0.8f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
-                (off, back, tellOff) = (true, false, true);
-                if (seen) called = 25; // named at once, explained when there is time
-                from = new(sheet.position + Vector3.up * 0.4f, sheet.rotation);
-                Lay(at, Pile.eulerAngles.y + 70 + turn);
-                to = new(sheet.position, sheet.rotation);
-                if (seen) { flown = 0; Fly(0); Moved?.Invoke(); }
-                return;
+                if (at.y < WaterLevel.Still(at) + 0.4f || (at - fire).sqrMagnitude < 3 * 3 || Rain.Cover(at) > 0 || Physics.CheckBox(at + Vector3.up * 0.55f, new Vector3(1.4f, 0.4f, 1.4f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
+                // Where the least grass stands, and rather straight down the wind.
+                float high = Mathf.Abs(turn) * 0.005f + (far < 5 ? 9 : 0); // near by it came down behind the logs, half hidden from the fire
+                if (grass) { grass.Under(at, Quaternion.Euler(0, Pile.eulerAngles.y + 70 + turn, 0) * Vector3.right, Patch, wind, tufts); foreach (var tuft in tufts) high += tuft.w; }
+                if (high < least) (least, best, aside) = (high, at, turn);
             }
+        if (least == float.MaxValue) return;
+        (off, back, tellOff) = (true, false, true);
+        if (seen) called = 25; // named at once, explained when there is time
+        from = new(sheet.position + Vector3.up * 0.4f, sheet.rotation);
+        Lay(best, Pile.eulerAngles.y + 70 + aside);
+        to = new(sheet.position, sheet.rotation);
+        if (seen) { flown = 0; Fly(0); Moved?.Invoke(); } else Press();
         // shortcut: no open ground within 9 m and it stays on the wood; look farther if the camp is ever moved among trees
     }
 
     /// Lifted by one edge it sails low over the ground, turning over, and settles.
     void Fly(float dt)
     {
+        bool above = flown < 0.93f;
         flown = Mathf.Min(1, flown + dt / Flies);
+        if (above && flown >= 0.93f) Press();
         float k = Mathf.SmoothStep(0, 1, flown), high = Mathf.Sin(Mathf.PI * flown);
         sheet.SetPositionAndRotation(Vector3.Lerp(from.position, to.position, k) + Vector3.up * (1.1f * high + 0.12f * high * Mathf.Sin(flown * 19)),
             Quaternion.Slerp(from.rotation, to.rotation, k) * Quaternion.Euler(38 * high * Mathf.Sin(flown * 11), 0, 30 * high * Mathf.Sin(flown * 8 + 1)));
@@ -405,6 +427,13 @@ public class CampWeather : Chore
     void Go(Act next)
     {
         (act, t, folding) = (next, 0, 1);
+        if (next == Act.Take)
+        {
+            // Whoever has it in hand need not be told where it went.
+            (tellOff, called) = (false, 0);
+            Hint.Drop("바람에 장작 덮개가");
+            if (grass) grass.Free();
+        }
         if (next != Act.Take)
         {
             // Where it will lie is known at once; it stays in the hands until it leaves them.
@@ -419,6 +448,7 @@ public class CampWeather : Chore
         var rim = On(goal, 0, 0);
         var way = sheet.rotation * inward;
         stride = Vector3.ProjectOnPlane(rim - way * Kneels - transform.position, Vector3.up);
+        kneel = transform.position + stride;
         down = Mathf.Clamp(transform.position.y + Camper.Standing - rim.y - 0.6f, 0.1f, 1.3f);
         stack = new(On(goal, 0, deep / 8), Quaternion.LookRotation(way));
         Bundle();
@@ -455,12 +485,18 @@ public class CampWeather : Chore
         bool taking = act == Act.Take;
         float now = Mathf.Clamp(taking ? t : Ends - t, 0, Ends), far = Ease(0, 0.45f, now) * (1 - Ease(0.5f, 0.88f, now)), bent = Ease(0, 0.5f, now) * (1 - Ease(1.45f, Ends, now));
         if (before < Steps) GetComponent<CharacterController>().Move(stride * ((Mathf.Min(t, Steps) - before) / Steps));
-        eye.localPosition = Vector3.up * (Camper.Standing - down * bent) + Vector3.forward * (bent * Mathf.Lerp(Kneels + 0.2f, Kneels + deep - 0.52f, far));
+        eye.localPosition = Vector3.up * (Camper.Standing - down * bent);
+        // The body bends over the middle of the cloth, also where wood or a stone kept the feet from it; the eyes follow the cloth's own line, or straight below them the view swung to and fro.
+        var way = bed.rotation * inward;
+        var over = Vector3.ProjectOnPlane(kneel - transform.position, Vector3.up) - stride * (1 - Mathf.Min(t, Steps) / Steps) + way * Mathf.Lerp(Kneels + 0.2f, Kneels + deep - 0.52f, far);
+        eye.position += bent * over;
         var lies = taking ? start : goal;
-        var look = Vector3.Slerp((On(lies, 0, Mathf.Lerp(0.42f, deep * 0.95f, far)) - eye.position).normalized, stack.rotation * new Vector3(0, -0.51f, 0.86f), Ease(1.55f, Ends, now));
+        var sees = On(lies, 0, Mathf.Lerp(0.42f, deep * 0.95f, far)) - eye.position;
+        sees = Vector3.Lerp(sees, way * Mathf.Max(0.15f, Vector3.Dot(sees, way)) + Vector3.up * sees.y, bent);
+        var look = Vector3.Slerp(sees.normalized, stack.rotation * new Vector3(0, -0.51f, 0.86f), Ease(1.55f, Ends, now));
         walker.Toward(look, 1 - Mathf.Exp(-9 * dt));
         Carry(0); // the eyes have moved
-        if (before < Seizes && t >= Seizes) { Shade(taking); Moved?.Invoke(); }
+        if (before < Seizes && t >= Seizes) { Shade(taking); Moved?.Invoke(); if (act == Act.Drop) Press(); }
         if (t < Ends) { Draw(lies, now); Hands(now); return; }
         Straighten();
         if (taking) { Draw(lies, Ends); act = Act.Carry; return; }

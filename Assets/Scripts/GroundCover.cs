@@ -77,6 +77,7 @@ public class GroundCover : MonoBehaviour
 
     void Start()
     {
+        if (batch != null) return; // Under asked before
         eye = Camera.main;
         clouds = ground.materialTemplate.GetTexture("_GroundNoise") as Texture2D;
         if (clouds && !clouds.isReadable) clouds = null;
@@ -134,7 +135,7 @@ public class GroundCover : MonoBehaviour
             {
                 // Spread new growth over frames, except right at the feet.
                 if (grown > 6 && away > 20) continue;
-                cells[key] = patch = Grow(key);
+                patch = Regrow(key);
                 grown++;
             }
             if (patch == null || !GeometryUtility.TestPlanesAABB(frustum, patch.bounds)) continue;
@@ -149,6 +150,86 @@ public class GroundCover : MonoBehaviour
         old.Clear();
         foreach (var key in cells.Keys) if (Mathf.Max(Mathf.Abs(key.x - here.x), Mathf.Abs(key.y - here.y)) > far + 2) old.Add(key);
         foreach (var key in old) cells.Remove(key);
+    }
+
+    // --- something large and flat laid on it
+
+    /// How thick a tuft still is under a cloth, of its width.
+    const float Lies = 0.08f;
+    (Vector2 at, Vector2 right, Vector2 half, Vector2 way)? pressed;
+    static bool Soft(int plant) => plant < Stones || plant is >= Floor + 6 and <= Floor + 11;
+
+    /// What grows under a rectangle, `right` its own x: the places, and in w how high it is there once pressed down along `way`.
+    public void Under(Vector3 at, Vector3 right, Vector2 half, Vector3 way, List<Vector4> found)
+    {
+        found.Clear();
+        Start();
+        Each((new(at.x, at.z), new Vector2(right.x, right.z).normalized, half, default), true, (int plant, ref Matrix4x4 m) =>
+        {
+            float tall = plants[plant].lods[0].bounds.max.y * ((Vector3)m.GetColumn(1)).magnitude;
+            var root = new Vector4(m.m03, m.m13, m.m23, tall);
+            if (!Soft(plant)) { found.Add(root); return; }
+            root.w = 0.02f + Lies * plants[plant].lods[0].bounds.extents.x * ((Vector3)m.GetColumn(2)).magnitude; // blade on blade
+            for (float along = 0; along <= tall; along += 0.2f) found.Add(root + (Vector4)(way * along));
+        });
+    }
+
+    /// The grass there lies down along `way` and stays so after the cloth is gone, until it grows anew behind one's back. Done once, nothing per frame.
+    public void Press(Vector3 at, Vector3 right, Vector2 half, Vector3 way)
+    {
+        Start();
+        pressed = (new(at.x, at.z), new Vector2(right.x, right.z).normalized, half, new Vector2(way.x, way.z).normalized);
+        Each(pressed.Value, false, Flatten);
+    }
+
+    /// What grows there from now on stands again.
+    public void Free() => pressed = null;
+
+    void Flatten(int plant, ref Matrix4x4 m)
+    {
+        if (!Soft(plant)) return;
+        var data = ground.terrainData;
+        var origin = ground.transform.position;
+        var up = data.GetInterpolatedNormal((m.m03 - origin.x) / data.size.x, (m.m23 - origin.z) / data.size.z);
+        // Turned over and flat as a pressed flower: only slanted, its skirt, wider than it is high, still stood up where it leaned on a boulder.
+        var way = Vector3.ProjectOnPlane(new Vector3(pressed.Value.way.x, 0, pressed.Value.way.y), up).normalized;
+        float wide = ((Vector3)m.GetColumn(2)).magnitude, tall = ((Vector3)m.GetColumn(1)).magnitude;
+        m.SetColumn(0, up * (wide * Lies));
+        m.SetColumn(1, way * tall);
+        m.SetColumn(2, Vector3.Cross(up, way) * wide);
+    }
+
+    delegate void Change(int plant, ref Matrix4x4 at);
+    void Each((Vector2 at, Vector2 right, Vector2 half, Vector2 way) area, bool grow, Change change)
+    {
+        float far = area.half.magnitude + 1; // the widest fern
+        for (int z = Mathf.FloorToInt((area.at.y - far) / Cell); z <= Mathf.FloorToInt((area.at.y + far) / Cell); z++)
+            for (int x = Mathf.FloorToInt((area.at.x - far) / Cell); x <= Mathf.FloorToInt((area.at.x + far) / Cell); x++)
+            {
+                var key = new Vector2Int(x, z);
+                if (!cells.TryGetValue(key, out var patch) && grow) patch = Regrow(key);
+                if (patch != null) Each(patch, area, change);
+            }
+    }
+    void Each(Patch patch, (Vector2 at, Vector2 right, Vector2 half, Vector2 way) area, Change change)
+    {
+        for (int k = 0; k < patch.at.Length; k++)
+        {
+            float spreads = plants[k].lods[0].bounds.extents.x;
+            for (int i = 0; i < patch.at[k].Length; i++)
+            {
+                var off = new Vector2(patch.at[k][i].m03, patch.at[k][i].m23) - area.at;
+                float spread = spreads * ((Vector3)patch.at[k][i].GetColumn(2)).magnitude; // rooted beside it, it still hangs over the rim
+                if (Mathf.Abs(Vector2.Dot(off, area.right)) < area.half.x + spread && Mathf.Abs(area.right.x * off.y - area.right.y * off.x) < area.half.y + spread) change(k, ref patch.at[k][i]);
+            }
+        }
+    }
+
+    Patch Regrow(Vector2Int key)
+    {
+        var patch = cells[key] = Grow(key);
+        if (patch != null && pressed is { } area) Each(patch, area, Flatten);
+        return patch;
     }
 
     void Pick(int plant, Matrix4x4[] at, Vector3 from)

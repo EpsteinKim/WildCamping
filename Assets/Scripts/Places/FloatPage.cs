@@ -108,7 +108,7 @@ public static class FloatPage
     }
 
     /// The last two words stay together.
-    static string Bound(string s) { int i = s.LastIndexOf(' '); return s[..i] + "\u00a0" + s[(i + 1)..]; }
+    internal static string Bound(string s) { int i = s.LastIndexOf(' '); return s[..i] + "\u00a0" + s[(i + 1)..]; }
 
     static float Row(int band) => 49 + band * 7;
 

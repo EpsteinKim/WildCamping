@@ -628,14 +628,14 @@ public static partial class CampLifePlay
             Expect(Said().offer.Contains("덮개 집기"), $"offered {Vector3.ProjectOnPlane(sheet.position - player.transform.position, Vector3.up).magnitude:0.0} m from it: " + Said().offer);
             down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
             yield return Film("weather-take", 10, 0.3f);
-            yield return Wait(0.3f);
+            for (float s = 0; Doing() == "Take" && s < 5; s += Time.deltaTime) yield return null;
             Expect(Doing() == "Carry", "E takes it up: " + Doing());
             yield return Shot("weather-carry");
             yield return ToPile(pile); yield return Wait(0.2f);
             Expect(Said().offer.Contains("덮기"), "offered at the pile: " + Said().offer);
             down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
-            yield return Film("weather-lay", 10, 0.3f);
-            yield return Wait(1); // the pictures hold it up
+            yield return Film("weather-lay", 12, 0.3f);
+            for (float s = 0; Doing() == "Cover" && s < 5; s += Time.deltaTime) yield return null;
             Expect(Doing() == "None" && !Of<bool>(w, "off") && !On<Walker>().Seated, "E lays it over the wood");
             yield return Shot("weather-laid");
 

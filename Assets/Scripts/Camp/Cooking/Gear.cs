@@ -238,10 +238,10 @@ public static class Gear
             Thing.Smoker => $"생선 익히기 말리면 하루, 훈제는 {Smoke.Hours:0}시간",
             Thing.Wall => "불가에서 몸 녹이기 45초에서 23초, 온기는 3할 더 오래",
             Thing.Bell => $"방울이 또렷이 들리는 거리 {Rings(0):0} m에서 {Rings(1):0} m",
-            Thing.Woodfish => "보기 좋을 뿐이다. 작업대 위에 세워 둔다",
-            Thing.Rings => $"낚싯대마다 실 고리 {n}개에서 {n + 1}개. 보기 좋을 뿐이다",
+            Thing.Woodfish => "잡은 물고기를 본떠 작업대 위에 세워 둔다. 낚시는 그대로다",
+            Thing.Rings => $"낚싯대마다 실 고리 {n}개에서 {n + 1}개. 그날이 낚싯대에 남고, 낚시는 그대로다",
             Thing.Spoon => "맛은 그대로다. 국을 젓고 떠먹을 때 쓴다",
-            Thing.Sign => "보기 좋을 뿐이다. 낚싯대를 들 때마다 보인다",
+            Thing.Sign => "들 때마다 보이는 내 낚싯대의 표다. 낚시는 그대로다",
             _ => "",
         };
     }

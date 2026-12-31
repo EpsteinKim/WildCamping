@@ -68,6 +68,70 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// A fly tied after the day's fish (FlyBook), two evenings running, and what bench, pouch and notebook say of them. Tools/unity.sh WalkCheck.FlyOfDay "WALKED"
+    public static void FlyOfDay()
+    {
+        Ready(19.6f, 2);
+        (W, H) = (1920, 1080);
+        var (pouch, _, tying) = Workbench();
+        Keep("rod", "slept"); Gear.Restore(null); Stuff.Restore(null); FlyBook.Restore(null); Angler.Catches.Clear(); Diary.Restore(null);
+        var day = Object.FindAnyObjectByType<Day>();
+        var fire = camper.fire.transform.position;
+        var (paper, book) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>());
+        bool Flies(int d, Insect on) => Hatches.Now(d * 24 + 18.5, Weather.At(d * 24 + 18.5).Rain) == on;
+        int first = 14; while (!(Flies(first, Insect.Midge) && Flies(first + 1, Insect.Mayfly))) first++;
+        void To(double clock) { day.Show(clock); Save.Clock = () => clock; UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset(); Play(1); Debug.Log($"WALK clock {Save.Clock():0.0} for {clock:0.0}"); }
+        void Fish(string kind, float kg, double at, string reach, string by) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = at, reach = reach, where = reach, by = by });
+        void Page(int at, string name) => NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(book, new object[] { root, at }), $"{folder}/{name}.jpg");
+        void Tie(string name) { tying.Begin(); Play(2); Shot(name + "-vice"); Debug.Log($"WALK {tying.Offer(null)}"); Play(1.6f); Shot(name + "-tied"); tying.Use(null); Play(0.5f); Debug.Log($"WALK on the line: {angler.FlyName}, {angler.Tied.Count} tied"); }
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f); Kindle();
+        To(first * 24 + 19.6);
+        Fish("산천어", 0.3f, first * 24 + 18.4, Beats.Bend, "fly:1");
+        pouch.Put(Food.Feather); pouch.Put(Food.Hair);
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        var top = GameObject.Find("Bench").transform;
+        Stand(top.position + (top.position - fire).normalized * 1.1f, fire); bench.Use(top.GetComponent<CampSpot>());
+        for (int g = 0; g < 6 && bench.Board.Picked.key != "Fly"; g++) { for (int k = 0; k < bench.Board.rows.Count && bench.Board.Picked.key != "Fly"; k++) bench.Read(-1, false, false, false); if (bench.Board.Picked.key != "Fly") bench.Read(0, true, false, false); }
+        NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/bench-page.jpg"); bench.Shut();
+        Page(0, "days-before");
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        Tie("midge");
+        Page(0, "days-tied");
+        To((first + 1) * 24 + 19.6);
+        string by = "tied:0:0.7" + FlyBook.By(0);
+        Fish("산천어", 0.42f, (first + 1) * 24 + 5.8, Beats.Bend, by); Fish("무지개송어", 0.9f, (first + 1) * 24 + 6.2, Beats.Shore, by); Fish("산천어", 0.35f, (first + 1) * 24 + 18.6, Beats.Bend, "fly:2");
+        Tie("mayfly");
+        Page(Notebook.FliesAt, "flies-page"); Page(0, "days-after");
+        camper.Tick(Dt, false, false, 0, false, true); Play(1.2f); Shot("pouch"); camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        FlyBook.Restore(null); Angler.Catches.Clear(); Diary.Restore(null); Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
+    /// Every colour a day can give a fly, in the vice by day (FlyBook.Paint): one insect a row. Tools/unity.sh WalkCheck.FlyTints "WALKED"
+    public static void FlyTints()
+    {
+        Ready(10, 2);
+        var (_, _, tying) = Workbench();
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        var board = new GameObject("Flies").transform;
+        board.SetPositionAndRotation(cam.transform.position + cam.transform.forward * 0.3f, cam.transform.rotation);
+        int row = 0;
+        foreach (var f in FlyBox.All)
+        {
+            var seen = new System.Collections.Generic.HashSet<Color>();
+            for (int d = 0; d < 60 && seen.Count < 4; d++)
+            {
+                var n = new FlyBook.Note { key = f.key, kind = "산천어", hours = d * 24 + 1 };
+                if (!seen.Add(FlyBook.Paint(n))) continue;
+                var one = angler.FlyCopy(f.dress, board, FlyBook.Paint(n));
+                one.localScale *= 2.2f; one.localPosition = new Vector3(-0.12f + 0.075f * seen.Count, 0.075f - 0.037f * row, 0); one.localRotation = Quaternion.Euler(0, 90, 0);
+                Debug.Log($"WALK {row} {seen.Count} {FlyBook.Name(n)}: {string.Join(", ", one.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Distinct().Select(m => m.name + " " + m.GetColor("_BaseColor")))}");
+            }
+            row++;
+        }
+        Play(0.1f); Shot("tints"); Close();
+    }
+
     /// The moth and the larva tied by the fire, by a journey that knows both. Tools/unity.sh WalkCheck.FlyBoxed "WALKED"
     public static void FlyBoxed()
     {

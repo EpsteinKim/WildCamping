@@ -2207,9 +2207,34 @@ public static class StreamBuilder
             if (looks.Count == 0) r.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh;
             looks.Add(r);
         }
+        if (Land.Small) Tuck(looks[0].GetComponent<MeshCollider>());
         var scans = new[] { 0, 1, 2 }.Select(level => Put(part, "scanned rock " + level, Scans(level), wallSkin, true)).ToArray();
         scans[0].gameObject.AddComponent<MeshCollider>().sharedMesh = scans[1].GetComponent<MeshFilter>().sharedMesh;
         Levels(part, (0.6f, new[] { looks[0], scans[0] }), (0.25f, new[] { looks[1], scans[1] }), (0.004f, new[] { looks[2], scans[2] })); // 85 and 200 m
+    }
+
+    /// The hill's last points before the drop stood up to a metre over the rock's rim, one metre apart: a row of dark teeth. Beside the fall they go under the rock, and the rim is the rock's own.
+    static void Tuck(MeshCollider rock)
+    {
+        Physics.SyncTransforms();
+        var data = ground.terrainData;
+        float cell = data.size.x / (data.heightmapResolution - 1), half = Landscape.Size / 2, low = ground.transform.position.y;
+        var middle = Brook.Place(0, 0);
+        const int far = 32;
+        int x0 = Mathf.RoundToInt((middle.x - far + half) / cell), z0 = Mathf.RoundToInt((middle.y - far + half) / cell), n = Mathf.RoundToInt(2 * far / cell), tucked = 0;
+        var h = data.GetHeights(x0, z0, n, n);
+        for (int z = 0; z < n; z++)
+            for (int x = 0; x < n; x++)
+            {
+                var p = new Vector2((x0 + x) * cell - half, (z0 + z) * cell - half);
+                var l = Brook.Local(p);
+                float inwards = Ease(4.5f, 6, Mathf.Abs(l.x)) * Ease(27, 23, Mathf.Abs(l.x)) * Ease(-6.8f, -5.2f, l.y - Brook.Brink(l.x)), y = h[z, x] * data.size.y + low;
+                if (inwards <= 0 || !rock.Raycast(new Ray(new Vector3(p.x, y + 4, p.y), Vector3.down), out var hit, 8)) continue;
+                float under = Mathf.Lerp(y, Mathf.Min(y, hit.point.y - 0.6f), inwards);
+                if (under < y - 0.01f) (h[z, x], tucked) = ((under - low) / data.size.y, tucked + 1);
+            }
+        data.SetHeights(x0, z0, h);
+        Debug.Log($"STREAM {tucked} points of the hill tucked under the rim of the fall's rock");
     }
 
     /// What WetWall.hlsl wants to know of a point of the wall. `edge`: 0 in a corner, 1 where it stands out.

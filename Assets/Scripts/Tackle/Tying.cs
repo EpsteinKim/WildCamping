@@ -22,6 +22,7 @@ public class Tying : Chore
     HandHold onHook, onBobbin;
     Material feather, wood;
     System.Collections.Generic.List<Dressing> known = new() { Hatches.Patterns[0] };
+    readonly System.Collections.Generic.List<FlyBook.Note> after = new(); // beside `known`: the fish of the last day it is tied after
     int choice;
     Dressing shown;
     float t = -1;
@@ -34,11 +35,12 @@ public class Tying : Chore
     /// By the fire, where there is light and somewhere to sit.
     public bool Here => camper && camper.fire && (camper.fire.transform.position - transform.position).sqrMagnitude < 16;
     Dressing Now => known[choice % known.Count];
+    FlyBook.Note After => after[choice % after.Count];
     float Done => Dressed.Laid(Now.shade) ? Late : Wound;
 
     void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
 
-    public override string Offer(CampSpot spot) => t < 0 ? "" : Hatches.Choice(Now) + (known.Count > 1 ? "   휠  다른 벌레" : "") + (t > Done ? "   E  다 매기" : "") + "   Tab  그만두기";
+    public override string Offer(CampSpot spot) => t < 0 ? "" : (After is { } n ? FlyBook.Eaten(n) : Hatches.Choice(Now)) + (known.Count > 1 ? "   휠  다른 벌레" : "") + (t > Done ? "   E  다 매기" : "") + "   Tab  그만두기";
 
     public override void Use(CampSpot spot) { if (t > Done) End(true); }
 
@@ -55,6 +57,10 @@ public class Tying : Chore
         // The one tied last; else what is over the water now, when that is known.
         int same = known.FindIndex(d => d.shade == last.shade && d.size == last.size), like = known.FindIndex(d => Hatches.Matches(d, Hatches.Now(Save.Clock(), Weather.Now.Rain)));
         choice = same > 0 ? same : Mathf.Max(0, like);
+        // What the fish of this day were eating comes before both.
+        after.Clear();
+        foreach (var d in known) after.Add(System.Array.Find(FlyBox.All, f => f.dress.shade == d.shade && f.dress.size == d.size).key is { } key ? FlyBook.Fresh(key, Angler.Catches, Save.Clock()) : null);
+        if (FlyBook.Fresh(Angler.Catches, Save.Clock()) is { } fresh) choice = Mathf.Max(0, after.FindIndex(n => n?.key == fresh.key));
         hook = new GameObject("Fly in the vice").transform;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
@@ -97,7 +103,7 @@ public class Tying : Chore
         {
             Undress();
             shown = Now;
-            look = angler.FlyCopy(shown, hook);
+            look = angler.FlyCopy(shown, hook, After is { } n ? FlyBook.Paint(n) : null);
             look.localScale = Vector3.one * k;
             look.localPosition = Vector3.forward * (0.0125f * k); // the bend between the fingertips
             if (angler.tackle) dressed = new Dressed(look, angler.tackle, shown.shade);
@@ -157,7 +163,7 @@ public class Tying : Chore
         Ended?.Invoke(made);
         foreach (var thing in new[] { hook.gameObject, bobbin.gameObject, thread.gameObject, fingers.gameObject }) Pot.Discard(thing);
         if (!made) { pouch.Put(Food.Feather); pouch.Put(Food.Hair); return; }
-        angler.Keep(Now);
+        angler.Keep(Now, After);
         Hint.Say(angler.FlyName + "를 맸다. 플라이 낚싯대에 달았다");
     }
 }

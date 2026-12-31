@@ -129,6 +129,7 @@ public static class Diary
         else if (met.Count == 0 && day < Day(clock) && seen.FindIndex(s => s.what == "cast") is var i and >= 0) text.Insert(0, Weather.At(seen[i].hours).Rain > 0.1f ? "비만 맞고 돌아왔다." : day % 2 == 0 ? "빈손으로 돌아왔다." : "한 마리도 낚지 못했다.");
         if (text.Count == 0 && met.Count == 0) text.AddRange(seen.Where(s => s.what.StartsWith("omen ")).Select(s => Sight(s, all)).Where(t => t != null).Take(1)); // the evening sky, when the day had nothing else
         foreach (var learnt in Openings.On(day, all)) text.Add(learnt + ".");
+        if (FlyBook.On(day, all) is { } fly) text.Add(fly);
         if (Noon.Told(day, all) is { } noon) text.Add(noon);
         if (Made(seen) is { } made) text.Add(made);
         if (Trapped(seen) is { } trapped) text.Add(trapped);

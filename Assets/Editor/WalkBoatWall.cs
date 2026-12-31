@@ -422,7 +422,7 @@ public static partial class WalkCheck
                 {
                     if (!arms[h].gameObject.activeInHierarchy) continue;
                     var ball = ((Transform)Of(arms[h], "ball")).position; var v = cam.WorldToViewportPoint(ball); float r = 0.059f / Mathf.Max(0.05f, v.z) / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
-                    if (v.z > 0 && v.y > -r && v.y < 1 + r && v.x > -r * H / W && v.x < 1 + r * H / W) { seen++; if (ends.Length < 120) ends += $" {(h == 0 ? "left" : "right")} {t:0.00}"; }
+                    if (v.z > 0 && v.y > -r && v.y < 1 + r && v.x > -r * H / W && v.x < 1 + r * H / W) { seen++; if (ends.Length < 200) ends += $" {(h == 0 ? "left" : "right")} {t:0.00} rod {angler.enabled} {(float)Of(hands, "raised"):0.00}"; }
                     if (stool.Busy && camper.Held[h] is { Arrived: >= 0.75f } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
                     {
                         held++;
@@ -449,7 +449,7 @@ public static partial class WalkCheck
             else { Look(stool.At); }
             Play(1);
             Call(stool, "Take");
-            Watch("lift-" + how, 2.5f, down, down > 0 ? new[] { 1.2f } : new[] { 0.5f, 0.75f, 0.96f, 1f, 1.05f, 1.1f, 1.17f, 1.3f });
+            Watch("lift-" + how, 2.6f, down, down > 0 ? new[] { 1.2f, 1.5f } : new[] { 0.6f, 0.8f, 1f, 1.2f, 1.3f, 1.4f, 1.7f, 2f });
             if (down == 0) { Clear(); Play(1); }
             Watch("carry-" + how, 1.5f, down > 0 ? 80 : 25);
             if (down > 0) { walker.Pitch = 40; Play(0.6f); }
@@ -457,6 +457,69 @@ public static partial class WalkCheck
             stool.Use(null); Debug.Log($"WALK stool setting down: {stool.Busy}, {line}");
             Watch("set-" + how, 2.2f, down);
             Debug.Log($"WALK stool there {stool.There}, busy {stool.Busy}, seated {walker.Seated}");
+        }
+        Close();
+    }
+
+    /// Holds that close only part of the way, as they were (the hand never quite there) and as they are: the round set on the block; and, the small map having no spring, the hand at its hung float and the hands in its bath held out as there, over the camp's ground. Tools/unity.sh WalkCheck.PartHolds "WALKED"
+    public static void PartHolds()
+    {
+        Ready(12, 0);
+        (W, H) = (1600, 900);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var (chopper, wanted, arms) = (player.GetComponent<Chopper>(), new HandPose(), (Arm[])Of(hands, "arms"));
+        string Off(float full) => string.Join(", ", Enumerable.Range(0, 2).Select(h =>
+        {
+            if (camper.Held[h] is not { } hold) return "-";
+            float was = hold.Full;
+            hold.Full = full; hold.Place(h * 2 - 1, wanted); hold.Full = was;
+            return $"{Vector3.Distance(wanted.Wrist, ((Transform)Of(arms[h], "hand")).position) * 100:0.0} cm";
+        }));
+        var block = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(s => s.kind == CampSpot.Kind.Block);
+        var way = Vector3.ProjectOnPlane(block.transform.position - camper.fire.transform.position, Vector3.up).normalized;
+        foreach (bool now in new[] { false, true })
+        {
+            string how = now ? "new" : "old";
+            // On clear ground: from the pile's side the step to the block goes up on what lies there.
+            var top = (Vector3)Of(chopper, "top");
+            player.transform.position = Vector3.up * 500; Physics.SyncTransforms();
+            var clear = Enumerable.Range(0, 24).Select(i => top + Quaternion.Euler(0, i * 15, 0) * way * 0.85f).Select(p => { p.y = ground.SampleHeight(p) + ground.transform.position.y; return p; })
+                .First(p => !Physics.OverlapCapsule(p + Vector3.up * 0.35f, p + Vector3.up * 1.6f, 0.28f, ~0, QueryTriggerInteraction.Ignore).Any(c => c is not TerrainCollider));
+            Stand(clear, top + Vector3.up * 0.17f); Play(0.5f);
+            chopper.Use(block);
+            if (!now) foreach (var h in (HandHold[])Of(chopper, "onRound")) h.Full = 1;
+            for (int i = 1; i <= 9; i++)
+            {
+                for (int k = 0; k < 6; k++) { Play(Dt * 0.5f); var p = player.transform.position; p.y = ground.SampleHeight(p) + ground.transform.position.y; player.transform.position = p; } // here nothing draws the feet down
+                Debug.Log($"WALK part round {how} at {i * 0.1f:0.0}: {Off(0.66f)}; the eye {cam.transform.localPosition}, from it to the hold {Quaternion.Inverse(player.transform.rotation) * (camper.Held[1].Middle - cam.transform.position)}, {Vector3.ProjectOnPlane(block.transform.position - player.transform.position, Vector3.up).magnitude:0.00} m from the block, the feet {player.transform.position.y - ground.SampleHeight(player.transform.position) - ground.transform.position.y:0.00} over the ground, block's top {((Vector3)Of(chopper, "top")).y - player.transform.position.y:0.00}, angle {Vector3.Angle(cam.transform.forward, camper.Held[1].on.position + Vector3.up * 0.17f - cam.transform.position):0}");
+                if (i is 6 or 9) Shot($"round-{i}-{how}");
+            }
+            Play(1); Call(chopper, "Quit"); Play(1);
+            Look(player.transform.position + way + Vector3.up); // nothing there to take up
+            void Out(string name, float closed, params (Vector3 at, Quaternion turn)[] where)
+            {
+                for (int i = 0; i < 40; i++)
+                {
+                    for (int h = 0; h < 2; h++)
+                    {
+                        if (where.Length == 1 && h == 0) { camper.Held[0] = null; continue; }
+                        var (at, turn) = where[where.Length == 1 ? 0 : h];
+                        var on = GameObject.Find("Held out " + h) is { } old ? old.transform : new GameObject("Held out " + h).transform;
+                        on.SetPositionAndRotation(cam.transform.position + player.transform.rotation * at, player.transform.rotation * turn);
+                        if (i == 0) camper.Held[h] = new HandHold(on, Vector3.zero, Vector3.forward) { Closed = closed, Full = now ? closed : 1 };
+                    }
+                    hands.Draw(Dt);
+                }
+                Debug.Log($"WALK part {name} {how}: {Off(closed)}");
+                Shot($"{name}-{how}");
+            }
+            angler.enabled = false;
+            walker.Pitch = 0; cam.transform.localRotation = Quaternion.identity;
+            Out("float", 0.7f, (new Vector3(0.045f, -0.02f, 0.51f), Quaternion.Euler(-8, 0, 160)));
+            walker.Pitch = 25; cam.transform.localRotation = Quaternion.Euler(25, 0, 0);
+            Out("bath", 0.62f, (new Vector3(-0.235f, -0.46f, 0.43f), Quaternion.Euler(-4, 12, 170)), (new Vector3(0.235f, -0.46f, 0.43f), Quaternion.Euler(-4, -12, 190)));
+            camper.Held[0] = camper.Held[1] = null;
+            Play(1);
         }
         Close();
     }

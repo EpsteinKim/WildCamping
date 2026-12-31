@@ -43,7 +43,7 @@ public class Bather : Chore
         for (int i = 0; i < 2; i++)
         {
             hands[i] = new GameObject("Hand in the water").transform;
-            palms[i] = new HandHold(hands[i], Vector3.zero, Vector3.forward) { Closed = 0.62f }; // loosely open
+            palms[i] = new HandHold(hands[i], Vector3.zero, Vector3.forward) { Closed = 0.62f, Full = 0.62f }; // loosely open
         }
         onBoots = new HandHold(boots, new Vector3(0, 0.355f, 0), Vector3.forward, Vector3.up, 0.014f);
         seat = new Vector3(Basins.Seat.x, Basins.Main.Level, Basins.Seat.y);

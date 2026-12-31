@@ -126,8 +126,11 @@ public class Bounce : MonoBehaviour
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
         // Once the dusk is gone nothing on the open water keeps the raise (Wet.hlsl takes it from boat and shingle): with it hand, sleeve and cork were cut out white before them.
         // Not beside a fire or with the lantern in the hand, which are measured against it; one that stands lights the arms itself. In eighths, for the flames flicker.
-        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? hearth ? 1 - Mathf.Round(Mathf.InverseLerp(5, 18, heat) * 8) / 8 : 1 : 0); // the sun 8 to 11 degrees down
-        float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood);
+        float away = lamp == Color.black ? hearth ? 1 - Mathf.Round(Mathf.InverseLerp(5, 18, heat) * 8) / 8 : 1 : 0, sunk = Day.ToSun(Day.Clock).y;
+        float deep = Mathf.InverseLerp(-0.14f, -0.19f, sunk) * away; // the sun 8 to 11 degrees down
+        // The sky's share is taken from sunset on, as OpenNight takes it from the stones: in the dusk the hands had three times theirs and shone chalk white over a dark ground.
+        float dim = Mathf.InverseLerp(0.01f, -0.035f, sunk) * away;
+        float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, Mathf.Max(0.24f, 2.2f / Day.Raise) * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(-0.27f, -0.16f, sunk))), dim), under, wood); // skin is twice as pale as stone, and the twilight's own sky still strong
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
         // The boards by the fire too: they lay lilac in the raised sky, amid moss and shavings that the flames made gold. And the food on the stone.
@@ -168,7 +171,7 @@ public class Bounce : MonoBehaviour
         fresh = false;
         (given, shared, burnt, warmed, redden) = (light, share, bears, heat, reds);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
-        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
+        SphericalHarmonicsL2 dusk = Paler(light, 1 - 0.4f * dim * Day.Twilight) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);

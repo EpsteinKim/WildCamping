@@ -269,6 +269,7 @@ public class Notebook : MonoBehaviour
         if (trail.Count > 0) ahead.RemoveAll(s => s.StartsWith($"놓친 큰 {big}")); // "큰 놈" says it better
         // What one would like to do today stands above all; done, it says so.
         var wishes = today.Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
+        var favour = Favours.Lines(Trader.Has(gameObject), Angler.Catches, now);
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();
         List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = trail.Count > 0 ? new() : OldTrout.Trails(Angler.Catches).ToList();
@@ -277,12 +278,13 @@ public class Notebook : MonoBehaviour
             foreach (var line in some)
             {
                 to.Add(line);
-                if (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
+                if (70 + Section(wishes) + Section(favour) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
             }
         }
         Add(ahead, signs.Take(1)); Add(away, lost.Take(1)); Add(old, trails.Take(1));
         Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (old.Count > 0) Add(old, trails.Skip(1));
         y = Write(right, 70, "오늘 해 볼 것", wishes);
+        y = Write(right, y, "상인의 부탁", favour);
         y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         y = Write(right, y, "다시 만날 놈", away);
         Write(right, y, "큰 놈", old);
@@ -312,7 +314,7 @@ public class Notebook : MonoBehaviour
         bool Open(Gear.Thing t) => Gear.Next(t) is { } next && next.Learnt(Angler.Catches);
         bool Can(Gear.Thing t) => Open(t) && Gear.Missing(Gear.Next(t).Value.needs, Have).Count == 0;
         float High(Gear.Thing t) => Open(t) && (!brief || Can(t)) ? 160 : 118;
-        const float from = 135, thumb = 1170, next = 50; // the left page ends above the thumb that holds it, the right one begins at its head
+        const float from = 135, thumb = LastPage.ThumbFrom, next = 50; // the left page ends above the thumb that holds it, the right one begins at its head
         float y = from;
         float tight = Mathf.Min(1, (thumb - from + LastPage.High - 8 - next) / (all.Sum(High) + 160)); // closer together, or the last ones run off the paper; 160: the row that no longer fits on the left
         int side = 0;

@@ -535,7 +535,7 @@ public static partial class CampLifePlay
             Expect(Said().offer.Contains("덮기"), "offered at the pile: " + Said().offer);
             down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
             yield return Film("weather-lay", 10, 0.2f);
-            yield return Wait(0.4f);
+            yield return Wait(1); // the pictures hold it up
             Expect(Doing() == "None" && !Of<bool>(w, "off") && !On<Walker>().Seated, "E lays it over the wood");
             yield return Shot("weather-laid");
 

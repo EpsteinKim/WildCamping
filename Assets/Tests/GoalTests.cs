@@ -26,6 +26,32 @@ public class GoalTests
         s.night = false; Assert.That(Goals.Next(s).words, Does.Contain("걷기"));
     }
 
+    /// After the brook's first fish the fall, from five the drowned wood, then the boat: by day and on foot, and not once one has been there.
+    [Test]
+    public void TheFallAndTheDrownedWoodAreGoals()
+    {
+        var s = new Goals.Now { cast = true, fish = 2, ate = true, bait = true, rod = true, falls = true, wood = true };
+        Assert.That(Next(s), Is.EqualTo("stream"));
+        s.stream = 1;
+        Assert.That((Next(s), Goals.Next(s).where), Is.EqualTo(("falls", "폭포")));
+        s.aboard = true; Assert.That(Next(s), Is.EqualTo("boat out")); s.aboard = false;
+        s.falls = false; Assert.That(Goals.Done("falls", s), Is.True);
+        Assert.That((Next(s), Goals.Next(s).where), Is.EqualTo(("wood", "잠긴 나무")));
+        s.night = true; Assert.That(Next(s), Is.Not.EqualTo("wood")); s.night = false;
+        s.wood = false; Assert.That(Next(s), Is.EqualTo("boat"));
+    }
+
+    /// With nothing in the bag the trader's line says to bring a fish; and a fish kept after supper is for the trader too.
+    [Test]
+    public void WhatTheTraderTakesIsSaid()
+    {
+        var s = new Goals.Now { fish = 1, ate = true, trader = true };
+        Assert.That(Goals.Next(s).keys, Does.StartWith("물고기를 한 마리 챙겨").And.Contain("세 시"));
+        s.bag = true; Assert.That(Goals.Next(s).keys, Does.StartWith("야영지 물가").And.Contain("세 시"));
+        Assert.That(Goals.Next(new Goals.Now { held = true }).keys, Does.Not.Contain("상인"));
+        Assert.That(Goals.Next(new Goals.Now { held = true, ate = true }).keys, Does.Contain("아침에 오는 상인"));
+    }
+
     /// On its first morning the trader's boat goes before the errands, not before a line that is out or the brook's first fish; from the boat one is led back.
     [Test]
     public void TheTradersFirstVisitStandsInTheCorner()

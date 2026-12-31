@@ -72,6 +72,9 @@ public static class Crafts
         if (key.StartsWith("ready ") || key.StartsWith("craft ") || key is "gear" or "day cloth") yield return Named(day, part);
     }
 
+    /// The first morning has the bait, the trader and the brook's rod; and a fish hung up to dry is not there to barter. What can wait does, till the trader has had one or evening comes.
+    static bool Errands(Now s) => s.day == 1 && s.part < 2 && !s.told("trader");
+
     /// What is worth a line now, or a null key.
     public static (string key, string words) Next(Now s)
     {
@@ -80,7 +83,7 @@ public static class Crafts
             const string Why = "입질을 자꾸 놓치면 방울에 맡기세요. ";
             if (s.fork) return ("bell", Why + "찌를 던지고, 물가에 꽂힌 받침 곁에서 F를 누르세요");
             if (s.rests > 0) return ("bell", Why + "찌를 던지고 F를 누르면 받침에 걸칩니다");
-            if (s.all.Count > 0) return ("bell", Why + "마른 잔가지 두 개로 모닥불 곁에서 받침을 깎으세요");
+            if (s.all.Count > 0) return ("bell", Why + "마른 잔가지 두 개로 불가의 작업대에서 받침을 만드세요");
         }
         if (s.evening && s.floats && s.fork && !s.told("bell"))
             return ("bell", "저녁에는 방울에 맡기고 쉬어도 됩니다. 찌를 던지고, 물가에 꽂힌 받침 곁에서 F를 누르세요");
@@ -91,27 +94,27 @@ public static class Crafts
         if (s.stool && !s.told("stool"))
             return ("stool", "물가에 앉아서 방울을 기다릴 수 있습니다. 도끼 곁의 통나무를 보고 F로 드세요");
         if (s.first) return default;
-        if (s.rack && s.ate && s.bag > 1 && s.small && !s.told("drying"))
+        if (!Errands(s) && s.rack && s.ate && s.bag > 1 && s.small && !s.told("drying"))
             return ("drying", "작은 물고기를 말리면 밤 물가에서 먹기 좋습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
         if (!s.ate && s.all.Count < 3) return default;
-        if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 모닥불 곁에서 Tab으로 마른 잔가지를 골라 E를 누르세요");
+        if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 불가의 작업대를 보고 E를 누르세요");
         bool quiet = s.told(Today(s.day));
         // All it takes is in the pouch: which key.
         if (!quiet) foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)) && (when(s) || thing is Gear.Thing.Rest or Gear.Thing.Cloth)) // no pad for a seat one does not have
                 foreach (var food in step.needs) // the first that leads to this one and not to another it is good for
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
-                        return (Ready(thing), words + ". " + How(food));
+                        return (Ready(thing), words + ". " + How);
         // The next step of what is made already, once its stuff is there too. The second and third rest say nothing new.
         if (!quiet) foreach (var (thing, _, _) in things)
             if (thing != Gear.Thing.Rest && Gear.Level(thing) > 0 && Gear.Next(thing) is { } more && !s.told(Ready(thing) + Gear.Level(thing)))
                 foreach (var food in more.needs)
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
-                        return (Ready(thing) + Gear.Level(thing), more.does + "도 할 수 있습니다. " + How(food));
+                        return (Ready(thing) + Gear.Level(thing), more.does + "도 할 수 있습니다. " + How);
         // All that was told once and never made: once a day from the second on.
         if (!quiet && s.day > 0 && Gear.Can(s.have, s.all) is { Count: > 0 } can)
-            return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. 작업대를 보고 E를 누르세요");
+            return (Today(s.day), $"지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. 작업대를 보고 E를 누르세요");
         // From the third day there is something to go after for days on end.
         if (!quiet && !s.told("day cloth") && DayCloth.All.Count == 0 && DayCloth.Next(s.all) is { } begins)
             return ("day cloth", $"{Beats.Of(begins)}의 새벽, 저녁, 밤을 한 천에 찍어 걸 수 있습니다. 불가의 작업대를 보고 E를 누르세요");
@@ -136,15 +139,14 @@ public static class Crafts
             return ("cord", "사슴 털로 노끈을 꼬면 쓸 데가 많습니다. 불가의 작업대를 보고 E를 누르세요");
         if (!s.told("soup") && s.have(Food.Mushroom) + s.have(Food.Garlic) > 0)
             return ("soup", "버섯과 산마늘은 국거리입니다. 냄비에 물을 떠 불에 걸고, Tab으로 골라 E로 넣으세요");
-        if (s.shore && s.floats && !s.told("chum") && !s.told("chum how") && s.have(Food.Worm) + s.have(Food.Caddis) + s.have(Food.Hopper) + s.have(Food.Scrap) >= 3)
+        if (!Errands(s) && !(s.day == 1 && s.part == 0) && s.shore && s.floats && !s.told("chum") && !s.told("chum how") && s.have(Food.Worm) + s.have(Food.Caddis) + s.have(Food.Hopper) + s.have(Food.Scrap) >= 3)
             return ("chum how", "미끼를 뿌리면 물고기가 모입니다. 물을 보며 Tab으로 미끼를 골라 F를 누르세요");
         if (!s.told("print") && s.have(Food.Coal) > 0 && FishPrint.Hung.Count == 0 && FishPrint.Next(s.all) != null)
             return ("print", "큰 물고기는 숯으로 천에 찍어 걸어 둘 수 있습니다. 불가의 작업대를 보고 E를 누르세요");
         return default;
     }
 
-    static string How(Food food) => Stuff.Is(food) ? "불가의 작업대를 보고 E를 누르세요" : $"모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요";
-    static string Called(Food food) => food switch { Food.Scrap => "생선 조각을", Food.Feather => "새 깃털을", Food.Hair => "사슴 털을", _ => "마른 잔가지를" };
+    const string How = "불가의 작업대를 보고 E를 누르세요";
 
     /// The pouch is full: what there is most of that can be got rid of, and how. Feather and hair go into the box at the bench, a walk away, so they are named last.
     public static string Full(IReadOnlyList<Food> bag)

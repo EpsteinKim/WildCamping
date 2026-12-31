@@ -1018,10 +1018,18 @@ public partial class Angler
             feathers[colour] = paint = new Material(flyFeather);
             paint.SetColor("_BaseColor", colour);
         }
-        // Held before the fire it is always seen against the light, and its colour is what it was tied for: after sunset a little of it shines by itself, as in the light of the flames.
-        if (tint != null) { paint.SetFloat("_EmissiveExposureWeight", 0); paint.SetColor("_EmissiveColor", colour.linear * new Color(0.6f, 0.33f, 0.15f) * Mathf.InverseLerp(0.12f, 0, Day.ToSun(Day.Clock).y)); }
-        // White enough to be found on the water, before the eyes the wing was a cut of paper: there a duller feather, whose fibres are seen.
-        if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_BaseColor", new Color(0.84f, 0.83f, 0.81f)); wingNear.SetColor("_EmissiveColor", Color.black); }
+        // White enough to be found on the water, before the eyes the wing was a cut of paper: there a duller feather, whose fibres are seen. It lets little light through, or before the fire it was a flame itself.
+        if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_EmissiveColor", Color.black); wingNear.SetFloat("_TransmissionMask", 0.08f); }
+        // Held before the fire it is seen against the light, by the blue of the sky alone, and cream was green and white blue: after sunset it is dyed as the flames would, and a little of it shines, the paler the less.
+        float dark = Mathf.InverseLerp(0.12f, 0, Day.ToSun(Day.Clock).y);
+        var flames = Color.Lerp(Color.white, new Color(1, 0.82f, 0.7f), dark);
+        if (wingNear) wingNear.SetColor("_BaseColor", new Color(0.84f, 0.83f, 0.81f) * Color.Lerp(flames, Color.white, 0.3f));
+        if (tint != null)
+        {
+            paint.SetColor("_BaseColor", colour * flames);
+            paint.SetFloat("_EmissiveExposureWeight", 0);
+            paint.SetColor("_EmissiveColor", colour.linear * new Color(0.6f, 0.33f, 0.15f) * Mathf.Lerp(1, 0.33f, colour.linear.maxColorComponent) * dark);
+        }
         foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m == wingLook ? wingNear : m);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) 
             {

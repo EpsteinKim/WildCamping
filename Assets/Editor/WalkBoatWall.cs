@@ -106,6 +106,36 @@ public static partial class WalkCheck
         FlyBook.Restore(null); Angler.Catches.Clear(); Diary.Restore(null); Gear.Restore(null); Stuff.Restore(null); Close();
     }
 
+    /// The pale colours of the mayfly side by side before the fire, as large and as far off as in the vice, and the page of the flies at its fullest. Tools/unity.sh WalkCheck.FlyTintsFire "WALKED"
+    public static void FlyTintsFire()
+    {
+        Ready(19.6f, 2);
+        (W, H) = (1920, 1080);
+        Workbench(); Gear.Restore(null); FlyBook.Restore(null); Angler.Catches.Clear();
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f); Kindle(); Play(4);
+        var board = new GameObject("Flies").transform;
+        board.SetPositionAndRotation(cam.transform.position + cam.transform.forward * 0.36f, cam.transform.rotation);
+        var fly = System.Array.Find(FlyBox.All, f => f.key == Openings.Mayfly);
+        var seen = new System.Collections.Generic.HashSet<Color>();
+        for (int d = 0; d < 60; d++)
+        {
+            var n = new FlyBook.Note { key = fly.key, kind = "산천어", hours = d * 24 + 1 };
+            if (!seen.Add(FlyBook.Paint(n))) continue;
+            var one = angler.FlyCopy(fly.dress, board, FlyBook.Paint(n));
+            one.localScale *= 3.2f; one.localPosition = new Vector3(-0.2f + 0.075f * seen.Count, -0.02f, 0); one.localRotation = Quaternion.Euler(0, 90, 0);
+            Debug.Log($"WALK {seen.Count} {FlyBook.Name(n)}");
+        }
+        Play(0.1f); Shot("fire");
+        Object.DestroyImmediate(board.gameObject);
+        // Every insect known, each with a latest fly and a better older one.
+        void Fish(string kind, double at, string by) => Angler.Catches.Add(new Catch { kind = kind, kg = 0.9f, hours = at, reach = Beats.Run, where = "개울", by = by });
+        for (int d = 5; d < 40; d++) foreach (var h in new[] { 6.0, 18.5, 22 }) Fish("산천어", d * 24 + h, "fly:0");
+        foreach (var f in FlyBox.All) for (int k = 0; k < 2; k++) { FlyBook.All.Add(new() { key = f.key, kind = "무지개송어", hours = (20 + k) * 24 + 18 }); if (k == 0) for (int i = 0; i < 4; i++) Fish(i % 2 == 0 ? "무지개송어" : "은곤들매기", 21 * 24 + 5 + i, "tied:0:0.7:" + (FlyBook.All.Count - 1)); else Fish("무지개송어", 22 * 24 + 5, "tied:0:0.7:" + (FlyBook.All.Count - 1)); }
+        NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.FliesAt }), $"{folder}/flies-full.jpg");
+        FlyBook.Restore(null); Angler.Catches.Clear(); Close();
+    }
+
     /// Every colour a day can give a fly, in the vice by day (FlyBook.Paint): one insect a row. Tools/unity.sh WalkCheck.FlyTints "WALKED"
     public static void FlyTints()
     {

@@ -32,7 +32,7 @@ Shader "WildCamping/Smoke"
             float4 _HungPot;  // a pot over the fire (Pot): xyz its bottom, w its reach; 0 for none
             float _Small;     // 1 the whole fire, below it one just lit: its smoke is a thread from the twigs, seen from the foot up (Campfire)
             float4 _Held;     // a fish held in the fire (Camper): xyz its middle, w its reach; 0 for none
-            float4 _HearthTint; // the colour of the fire's light now, linear (Campfire.LightSmoke): 2900 K in flame, 2200 K on coals, 1850 K grilling
+            float4 _HearthTint; // the colour of the fire's light now, linear (Campfire.LightSmoke): 2900 K in flame, 2200 K on coals, 2600 K grilling
             float4 _Slab;     // the hot stone laid at the fire (HotStone): xyz its middle, w its reach; 0 when it is not
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };

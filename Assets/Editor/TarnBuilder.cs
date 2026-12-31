@@ -69,7 +69,7 @@ public static class TarnBuilder
         PlacesBuilder.Track(ground, "tarn", flat, turns);
         Chips(root, flat);
         var leaves = (flat[3] - flat[1]).normalized;
-        PlacesBuilder.Sign(flat[2] + new Vector2(leaves.y, -leaves.x) * 1.4f, flat[2] - leaves * 5, ("산정 호수", flat[8]));
+        PlacesBuilder.Sign(flat[2] + new Vector2(leaves.y, -leaves.x) * 1.4f, new[] { flat[2] - leaves * 5 }, ("산정 호수", flat[8]));
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);
         tarn.ring = Rest(root, player);

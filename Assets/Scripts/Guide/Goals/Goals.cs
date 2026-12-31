@@ -40,6 +40,8 @@ public static class Goals
         public bool soup, dried; // soup in it; a dried fish in the pouch, in the cold and not eaten yet
         public int seat; // of one's own at the water: 1 a few steps off, 2 one sits on it
         public int noon; // the fish to be seen at noon: 1 the way there, 2 at the pool and not found yet, 3 found, 4 frightened off
+        public bool old; // that wish is one of the two old fish, which a wader or a fly on its head puts down
+        public string care; // and what losing it has taught, said beside how to cast
         public bool back, wormless; // that wish is to go back for a fish that got away, and it is the hour for it now; it was on a worm and there is none
     }
 
@@ -98,7 +100,8 @@ public static class Goals
     static bool Late(Now s) => s.night && !s.back && !s.brook && !s.riffle && !s.aboard && (!s.away || s.camp) && !(s.bait && s.stream > 0 && s.boat);
 
     /// Towards the fish that is gone back for, one step at a time: the notebook has the plan, but which key comes now it does not say.
-    static string Towards(Now s) => s.afloat ? Fish(s) : s.wormless ? "먼저 돌이나 나무토막을 들춰 지렁이 찾기" : Lampless(s) ? "먼저 등불을 보고 E로 들기"
+    static string Towards(Now s) => s.old && s.there && !s.afloat && Take(s) == null && !Lampless(s) ? Out(s) ?? (s.way == 1 ? "멀찍이 서서 왼쪽 버튼을 누르고 하나, 둘 센 뒤, 그 자리 곁에 놓기" : "멀찍이 서서 왼쪽 버튼을 누르고, 하늘색 고리가 그 자리에 닿으면 놓기") + (s.care == null ? "" : "   " + s.care)
+        : s.afloat ? Fish(s) : s.wormless ? "먼저 돌이나 나무토막을 들춰 지렁이 찾기" : Lampless(s) ? "먼저 등불을 보고 E로 들기"
         : s.rig == "" && s.lamp != 1 ? s.there ? Throw(s) : "N  수첩 보기   M  지도 보기" // a larger one of a kind one knows: with whatever one likes
         : s.there && s.onWorm && s.floats && s.lamp != 1 ? "Q  찌낚싯대로 바꾸기"
         : s.night && s.lamp == 1 && !s.aboard ? "물가로 가서, 바닥을 보고 E로 내려놓기" : Take(s) is { } take ? take + "   M  지도 보기" : !s.there ? $"{s.rig}   N  수첩 보기   M  지도 보기" : s.way != 0 ? Throw(s)

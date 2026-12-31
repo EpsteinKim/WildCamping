@@ -20,14 +20,20 @@ public static class Wishes
 
         public string Words => $"{(part == null ? "" : part + "에 ")}{At(place)} {back ?? Tail}";
         /// For the corner of the screen, which is narrow: in its own hour the part of the day need not be said, and what to go back with (Rig) stands in the line under it.
-        public string Corner(double clock) => $"{(part == null || part == Diary.PartOf(clock) ? "" : part + "에 ")}{At(place)} {(back == null ? Tail : back[Rig.Length..].TrimStart())}";
-        public string Rig => back == null || back.IndexOf(Hunt ? "로 " : "놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..(Hunt ? at + 1 : at)].TrimEnd();
+        public string Corner(double clock) => $"{(part == null || part == Diary.PartOf(clock) ? "" : part + "에 ")}{At(place)} {(back == null ? Tail : back[Rig.Length..^(Step is { } step ? step.Length + 2 : 0)].TrimStart())}";
+        public string Rig => back == null || back.IndexOf(Hunt || Old ? "로 " : "놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..(Hunt || Old ? at + 1 : at)].TrimEnd();
         /// After one that was only seen: wherever it is met.
-        public bool Hunt => kind != null && back?.EndsWith("노리기") == true;
+        public bool Hunt => kind != null && back?.EndsWith("노리기") == true && !Old;
+        /// After one of the two old fish (Elders), at its own lie.
+        public bool Old => Elders.Named(kind, back);
+        /// Of such a one, what the last try has taught: the sentence after the plan. Null for any other.
+        public string Step => Old && back.IndexOf(". ", StringComparison.Ordinal) is > 0 and var at ? back[(at + 2)..] : null;
+        /// The words without it.
+        public string Plan => Step is { } step ? Words[..^(step.Length + 2)] : Words;
         /// One heavier than so much: the words begin with it, for nothing else is kept. 0 for any.
         public float Over => back != null && back.IndexOf(Heavier, StringComparison.Ordinal) is > 0 and var at && float.TryParse(back[..at], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float kg) ? kg : 0;
         string Tail => $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
-        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); if (back == Noon.Plan) return Noon.Is(c); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k && c.kg > Over : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
+        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); if (back == Noon.Plan) return Noon.Is(c); if (Old) return Elders.Caught(c, k); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k && c.kg > Over : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
     }
 
     public static string At(string place) => place == Beats.Drop ? "배를 타고 깊은 물에서" : place + "에서";
@@ -37,10 +43,12 @@ public static class Wishes
     {
         Wish? best = null;
         int least = int.MaxValue, now = Order(Diary.PartOf(clock));
+        // The day's named one is over: then one that is still to come goes before just any fish.
+        bool over = some.Exists(s => (s.wish.kind ?? s.wish.back) != null && Order(s.wish.part) is >= 0 and var at && at < now);
         foreach (var (w, done) in some)
         {
-            if (done) continue;
-            int rank = w.part == null ? 1 : Order(w.part) is var at && at == now ? w.Hunt ? -1 : 0 : at > now ? 1 + at - now : 9;
+            if (done || w.Old && Elders.Gone(w.kind, clock)) continue;
+            int rank = w.part == null ? over && w.kind == null && w.back == null ? 6 : 1 : Order(w.part) is var at && at == now ? w.Hunt || w.Old ? -1 : 0 : at > now ? 1 + at - now : 9;
             if (rank < least) (best, least) = (w, rank);
         }
         return best;
@@ -71,7 +79,7 @@ public static class Wishes
     static bool Add(List<Catch> all, double clock, bool boat)
     {
         var open = Quarry.Open(all, clock);
-        if (open.Count == 0 || Of(Day(clock), all).Exists(w => w.wish.Hunt && !w.done)) return false;
+        if (open.Count == 0 || Of(Day(clock), all).Exists(w => !w.done && (w.wish.Hunt || w.wish.Old && !Elders.Gone(w.wish.kind, clock) && Order(w.wish.part) >= Order(Diary.PartOf(clock))))) return false; // never two at once
         foreach (var one in open)
             if ((boat || one.Wish.place != Beats.Isle) && Able(one.Wish, clock))
             {
@@ -98,7 +106,7 @@ public static class Wishes
     public static bool Late(Wish w, double clock) => !Able(w, clock, 21);
 
     const string Heavier = " kg 넘는 ";
-    /// When every one that showed itself has been met: one day a larger one of a kind one knows, where and when such come, the next a kind in a way it was never caught in.
+    /// When there is none to look for: one day a larger one of a kind one knows, where and when such come, the next a kind in a way it was never caught in.
     static IEnumerable<Wish> Further(List<Catch> all, int day, Func<IEnumerable<Wish>, IEnumerable<Wish>> mixed)
     {
         var known = all.GroupBy(c => c.kind).Where(g => Species.Of(g.Key) is { single: false, spared: false }).ToList();
@@ -128,13 +136,16 @@ public static class Wishes
         }
         IEnumerable<T> Mixed<T>(IEnumerable<T> some) => some.ToList().OrderBy(_ => dice.Next()).ToList();
 
+        // On the day of an old fish that is the one, and the first to be named in the morning.
+        if (Elders.Today(all, clock) is { } old) chosen.Add(old);
+
         // One that got away, where and when it was hooked: the day waits for the weather that brings its kind.
         First(Returns.Open(all, clock).Select(a => a.Wish));
 
         // One that has shown itself, day after day until it is met; while none is known, where and when the next may be seen.
         var hunted = Quarry.Open(all, clock);
-        First(hunted.Where(h => !chosen.Exists(c => c.kind == h.Kind)).Select(h => h.Wish));
-        if (hunted.Count == 0) First(Quarry.AllMet(all) ? Further(all, day, Mixed) : Quarry.Leads(all, day));
+        if (!chosen.Exists(c => c.Old)) First(hunted.Where(h => !chosen.Exists(c => c.kind == h.Kind)).Select(h => h.Wish));
+        if (!chosen.Exists(c => c.Hunt || c.Old)) First(Quarry.Leads(all, day).Concat(Further(all, day, Mixed))); // yesterday's lead is left out: with one or none to look for the day still names a fish
 
         // What the cloth begun still wants of its water: every day until it is full.
         if (DayCloth.Open is { } cloth) First(DayCloth.Empty(cloth).Select(p => new Wish(cloth.reach, null, null, p, DayCloth.Plan)));

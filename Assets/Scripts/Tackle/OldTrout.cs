@@ -40,7 +40,11 @@ public class OldTrout : MonoBehaviour
 
     /// Running water: a spate is its time too.
     bool Brook => kind == "산천어";
-    void Learn(Wise.Clue c) => clues |= (int)c;
+    void Learn(Wise.Clue c)
+    {
+        clues |= (int)c;
+        if (Save.Open && c is Wise.Clue.Spooked or Wise.Clue.WrongHour) Elders.Tried(kind, c == Wise.Clue.Spooked ? Elders.Near : Elders.Hour, Save.Clock());
+    }
 
     /// What was learnt about this kind's old one, as it was earned: at most two lines, the later in this order (hour before loss before return), so the page stays short.
     public static IEnumerable<string> Clues(string kind)
@@ -50,7 +54,8 @@ public class OldTrout : MonoBehaviour
         var lines = new List<string>();
         if ((old.clues & (int)Wise.Clue.Spooked) != 0) lines.Add("가까이 가거나 바로 위에 떨구면 한동안 자취를 감춘다. 멀리서 살며시 내려놓아야 한다.");
         if ((old.clues & (int)Wise.Clue.WrongHour) != 0) lines.Add(old.Brook ? "한낮의 맑은 물에서는 거들떠보지 않았다. 해 뜰 녘과 해 질 녘, 아니면 비에 물이 불어 흐려졌을 때다." : "한낮에 그 자리에 던져도 아무 일 없었다. 해 뜰 녘과 해 질 녘에만 먹는 듯하다.");
-        if ((old.clues & (int)Wise.Clue.Lost) != 0) lines.Add("한 번 혼난 놈은 이틀은 나오지 않는다.");
+        if (Elders.After(kind, Angler.Catches, Save.Clock()) is { } after) lines.Add(after);
+        else if ((old.clues & (int)Wise.Clue.Lost) != 0) lines.Add("한 번 혼난 놈은 이틀은 나오지 않는다."); // from before the diary
         if ((old.clues & (int)Wise.Clue.Returned) != 0) lines.Add($"놓아준 {old.place}의 큰 놈이 돌아왔다. 전보다 굵어졌다.");
         for (int i = System.Math.Max(0, lines.Count - 2); i < lines.Count; i++) yield return lines[i];
     }
@@ -93,11 +98,11 @@ public class OldTrout : MonoBehaviour
     }
 
     /// For the first leaf of the notebook: when each old fish that is still there was seen, and what was learnt about it.
-    public static IEnumerable<string> Trails(List<Catch> all)
+    public static IEnumerable<string> Trails(List<Catch> all, string only = null)
     {
         foreach (var o in All)
         {
-            if (o.kept) continue;
+            if (o.kept || only != null && o.kind != only) continue;
             var clues = Clues(o.kind).ToList();
             // A journey from before the diary has the clues but not the days.
             if ((Diary.Trail(o.kind, o.place, all) ?? (clues.Count > 0 ? $"{o.place}의 큰 {o.kind}." : null)) is { } line) yield return line;
@@ -123,6 +128,7 @@ public class OldTrout : MonoBehaviour
     {
         away = Save.Clock() + Wise.Learnt;
         hooked = Save.Clock();
+        if (Save.Open) Diary.Saw("old " + kind + " on", hooked); // every time: Hint.First, unlike Once, tells the notebook nothing
         if (Hint.First("old " + kind + " on")) Hint.Say($"{place}의 큰 {kind}다! 달아나면 손을 떼고, 멈추면 감으세요"); // now: from the queue it came when the fight was over
     }
 
@@ -135,6 +141,7 @@ public class OldTrout : MonoBehaviour
     {
         away = Save.Clock() + Wise.Down;
         Learn(Wise.Clue.Spooked);
+        if (Seen.Contains(kind)) Hint.Once("frightened", $"큰 {kind}가 놀라 가라앉았습니다. 두어 시간 뒤에 더 멀리서 던져 보세요");
         life?.Get<Rings>()?.Drop(Lie, 3.2f, 0.9f); // the bow wave of a big fish going down
         Wildlife.Say(WildSound.FishScatter, Lie, 0.6f);
     }

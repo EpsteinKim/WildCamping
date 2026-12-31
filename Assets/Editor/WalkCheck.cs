@@ -2388,6 +2388,32 @@ public static partial class WalkCheck
         Save.Close();
         Close();
     }
+    /// The old trout as a wish: the corner by the fire and at its lie, and the notebook before and after it was lost. Tools/unity.sh WalkCheck.OldFish "WALKED"
+    public static void OldFish()
+    {
+        Evening(12, 2);
+        (W, H) = (1920, 1080);
+        Save.Folder = folder + "/save"; Save.Restart();
+        Keep("cast", "bait", "rod", "slept", "boat", "ate");
+        foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "fed", "woke", "wary", "map", "run", "look round" }) Hint.First(key);
+        OldTrout.All.Clear(); OldTrout.All.AddRange(Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include)); OldTrout.Seen.Clear();
+        const string Kind = "무지개송어";
+        var lie = OldTrout.All.Find(o => o.kind == Kind).transform.position;
+        Diary.Restore(null);
+        Angler.Catches.Add(new Catch { kind = Kind, kg = 0.4f, where = "동쪽 물가", reach = Beats.Shore, hours = 40, by = "bait:6" });
+        void At(double h) { Object.FindAnyObjectByType<Day>().Show(hours = h); Play(1.5f); }
+        void Says(string when) { var g = (Goals.Goal)Of(guide, "goal"); Debug.Log($"WALK {when}: {g.words} | {g.keys} | {string.Join(" / ", OldTrout.Trails(Angler.Catches))}"); }
+        void Page(string name) => NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), $"{folder}/{name}.jpg");
+        TakeRod(2);
+        OldTrout.Seen.Add(Kind); Diary.Saw("old " + Kind, 48 + 18); Diary.Saw("glimpse 잉어", 60);
+        At(72 + 5); At(72 + 17.5); Says("seen"); Shot("corner"); Page("seen-page");
+        var bank = Enumerable.Range(0, 4000).Select(i => lie + Quaternion.Euler(0, i % 50 * 7.2f, 0) * Vector3.forward * (9 + i / 50 * 0.5f)).First(p => GameObject.Find("Ground").GetComponent<Terrain>() is var land && land.SampleHeight(p) + land.transform.position.y > 0.15f);
+        Stand(bank, lie); Play(2); Says($"{(bank - lie).magnitude:0.0} m from its lie"); Shot("there");
+        Diary.Saw($"old {Kind} on", hours); Returns.Lost(Kind, Beats.Shore, "lure", "", 2.6f, Returns.How.Broke, Angler.Catches, hours);
+        At(72 + 20); Says("lost"); Page("lost-page");
+        At(120 + 5); At(120 + 17.8); Says("again"); Shot("again"); Page("again-page");
+        OldTrout.Seen.Clear(); Save.Close(); Close();
+    }
     /// A clear noon at the brook (Noon): the way there at a walk, how soon the fish is found from the stand, a cast as told, and what each way of frightening it is answered with. Tools/unity.sh WalkCheck.Midday "WALKED"
     public static void Midday() => Noonday(false);
     /// The same with each way of frightening it, a day later. Tools/unity.sh WalkCheck.MiddayFrights "WALKED"

@@ -52,6 +52,7 @@ public static class Crafts
         (Gear.Thing.Spoon, s => s.told("soup"), "국을 떠먹을 숟가락을 새로 깎을 수 있습니다"),
         (Gear.Thing.Sign, _ => true, "손잡이에 숯으로 물고기를 새겨 둘 수 있습니다"),
         (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
+        (Gear.Thing.Rings, _ => true, "물의 하루나 늙은 놈을 낚싯대에 실 고리로 남깁니다"),
     };
 
     /// Under which it is kept that a thing has been spoken of. The line has the key it always had.

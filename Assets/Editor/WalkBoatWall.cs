@@ -263,6 +263,41 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The rings of thread (Deeds): the third being wound, six on each rod in the hand at noon, one bent by a fish's weight, by lamplight, and the gear page. Tools/unity.sh WalkCheck.Ringed "WALKED"
+    public static void Ringed()
+    {
+        Ready(12, 2);
+        (W, H) = (1920, 1080);
+        var (pouch, _, _) = Workbench();
+        Keep("rod", "slept"); Gear.Restore(null); Stuff.Restore(null);
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Angler.Catches.Clear();
+        foreach (int hour in new[] { 5, 18, 22 }) { Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 5 * 24 + hour, reach = Beats.Bend }); DayCloth.Print(DayCloth.Next(Angler.Catches).Value); }
+        Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어" }); Gear.Made(Gear.Thing.Rings); Gear.Made(Gear.Thing.Rings);
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        making.Begin(Gear.Next(Gear.Thing.Rings).Value); Play(3); Shot("hands"); Until(() => Gear.Level(Gear.Thing.Rings) > 2, 15); Play(0.6f); Shot("hands-done"); Play(4);
+        Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어", "water 개울 굽이", "rain", "old 산천어", "spate" }); while (Gear.Next(Gear.Thing.Rings) != null) Gear.Made(Gear.Thing.Rings);
+        Call(angler, "ShowGear");
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly }) { angler.TakeUp(way, true); Shore(); Play(4); Shot("on-" + way); }
+        var paper = player.GetComponent<LastPage>();
+        void Page(string name) => NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.GearAt }), $"{folder}/{name}.jpg");
+        Page("gear-page");
+        foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) while (Gear.Next(t) != null) Gear.Made(t);
+        Page("gear-page-full");
+        Gear.Restore(null); Deeds.Restore(new() { "water 폭포 밑" }); Gear.Made(Gear.Thing.Rings); Stuff.Put(Food.Thread);
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        var top = GameObject.Find("Bench").transform; // the thread is there, the resin is not
+        Stand(top.position + (top.position - fire).normalized * 1.1f, fire); bench.Use(top.GetComponent<CampSpot>());
+        for (int g = 0; g < 6 && bench.Board.Picked.key != "Rings"; g++) { for (int k = 0; k < bench.Board.rows.Count && bench.Board.Picked.key != "Rings"; k++) bench.Read(-1, false, false, false); if (bench.Board.Picked.key != "Rings") bench.Read(0, true, false, false); }
+        NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/bench-page.jpg"); bench.Shut();
+        while (Gear.Next(Gear.Thing.Rings) != null) Gear.Made(Gear.Thing.Rings);
+        Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어", "water 개울 굽이", "rain", "old 산천어", "spate" }); Call(angler, "ShowGear");
+        angler.TakeUp(Tackle.Float, true); Object.FindAnyObjectByType<Day>().Show(20.5f); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset(); Stand(fire + new Vector3(2, 0, 0), fire); Kindle(); Play(4); Shot("by-the-fire");
+        Deeds.Restore(null); DayCloth.Read(null); Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
     /// What is made only to be looked at, at noon: marks on a pale lure, the fish cut into the cork and on the rod, the new spoon, the wooden fish made and on the bench, there by the evening fire too. Ten pictures. Tools/unity.sh WalkCheck.Marked "WALKED"
     public static void Marked()
     {

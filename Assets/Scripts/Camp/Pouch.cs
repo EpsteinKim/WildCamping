@@ -124,6 +124,7 @@ public class Pouch : Chore
 
     void Start()
     {
+        Save.Part("deeds", () => Deeds.Wound.ToList(), Deeds.Restore); // before the gear, which has the rods drawn
         Save.Part("gear", Gear.Kept, Gear.Restore);
         Save.Part("stuff", () => Stuff.Kept((making ? making.Holds : new Food[0]).Concat(whittling ? whittling.Holds : new Food[0])), Stuff.Restore);
         Chum.Register();

@@ -155,7 +155,7 @@ public class Notebook : MonoBehaviour
     /// A count stays with its fish at the end of a line.
     static string Bound(string note) => Widow(note).Replace(" 마리", "\u00a0마리");
 
-    /// Left the last days and what they taught, right what comes and the old fish. A full left page loses its oldest days down to three, then the last of what is known, then more days.
+    /// Left the last days and what they taught, right what comes and the old fish (left on its own day). A full left page loses its oldest days down to three, then the last of what is known, then more days.
     void DrawDays(UnityEngine.UIElements.VisualElement left, UnityEngine.UIElements.VisualElement right)
     {
         var paper = GetComponent<LastPage>();
@@ -178,13 +178,18 @@ public class Notebook : MonoBehaviour
 
         var days = Days(Angler.Catches, now, 8);
         var known = Diary.Learnt(Angler.Catches, Hint.Told);
+        // An old fish that is today's or was just lost, when and how to try it again: under the past days, which make room for it, so that nothing of what comes falls off the other page.
+        var today = Wishes.Of((int)(now / 24), Angler.Catches);
+        var big = today.Find(w => w.wish.Old).wish.kind ?? OldTrout.All.Find(o => Elders.Down(o.kind, now))?.kind;
+        var trail = big == null ? new() : OldTrout.Trails(Angler.Catches, big).ToList();
         float Section(List<string> lines) => lines.Count == 0 ? 0 : headed + Tall(lines) + between;
-        while (70 + Section(days) + Section(known) - between > foot)
+        while (70 + Section(days) + Section(trail) + Section(known) - between > foot)
             if (days.Count > 3) days.RemoveAt(0);
             else if (known.Count > 1) known.RemoveAt(known.Count - 1);
             else if (days.Count > 1) days.RemoveAt(0);
             else break;
         float y = Write(left, 70, "지난 며칠", days.Count > 0 ? days : new() { "아직 적을 것이 없다. 물가에 오래 앉아 있어 볼 것." });
+        y = Write(left, y, "큰 놈", trail);
         Write(left, y, "물가에서 알게 된 것", known);
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
@@ -192,11 +197,12 @@ public class Notebook : MonoBehaviour
         if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}{(wish.EndsWith("하나") ? "를" : "을")} 찾는다. 값을 두 배로 쳐 준다.");
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
+        if (trail.Count > 0) ahead.RemoveAll(s => s.StartsWith($"놓친 큰 {big}")); // "큰 놈" says it better
         // What one would like to do today stands above all; done, it says so.
-        var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
+        var wishes = today.Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();
-        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
+        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = trail.Count > 0 ? new() : OldTrout.Trails(Angler.Catches).ToList();
         void Add(List<string> to, IEnumerable<string> some)
         {
             foreach (var line in some)
@@ -247,14 +253,16 @@ public class Notebook : MonoBehaviour
         bool Open(Gear.Thing t) => Gear.Next(t) is { } next && next.Learnt(Angler.Catches);
         bool Can(Gear.Thing t) => Open(t) && Gear.Missing(Gear.Next(t).Value.needs, Have).Count == 0;
         float High(Gear.Thing t) => Open(t) && (!brief || Can(t)) ? 160 : 118;
-        float y = 160, total = all.Sum(High);
+        const float from = 150;
+        float y = from, total = all.Sum(High);
+        float tight = Mathf.Min(1, 2 * (LastPage.High - from - 8) / (total + 118)); // closer together, or the last ones run off the paper
         int side = 0;
         for (int i = 0; i < all.Length; i++)
         {
             var thing = all[i];
             bool can = Can(thing);
-            float high = High(thing);
-            if (side == 0 && y - 160 + high / 2 > total / 2) (side, y) = (1, 160); // as much on the one page as on the other
+            float high = High(thing) * tight;
+            if (side == 0 && y - from + high / 2 > total * tight / 2) (side, y) = (1, from); // as much on the one page as on the other
             var page = sheets[side];
             float top = y;
             y += high;
@@ -268,15 +276,15 @@ public class Notebook : MonoBehaviour
             }
             void Note(float down, string words, float wide = Broad)
             {
-                int size = 42;
+                int size = tight < 1 ? 38 : 42;
                 while (size > 32 && LastPage.Lines(words, size, wide).Count > 1) size -= 2;
                 foreach (var line in LastPage.Lines(words, size, wide)) { paper.Write(page, Side, down, wide, line, size); down += size + 4; }
             }
-            if (Gear.Next(thing) is not { } step) { Note(top + 68, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
-            if (!step.Learnt(Angler.Catches)) { Note(top + 68, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
+            if (Gear.Next(thing) is not { } step) { Note(top + 68 * tight, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
+            if (!step.Learnt(Angler.Catches)) { Note(top + 68 * tight, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
             if (can) paper.Write(page, Side + 505, top + 12, Broad - 505, "작업대에서 지금", 42);
-            Note(top + 66, "다음: " + Gear.Gain(thing));
-            if (!brief || can) Note(top + 112, Gear.Takes(step.needs, Have));
+            Note(top + 66 * tight, "다음: " + Gear.Gain(thing));
+            if (!brief || can) Note(top + 112 * tight, Gear.Takes(step.needs, Have));
         }
     }
 

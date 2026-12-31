@@ -47,6 +47,7 @@ public static class Recipes
             var r = new Recipe { group = Gear.In(t), way = Way.Gear, key = t.ToString(), name = Gear.Name(t).Replace("배: ", ""), level = Gear.Level(t), most = Gear.Most(t) };
             if (Gear.Next(t) is { } step) (r.step, r.gain, r.needs, r.learnt, r.hint, r.can) = (step, Gear.Gain(t), step.needs, step.Learnt(now.all), step.wonder, step.Learnt(now.all) && Has(step.needs));
             else r.gain = Gear.Now(t);
+            if (t == Gear.Thing.Rings && r.learnt && !r.Finished && Deeds.Next(now.all) is { } deed) r.gain = $"{Deeds.Words(deed)}, {Deeds.Thread(Deeds.Of(deed))} 실로 감는다. {r.gain}";
             yield return r;
         }
         var fly = new[] { Food.Feather, Food.Hair };

@@ -258,7 +258,15 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), stump ? 0 : 0.8 * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (cushion || stump ? 0 : 1 - _Wetness); builtinData.bakeDiffuseLighting *= lerp(float3(1.75, 1.55, 1.35), FloorGlow(), _LightNet); } // lit as the needles round them (Ground.hlsl), or they were red blots
         if (_Thickness > 0.8 && rind) surfaceData.baseColor *= lerp(1, float3(3.2, 2.05, 3.6), saturate(5 * bare.g / bare.r - 6)); // the moss on a fallen bough is the moss of the cushions: deep green, its thick end was a flat strap
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
-        if (_Thickness > 0.55 && _Thickness < 0.65) builtinData.bakeDiffuseLighting *= CardGlow();
+        if (_Thickness > 0.55 && _Thickness < 0.65)
+        {
+            // A low sun and the bright sky about it shine through needles but not through a card, which was black before them, and lime with them in the back. By noon a tree shades itself, a card does not. Measured against the models (TreeCheck, 2026-12-31).
+            float low = smoothstep(0.7, 0.35, _LightWay.y), way = dot(_LightWay.xyz, V), before = smoothstep(0.3, 0.6, SkyShare()) * low * smoothstep(0.1, 0.8, -way); // not the moon's
+            builtinData.bakeDiffuseLighting *= CardGlow() * (1 + 1.2 * before * (1 - _Overcast) + 0.4 * _Overcast);
+            // After the sky's light: this is the sun's alone, and gold when low, as on the needles.
+            surfaceData.normalWS = normalize(surfaceData.normalWS + _LightWay.xyz * 1.2 * before);
+            surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.05, 0.8, 0.24), 0.4 * ByDay() * low) * lerp(1, lerp(0.7, lerp(1, 0.85, smoothstep(0.1, 0.8, way)), low), ByDay());
+        }
         GreyAtNight(surfaceData, builtinData);
         // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.
         float4x4 lies = GetObjectToWorldMatrix();

@@ -59,6 +59,9 @@ public class PrintLine : MonoBehaviour
     /// The days of waters that hang behind the prints, the last begun ones; the older lie folded.
     static System.Collections.Generic.List<DayCloth.Cloth> Days => DayCloth.All.TakeLast(Mathf.Min(2, FishPrint.Most - FishPrint.Hung.Count)).ToList();
 
+    /// Printed, but older than those on the line: rolled up in the box by the bench (Notebook).
+    internal static bool Rolled(string reach) => DayCloth.Done(reach) && !Days.Exists(d => d.reach == reach);
+
     static float Tall(Catch c) => Mathf.Max(Shortest, FishPrint.Long(c) / Share);
 
     void Show()
@@ -231,21 +234,64 @@ public class PrintLine : MonoBehaviour
     /// The name of the water, and under it dawn, evening and night, each fish lying as it was printed, at its true size as far as the cloth is wide; an empty place has only its hour.
     static void DrawDay(LastPage page, VisualElement sheet, DayCloth.Cloth cloth, Texture2D ink)
     {
+        sheet.style.overflow = Overflow.Hidden;
         void Middle(string text, float y, int size) { float wide = LastPage.Long(text, size); page.Write(sheet, 256 - wide / 2, y, wide + 60, text, size); }
         Middle(cloth.reach, 40, 96);
         for (int i = 0; i < DayCloth.Parts.Length; i++)
         {
-            float y = 180 + i * 415;
+            float y = Head + i * Lane;
             var rule = LastPage.Box(sheet, 60, y, 392, 4);
             rule.style.backgroundColor = new Color(0.1f, 0.09f, 0.08f, 0.55f);
             Middle(DayCloth.Parts[i], y + 14, 70);
             if (DayCloth.In(cloth, DayCloth.Parts[i]) is not { } c) continue;
-            int k = System.Array.IndexOf(Kinds, Species.Of(c.kind).model);
-            float wide = Mathf.Min(470, FishPrint.Long(c) * Wider[Mathf.Max(0, k)] * LastPage.High / Day), high = wide / 3;
-            if (k >= 0 && ink) LastPage.Box(sheet, 256 - wide / 2, y + 92 + (160 - high) / 2, wide, high).Add(new Image { image = ink, uv = Place(k), tintColor = Color.white, scaleMode = ScaleMode.StretchToFill, style = { width = wide, height = high } });
-            Middle($"{c.kind} {FishPrint.Long(c) * 100:0} cm", y + 262, 64);
-            Middle($"{(int)(c.hours / 24) + 1}일째", y + 328, 58);
+            var (k, at) = Lies(c, i);
+            if (k >= 0 && ink) LastPage.Box(sheet, at.x, at.y, at.width, at.height).Add(new Image { image = ink, uv = Place(k), tintColor = Color.white, scaleMode = ScaleMode.StretchToFill, style = { width = at.width, height = at.height } });
+            string words = $"{c.kind} {FishPrint.Long(c) * 100:0} cm, {(int)(c.hours / 24) + 1}일째";
+            Middle(words, y + Fish, Mathf.Min(58, (int)(470 / LastPage.Long(words, 1))));
         }
+    }
+
+    const float Head = 180, Lane = 415, Fish = 330; // points: where dawn begins, how high each hour is, and how much of that its name and the fish take
+    /// The picture of a fish in its hour, points from the sheet's upper left corner. One longer than the cloth is wide runs off it with its tail, as on real prints: made smaller, a large one looked like a small one.
+    static (int kind, Rect at) Lies(Catch c, int hour)
+    {
+        int k = System.Array.IndexOf(Kinds, Species.Of(c.kind).model);
+        float wide = Mathf.Min(870, FishPrint.Long(c) * Wider[Mathf.Max(0, k)] * LastPage.High / Day), high = wide / 3; // over 75 cm it would cover the words
+        return (k, new Rect(Mathf.Max(20, 256 - wide / 2), Head + hour * Lane + 84 + (246 - high) / 2, wide, high));
+    }
+
+    /// The day's cloth as it lies while the next fish is printed on it (Printing): folded so that the hour of this one and the nearest one printed are to be seen. `bands`: those parts of it, points from its top, the far one first; `size`: how long the fish is drawn, m; the rest as On.
+    internal static (float length, float wide, Rect place, Rect fish, float size, (float from, float to)[] bands) OnDay(Catch c)
+    {
+        int hour = System.Array.IndexOf(DayCloth.Parts, DayCloth.Part(c.hours));
+        float Top(int i) => Head + i * Lane;
+        var bands = new System.Collections.Generic.List<(float from, float to)> { (Top(hour), Top(hour) + Fish) };
+        if (DayCloth.Open is { } open)
+        {
+            int near = Enumerable.Range(0, DayCloth.Parts.Length).Where(i => DayCloth.In(open, DayCloth.Parts[i]) != null).OrderBy(i => Mathf.Abs(i - hour)).First();
+            if (near < hour) bands.Insert(0, (Top(near) + 84, Top(near + 1))); else bands.Add((Top(near), Top(near) + Fish));
+        }
+        var (k, at) = Lies(c, hour);
+        float all = bands.Sum(b => b.to - b.from), over = bands[0].from == Top(hour) ? 0 : bands[0].to - bands[0].from, scale = Day / LastPage.High;
+        return (512 * scale, all * scale, Place(Mathf.Max(0, k)), new Rect(at.x / 512, 1 - (over + at.yMax - Top(hour)) / all, at.width / 512, at.height / all), at.width * scale / Wider[Mathf.Max(0, k)], bands.ToArray());
+    }
+
+    /// Those parts of the open cloth as it hangs, drawn on `onto`; false while there is nothing on it.
+    internal bool Already(RenderTexture onto, (float from, float to)[] bands)
+    {
+        if (!picture || DayCloth.Open == null) return false;
+        float all = bands.Sum(b => b.to - b.from), down = 0;
+        int column = FishPrint.Hung.Count + Days.Count - 1;
+        foreach (var (from, to) in bands)
+        {
+            int y = Mathf.RoundToInt(down / all * onto.height), high = Mathf.RoundToInt((down + to - from) / all * onto.height) - y;
+            var part = RenderTexture.GetTemporary(onto.width, high, 0, onto.format, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(picture, part, new Vector2(1f / FishPrint.Most, (to - from) / Rows), new Vector2((float)column / FishPrint.Most, 1 - to / Rows));
+            Graphics.CopyTexture(part, 0, 0, 0, 0, onto.width, high, onto, 0, 0, 0, onto.height - y - high);
+            RenderTexture.ReleaseTemporary(part);
+            down += to - from;
+        }
+        return true;
     }
 
     static void Draw(LastPage page, VisualElement sheet, Catch c, Texture2D ink)

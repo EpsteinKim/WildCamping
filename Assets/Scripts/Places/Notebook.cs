@@ -219,7 +219,7 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         for (int i = 0; i < Beats.All.Length; i++)
         {
-            Entry(paper, sheets, i, Beats.All[i].name + (DayCloth.Done(Beats.All[i].name) ? ", 하루를 천에 찍음" : ""), Beats.Line(Beats.All[i], Angler.Catches));
+            Entry(paper, sheets, i, Beats.All[i].name + (DayCloth.Done(Beats.All[i].name) ? ", 하루를 천에 찍음" : ""), Beats.Line(Beats.All[i], Angler.Catches) + (PrintLine.Rolled(Beats.All[i].name) ? " 찍은 천은 말아서 작업대 옆 상자에 두었다." : ""));
         }
     }
 

@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -74,29 +74,111 @@ public static partial class CampLifePlay
             Expect(!trader.boat.gameObject.activeSelf, "the boat is gone at four");
         }
 
+        /// Where one can stand beside the bench, away from the fire first, and the bench.
+        (Vector3 stand, Vector3 round) AtBench()
+        {
+            var hearth = FindAnyObjectByType<Campfire>().transform.position;
+            var round = FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(s => s.kind == CampSpot.Kind.Bench).transform.position;
+            var out_ = Vector3.ProjectOnPlane(round - hearth, Vector3.up).normalized;
+            var stand = new[] { 0, 45, -45, 90, -90, 135, -135 }.Select(a => On(round + Quaternion.Euler(0, a, 0) * out_ * 1.1f)).FirstOrDefault(p => !Physics.CheckSphere(p + Vector3.up * 0.9f, 0.3f, ~0, QueryTriggerInteraction.Ignore));
+            Expect(stand != Vector3.zero, "there is room to stand at the bench");
+            return (stand, round);
+        }
+
+        /// The page opened with E, the row of the camp's things found with the left button and the wheel.
+        IEnumerator Row(Vector3 stand, Vector3 round, string key)
+        {
+            var bench = On<Workbench>();
+            yield return Go(stand, round + Vector3.up * 0.3f);
+            yield return Press(Key.E); yield return Wait(0.6f);
+            Expect(bench.Open, "E opens the page at the bench");
+            if (!bench.Open) yield break;
+            for (int i = 0; i < 6 && bench.Board.group != Recipes.Group.Camp; i++) yield return Hold(0.08f);
+            for (int i = 0; i < 40 && bench.Board.Picked?.key != key; i++) { yield return Wheel(-1); yield return Wait(0.15f); } // under 0.2 s of quiet it is one swipe
+            Expect(bench.Board.Picked is { can: true } it && it.key == key, $"the row chosen: {bench.Board.Picked?.name}, can {bench.Board.Picked?.can}");
+        }
+
+        const string Cloths = "day-left.txt";
+        static string Hangs() => string.Join(" | ", DayCloth.All.Select(c => $"{c.reach}: {string.Join(", ", c.fish.Select(f => $"{f.kind} {f.kg:0.00} {f.hours:0.0}"))}; empty {DayCloth.Words(DayCloth.Empty(c))}"));
+
+        /// The day of a water (DayCloth): on the third day the dawn's fish begins the cloth, on the fourth the corner names the water at its evening, and the evening's fish is printed beside the first.
+        IEnumerator DayOfWater()
+        {
+            var (day, bench, making, camper, guide) = (FindAnyObjectByType<Day>(), On<Workbench>(), On<Making>(), On<Camper>(), On<Guide>());
+            var kept = Of<object>(guide, "kept"); // the first two days' goals are behind
+            foreach (var what in new[] { "slept", "boat", "bait", "rod", "ate", "cast" }) kept.GetType().GetField(what).SetValue(kept, true);
+            var (stand, round) = AtBench();
+            if (stand == Vector3.zero) yield break;
+            string met = "";
+            void Caught(float kg)
+            {
+                met = Returns.Met("산천어", Beats.Bend, kg, Angler.Catches, Save.Clock()); // as Angler says it with a fish landed
+                Angler.Catches.Add(new Catch { kind = "산천어", kg = kg, hours = Save.Clock(), where = "개울", reach = Beats.Bend });
+                camper.GiveFish(kg, "산천어"); Stuff.Put(Food.Coal);
+            }
+            IEnumerator Print(string name)
+            {
+                int had = DayCloth.All.Sum(c => c.fish.Count);
+                yield return Row(stand, round, "DayCloth");
+                if (!bench.Open) yield break;
+                yield return Wait(0.5f); yield return Shot($"day-{name}-page");
+                yield return Press(Key.E); yield return Wait(0.6f);
+                Expect(!bench.Open && making.Busy, $"{name}: the page closes and the hands begin");
+                float next = 0;
+                for (float t = 0; (making.Busy || On<Walker>().Seated) && t < 15; t += Time.deltaTime) { if (t >= next) { next += 0.8f; yield return Shot($"day-{name}-{t:00.0}"); } yield return null; }
+                Expect(DayCloth.All.Sum(c => c.fish.Count) == had + 1 && !making.Busy, $"{name}: {Hangs()}");
+            }
+
+            day.Show(48 + 5.5f); yield return Wait(1);
+            Stuff.Put(Food.Cord); Caught(0.3f);
+            yield return Print("dawn");
+            day.Show(72 + 6.5f); yield return Wait(1.5f);
+            Expect(Wishes.Of(3, Angler.Catches).Exists(w => w.wish.Words.Contains(Beats.Bend) && w.wish.Words.Contains("저녁") && w.wish.Words.Contains(DayCloth.Plan)), "the next morning it is a wish: " + string.Join(" / ", Wishes.Of(3, Angler.Catches).Select(w => w.wish.Words)));
+            day.Show(72 + 17.7f); yield return Wait(1.5f);
+            var corner = Of<string>(guide, "wish");
+            Expect(corner?.Contains(Beats.Bend) == true && corner.Contains(DayCloth.Plan), "in its hour the corner has it: " + corner);
+            yield return Shot("day-corner");
+            Caught(0.6f);
+            Expect(met.Contains("저녁 칸에 찍을 수 있다"), "said with the evening's fish" + met);
+            yield return Print("evening");
+            var line = GameObject.Find("Fish prints");
+            Expect(line, "the line is up");
+            if (line) { yield return Go(line.transform.position + line.transform.forward * 1.5f, line.transform.position + Vector3.up * 1.15f); yield return Wait(1); yield return Shot("day-line"); }
+            Save.Write();
+            File.WriteAllText(Path.Combine(folder, Cloths), Hangs());
+        }
+
+        IEnumerator DayAgain()
+        {
+            string left = File.ReadAllText(Path.Combine(folder, Cloths));
+            Expect(DayCloth.Open != null && Hangs() == left, $"as it was left: {left}, now {Hangs()}");
+            var line = GameObject.Find("Fish prints");
+            Expect(line, "the line is up");
+            if (line) { yield return Go(line.transform.position + line.transform.forward * 1.5f, line.transform.position + Vector3.up * 1.15f); yield return Wait(1); yield return Shot("day2-line"); }
+            // The next one opens a save that knows nothing of it.
+            foreach (string field in new[] { "owners", "kept" }) ((IDictionary)typeof(Save).GetField(field, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Remove("day cloths");
+            Save.Write();
+        }
+
+        IEnumerator DayBefore()
+        {
+            Expect(DayCloth.All.Count == 0 && Angler.Catches.Count == 2, $"an older save: {DayCloth.All.Count} cloths, {Angler.Catches.Count} catches");
+            Expect(DayCloth.Next(Angler.Catches) != null, "one can be begun");
+            yield return Shot("day3-old-save");
+        }
+
         /// A fish printed at the bench with the keys: broken off half way, then once there and once where a peg of the tent stood in the way. What the search costs, how far one walks and what lies under the cloth.
         IEnumerator FishPrints()
         {
             var (bench, making, walker, camper) = (On<Workbench>(), On<Making>(), On<Walker>(), On<Camper>());
             FindAnyObjectByType<Day>().Show(12);
             var hearth = FindAnyObjectByType<Campfire>().transform.position;
-            var round = FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(s => s.kind == CampSpot.Kind.Bench).transform.position;
-            // Beside it where one can stand, away from the fire first.
-            var out_ = Vector3.ProjectOnPlane(round - hearth, Vector3.up).normalized;
-            var stand = new[] { 0, 45, -45, 90, -90, 135, -135 }.Select(a => On(round + Quaternion.Euler(0, a, 0) * out_ * 1.1f)).FirstOrDefault(p => !Physics.CheckSphere(p + Vector3.up * 0.9f, 0.3f, ~0, QueryTriggerInteraction.Ignore));
-            Expect(stand != Vector3.zero, "there is room to stand at the bench");
+            var (stand, round) = AtBench();
             if (stand == Vector3.zero) yield break;
-
-            /// The page opened, the row found with the left button and the wheel, E; at `spot` when the page closes.
             IEnumerator Choose(Vector3 spot)
             {
-                yield return Go(stand, round + Vector3.up * 0.3f);
-                yield return Press(Key.E); yield return Wait(0.6f);
-                Expect(bench.Open, "E opens the page at the bench");
+                yield return Row(stand, round, "Print");
                 if (!bench.Open) yield break;
-                for (int i = 0; i < 6 && bench.Board.group != Recipes.Group.Camp; i++) yield return Hold(0.08f);
-                for (int i = 0; i < 40 && bench.Board.Picked?.key != "Print"; i++) { yield return Wheel(-1); yield return Wait(0.15f); } // under 0.2 s of quiet it is one swipe
-                Expect(bench.Board.Picked is { key: "Print", can: true }, $"the row chosen: {bench.Board.Picked?.name}, can {bench.Board.Picked?.can}");
                 if (spot != stand) yield return Go(spot, hearth);
                 yield return Wait(0.5f);
             }

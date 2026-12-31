@@ -98,7 +98,7 @@ public static class Wishes
     public static bool Late(Wish w, double clock) => !Able(w, clock, 21);
 
     const string Heavier = " kg 넘는 ";
-    /// When every one that showed itself has been met: one day a larger one of a kind one knows, where and when such come, the next a kind in a way it was never caught in.
+    /// When there is none to look for: one day a larger one of a kind one knows, where and when such come, the next a kind in a way it was never caught in.
     static IEnumerable<Wish> Further(List<Catch> all, int day, Func<IEnumerable<Wish>, IEnumerable<Wish>> mixed)
     {
         var known = all.GroupBy(c => c.kind).Where(g => Species.Of(g.Key) is { single: false, spared: false }).ToList();
@@ -134,7 +134,7 @@ public static class Wishes
         // One that has shown itself, day after day until it is met; while none is known, where and when the next may be seen.
         var hunted = Quarry.Open(all, clock);
         First(hunted.Where(h => !chosen.Exists(c => c.kind == h.Kind)).Select(h => h.Wish));
-        if (hunted.Count == 0) First(Quarry.AllMet(all) ? Further(all, day, Mixed) : Quarry.Leads(all, day));
+        if (!chosen.Exists(c => c.Hunt)) First(Quarry.Leads(all, day).Concat(Further(all, day, Mixed))); // yesterday's lead is left out: with one or none to look for the day still names a fish
 
         // What the cloth begun still wants of its water: every day until it is full.
         if (DayCloth.Open is { } cloth) First(DayCloth.Empty(cloth).Select(p => new Wish(cloth.reach, null, null, p, DayCloth.Plan)));

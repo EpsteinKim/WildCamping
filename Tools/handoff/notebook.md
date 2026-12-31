@@ -242,3 +242,7 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 한 때를 건너뛰면 그 이름이 접힌 자리 밑에서 내다보인다(`Printing.Fold`). 큰 물고기 위의 오른쪽 가장자리는 `Printing.Fish` 끝에서 고른다: 언제나 물고기보다 높게 두어야 배가 비치지 않는다.
 - 줄에 못 걸리는 오래된 천은 상자에 말아 둔 것으로 수첩에 적힌다(`PrintLine.Rolled`). 상자 안에는 보이지 않는다.
 - 빌드 점검: `Tools/check_polish.sh <이름> day day2 day3` (day3는 "day cloths"가 없는 저장).
+
+## 둘째 주의 해 볼 것 (2026-12-31)
+- 본 지 열흘이 지난 놈은 노릴 것(`Quarry.Open`)에서도 찾을 것(`Leads`)에서도 빠져 다시는 이름이 나오지 않았다. 하나라도 그런 놈이 있으면 더 큰 놈(`Wishes.Further`)도 열리지 않았다. 이제 새로 본 놈이 없으면 하루 걸러 하나씩 다시 떠올리고, 노릴 것이 없는 날은 찾을 것, 그 다음 더 큰 놈이나 다른 낚시로 넘어간다.
+- 시험: `DiaryTests.NoDayOfTheSecondWeekIsWithoutANamedWish`.

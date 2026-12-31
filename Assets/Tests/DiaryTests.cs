@@ -415,7 +415,7 @@ public class DiaryTests
         Assert.That(Wishes.Next(Wishes.Of(6, met), 6 * 24 + 18.4)?.Words, Is.EqualTo("저녁에 호숫가에서 루어로 잔고기 쫓던 놈 노리기"));
         Diary.Seen.RemoveAll(s => s.what == "glimpse 쏘가리");
         Assert.That(Quarry.Open(met, 6 * 24 + 19), Is.Empty);
-        // Each of them can be had where and when one is sent for it, the protected one too, and nobody is sent for one that has not been seen for ten days.
+        // Each of them can be had where and when one is sent for it, the protected one too, and one that has not been seen for ten days comes to mind only every other day.
         Species.CharsUnderTheFall();
         foreach (var (kind, hour) in new[] { ("쏘가리", 18.0), ("열목어", 7.0), (Species.Catfish, 1.0), ("빙어", 7.0), (Species.Silver, 7.0) })
         {
@@ -426,7 +426,30 @@ public class DiaryTests
             Assert.That(string.Join("", one.Lines(11 * 24)) + one.Wish.Words + Quarry.Told(kind, met), Does.Not.Contain(kind));
             Assert.That(Quarry.Told(kind, met).Length, Is.LessThan(62));
             Assert.That(Quarry.Open(met, 21 * 24), Is.Empty);
+            Assert.That(Quarry.Open(met, 22 * 24).Single().Kind, Is.EqualTo(kind));
         }
+    }
+
+    /// The second and third week of one who saw them all in the first days and met none, and of one who met all but the one seen: no day without a wish that names a fish, or an hour to be at the water.
+    [Test]
+    public void NoDayOfTheSecondWeekIsWithoutANamedWish()
+    {
+        var signs = new[] { ("쏘가리", 18.0, Beats.Shore), ("잉어", 18.0, Beats.Wood), ("열목어", 7.0, Beats.Pool), (Species.Catfish, 22.0, Beats.Shore), ("빙어", 7.0, Beats.Isle), (Species.Silver, 7.0, Beats.Pool) };
+        foreach (bool met in new[] { false, true })
+        {
+            Diary.Restore(null);
+            var all = new List<Catch>();
+            for (int day = 0; day < 21; day++)
+            {
+                if (day is > 0 and < 7 && signs[day - 1] is var (kind, hour, reach))
+                    if (met && day > 1) all.Add(new Catch { kind = kind, kg = 0.8f, hours = day * 24 + hour, reach = reach, by = "float" });
+                    else Diary.Saw("glimpse " + kind, day * 24 + hour);
+                all.Add(new Catch { kind = "산천어", kg = 0.3f, hours = day * 24 + 9.5, where = "개울", reach = Beats.Bend, by = "fly:0" });
+                Wishes.Choose(all, (day + 1) * 24 + 4.2);
+                Assert.That(Wishes.Of(day + 1, all).Exists(w => w.wish.kind != null || w.wish.part != null && w.wish.back != Noon.Plan), Is.True, $"met {met}, day {day + 2}: " + string.Join(" / ", Wishes.Of(day + 1, all).Select(w => w.wish.Words)));
+            }
+        }
+        Diary.Restore(null);
     }
 
     /// After an evening in vain one line more, of what was amiss by the fish's own rules; three at most, the last one all there is to do.

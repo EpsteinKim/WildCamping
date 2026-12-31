@@ -78,7 +78,7 @@ public class Making : Chore
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
-        many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : what.thing == Gear.Thing.Rings ? 11 : Gear.Level(what.thing) > 0 ? 6 : 9; // the thread is laid a turn in some 0.9 s: at 6 the hands raced
+        many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : what.thing == Gear.Thing.Rings ? 12 : Gear.Level(what.thing) > 0 ? 6 : 9; // the thread is laid a turn in some 0.9 s: at 6 the hands raced
         bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
         bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;

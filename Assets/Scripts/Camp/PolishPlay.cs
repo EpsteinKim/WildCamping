@@ -230,6 +230,7 @@ public static partial class CampLifePlay
                 yield return Shot($"afloat-{hour}");
                 Look(bobber.position); yield return Big($"afloat-{hour}-big", 1);
                 for (float t = 0; angler.Sim.LineLength > 1.2f && t < 40; t += Time.deltaTime) { angler.Reel = true; yield return null; } // wound in
+                yield return Wait(2); // to the end
                 angler.Reel = false; yield return Wait(2);
             }
         }

@@ -7,14 +7,15 @@ using UnityEngine.Rendering;
 public class CampWeather : Chore
 {
     const float Wide = 1.5f, Deep = 1.15f, Thick = 0.012f, Flies = 3.2f, Folds = 0.45f;
-    const float Reach = 0.7f, Gathered = 1.35f, Lets = 0.5f, Spread = 1.15f, Ends = 1.9f; // s: the hands at the rim, the cloth gathered in; let go of over the wood, spread
-    const int Nx = 31, Nz = 25, Aside = 6, Afore = 4; // its net; how many leaves it is folded into, each five and six meshes long
+    const float Seizes = 0.5f, Ends = 1.9f; // s: the hands at the far rim; the bundle where it is carried
+    const int Nx = 31, Nz = 25; // its net
+    const float Leaf = 0.0045f; // m from one layer of the folded cloth to the next: nearer, they showed through each other
 
     [Serializable] struct State { public double hours; public float wet; public bool off; public Vector3 at; public float yaw; }
     enum Act { None, Take, Carry, Cover, Drop }
 
     Act act;
-    float t, called, yaw, flown = 1, folding = 1, down, ahead, stride;
+    float t, called, yaw, flown = 1, folding = 1, down;
     double last;
     bool off, back, tellOff, tellPot; // `back`: turned back off the wood, which is in use
     int laidOver = -1; // logs that lay under it when it was draped
@@ -24,7 +25,10 @@ public class CampWeather : Chore
     Grip grip;
     readonly Transform[] rims = new Transform[2]; // where each hand has the cloth
     readonly HandHold[] pinch = new HandHold[2], palm = new HandHold[2];
-    readonly Vector3[] ends = new Vector3[2];
+    Vector3 inward, stride; // from the side of the cloth nearest to the body to the one across, in the space of the sheet; the way to where one kneels
+    float broad, deep; // m: that side, and how far the other is from it
+    Pose bed, stack; // the sheet, and on it the folded cloth
+    Vector3[] bedding, flat; // the lying net without its creases, and what of them is left at the moment
     Vector3[] shown, start, goal; // of the net: now, and from where to where it goes
     Transform[] stones = Array.Empty<Transform>();
     Chopper chopper;
@@ -54,7 +58,6 @@ public class CampWeather : Chore
         sheet.GetComponent<MeshFilter>().sharedMesh = mesh = new Mesh { name = "Tarpaulin" };
         (sheet.GetComponent<MeshRenderer>().sharedMaterial, sheet.GetComponent<MeshRenderer>().shadowCastingMode) = (canvas, ShadowCastingMode.Off); // the low fire's light runs along its top, which came into its own shadow in patches (as ClothShade)
         bundle = new GameObject("Tarpaulin folded").transform;
-        Leaves();
         for (int i = 0; i < 2; i++)
         {
             rims[i] = new GameObject("Hand on the tarpaulin").transform;
@@ -406,25 +409,34 @@ public class CampWeather : Chore
         {
             // Where it will lie is known at once; it stays in the hands until it leaves them.
             if (next == Act.Cover) Lay(); else { off = true; Lay(to.position, transform.eulerAngles.y); }
-            Heap(goal, 0);
         }
-        // The rim nearest to the feet, and one hand to each side of it.
-        var (feet, mid, least) = (transform.position, sheet.position, float.MaxValue);
-        for (int i = 0; i < goal.Length; i++)
+        // One kneels before the side that is nearest.
+        var here = sheet.InverseTransformPoint(transform.position);
+        bool end = Mathf.Abs(here.x) - Wide / 2 > Mathf.Abs(here.z) - Deep / 2;
+        inward = end ? new Vector3(-Mathf.Sign(here.x), 0, 0) : new Vector3(0, 0, -Mathf.Sign(here.z));
+        (broad, deep) = end ? (Deep, Wide) : (Wide, Deep);
+        bed = new(sheet.position, sheet.rotation);
+        var rim = On(goal, 0, 0);
+        var way = sheet.rotation * inward;
+        stride = Vector3.ProjectOnPlane(rim - way * Kneels - transform.position, Vector3.up);
+        down = Mathf.Clamp(transform.position.y + Camper.Standing - rim.y - 0.6f, 0.1f, 1.3f);
+        stack = new(On(goal, 0, deep / 8), Quaternion.LookRotation(way));
+        Bundle();
+        // Under the folds the creases go: layers that each followed them cut through one another.
+        bedding = (Vector3[])goal.Clone();
+        for (int round = 0; round < 3; round++)
         {
-            if (i % Nx is > 0 and < Nx - 1 && i / Nx is > 0 and < Nz - 1) continue;
-            var p = sheet.TransformPoint(goal[i]);
-            if ((p - feet).sqrMagnitude < least) (mid, least) = (p, (p - feet).sqrMagnitude);
+            var was = (Vector3[])bedding.Clone();
+            for (int i = 0; i < was.Length; i++)
+                if (i % Nx is > 0 and < Nx - 1 && i / Nx is > 0 and < Nz - 1) bedding[i] = (was[i] * 2 + was[i - 1] + was[i + 1] + was[i - Nx] + was[i + Nx]) / 6;
         }
-        var way = Vector3.ProjectOnPlane(mid - feet, Vector3.up);
-        var turn = Quaternion.LookRotation(way.sqrMagnitude > 1e-4f ? way : transform.forward);
-        for (int i = 0; i < 2; i++) ends[i] = mid + turn * new Vector3(0.34f * i - 0.17f, 0.03f, 0.03f);
-        // Down and forward until the arms reach it; one step more when that is not enough.
-        down = Mathf.Clamp(feet.y + Camper.Standing - mid.y - 0.45f, 0.1f, 1.2f);
-        stride = Mathf.Max(0, way.magnitude - 1.3f);
-        ahead = Mathf.Clamp(way.magnitude - stride - 0.42f, 0.1f, 0.9f);
-        walker.Seated = true; // the feet stay while bending down
+        if (next != Act.Take) Draw(goal, Ends);
+        else { grip = new Grip(bundle, eye, 0.01f); start = (Vector3[])shown.Clone(); }
+        flat = (Vector3[])bedding.Clone();
+        walker.Seated = true; // no steps of one's own while bending down
     }
+
+    const float Kneels = 0.35f, Steps = 0.35f; // m before the rim, s until one is there
 
     void Straighten()
     {
@@ -437,108 +449,145 @@ public class CampWeather : Chore
         if (act == Act.None) return;
         float before = t;
         t += dt;
-        bool taking = act == Act.Take, putting = act is Act.Cover or Act.Drop;
-        if (taking || putting)
-        {
-            float bent = Ease(0, 0.6f, t) * (1 - Ease(taking ? 0.85f : 1.25f, Ends, t));
-            eye.localPosition = Vector3.up * Camper.Standing + new Vector3(0, -down, ahead) * bent;
-            var mid = (ends[0] + ends[1]) / 2;
-            if (t < 0.6f)
-            {
-                walker.Toward(mid - eye.position, 1 - Mathf.Exp(-6 * dt));
-                if (stride > 0) GetComponent<CharacterController>().Move(Vector3.ProjectOnPlane(mid - transform.position, Vector3.up).normalized * (stride * dt / 0.6f));
-            }
-        }
-        if (taking)
-        {
-            if (t < Reach)
-            {
-                Hold(0);
-                for (int i = 0; i < 2 && t > 0.2f; i++) { pinch[i].Closed = Mathf.InverseLerp(0.2f, Reach, t); camper.Held[i] = pinch[i]; }
-                return;
-            }
-            if (before < Reach)
-            {
-                bundle.SetPositionAndRotation((ends[0] + ends[1]) / 2, Quaternion.Euler(0, transform.eulerAngles.y, 0));
-                grip = new Grip(bundle, eye, Gathered - Reach);
-                start = (Vector3[])shown.Clone();
-                Shade(true);
-                Moved?.Invoke();
-            }
-            Carry(dt);
-            float k = Mathf.InverseLerp(Reach, Gathered, t);
-            if (k < 1) { Heap(start, 1 - Mathf.SmoothStep(0, 1, k)); Hold(k); return; }
-            if (before < Gathered) { folded.CopyTo(shown, 0); Show(); }
-            sheet.SetPositionAndRotation(bundle.position, bundle.rotation);
-            Hold(1);
-            if (t < Ends) return;
-            Straighten();
-            act = Act.Carry;
-            return;
-        }
-        if (act == Act.Carry) { Carry(dt); sheet.SetPositionAndRotation(bundle.position, bundle.rotation); Hold(1); return; }
-        // Down with it, and spread from the hands: they take it to the near rim, the rest falls over the wood.
-        if (t < Lets) { Carry(dt); Heap(goal, 0); Hold(1); return; }
-        if (before < Lets) Moved?.Invoke();
-        float laid = Mathf.InverseLerp(Lets, Spread, t);
-        if (laid < 1) Heap(goal, Mathf.SmoothStep(0, 1, laid));
-        else if (before < Spread) { goal.CopyTo(shown, 0); Show(); }
-        if (t < Spread + 0.25f) Hold(1 - laid, 1 - Mathf.InverseLerp(Spread, Spread + 0.25f, t));
-        if (t < Ends) return;
+        Carry(dt);
+        if (act == Act.Carry) { sheet.SetPositionAndRotation(bundle.position, bundle.rotation); Hands(Ends); return; }
+        // Spreading is folding the other way round.
+        bool taking = act == Act.Take;
+        float now = Mathf.Clamp(taking ? t : Ends - t, 0, Ends), far = Ease(0, 0.45f, now) * (1 - Ease(0.5f, 0.88f, now)), bent = Ease(0, 0.5f, now) * (1 - Ease(1.45f, Ends, now));
+        if (before < Steps) GetComponent<CharacterController>().Move(stride * ((Mathf.Min(t, Steps) - before) / Steps));
+        eye.localPosition = Vector3.up * (Camper.Standing - down * bent) + Vector3.forward * (bent * Mathf.Lerp(Kneels + 0.2f, Kneels + deep - 0.52f, far));
+        var lies = taking ? start : goal;
+        var look = Vector3.Slerp((On(lies, 0, Mathf.Lerp(0.42f, deep * 0.95f, far)) - eye.position).normalized, stack.rotation * new Vector3(0, -0.51f, 0.86f), Ease(1.55f, Ends, now));
+        walker.Toward(look, 1 - Mathf.Exp(-9 * dt));
+        Carry(0); // the eyes have moved
+        if (before < Seizes && t >= Seizes) { Shade(taking); Moved?.Invoke(); }
+        if (t < Ends) { Draw(lies, now); Hands(now); return; }
         Straighten();
+        if (taking) { Draw(lies, Ends); act = Act.Carry; return; }
+        goal.CopyTo(shown, 0);
+        Show();
         if (act == Act.Cover) Hint.Say(Wet > 0.3f ? "장작을 덮었다. 젖은 장작은 낮 동안 마른다" : "장작을 덮었다. 비가 와도 마른 채로 있다");
         act = Act.None;
     }
 
     void Carry(float dt) => grip.Hold(dt, new Vector3(0, -0.3f, 0.44f), Quaternion.identity, 0.7f);
 
+    // The folds, as one does them alone (films of it, 2026-12-31): the hand takes an edge and brings it back low over the cloth, which rolls after it and comes to lie on what is there.
+    // First the far side to the near one with both hands, then the right third, the left one over it, and once more towards the body. Only the rolling part is ever above the rest: no leaf goes through another.
+    static float First(float now) => Ease(Seizes, 0.82f, now);
+    static float Right(float now) => Ease(0.86f, 1.12f, now);
+    static float Left(float now) => Ease(0.98f, 1.24f, now);
+    static float Last(float now) => Ease(1.3f, 1.52f, now);
+    static float Lift(float now) => Ease(1.5f, 1.76f, now); // to the body while one still kneels, and up with it
+
     Vector3[] folded; // the net in the hands, in the space of the bundle
 
-    /// To and fro along both sides, leaf upon leaf, as one folds a sheet; no two edges lie quite on each other.
-    void Leaves()
+    /// The cloth's point `a` to the right of the middle and `b` from the near side: where it lies in the plane of the cloth, z how high over it.
+    Vector3 Folded(float a, float b, float now)
     {
-        const float leaf = 0.0026f;
+        float p1 = First(now), p2 = Right(now), p3 = Left(now), p4 = Last(now), a0 = a, h = Leaf / 2;
+        // What is farther from the hand comes a little later, and no two edges end quite on each other.
+        Roll(ref b, ref h, deep, 0.012f + 0.02f * a0, p1, Leaf, Leaf, 0.3f * Mathf.Max(0, Mathf.Abs(a0) - 0.3f) * Mathf.Abs(a0));
+        float b1 = b;
+        Roll(ref a, ref h, broad / 2, 0.01f - broad / 6 + 0.03f * b1, p2, 2 * Leaf, 2 * Leaf, 0.25f * Mathf.Abs(b1 - 0.25f));
+        Roll(ref a, ref h, -broad / 2, broad / 6 - 0.014f + 0.02f * b1, p3, 2 * Leaf, 4 * Leaf + 2 * Loop(p2), 0.25f * Mathf.Abs(b1 - 0.25f));
+        Roll(ref b, ref h, deep / 2, 0.015f, p4, 6 * Leaf, 6 * Leaf, 0.5f * a * a);
+        return new Vector3(a, b, h);
+    }
+
+    /// Half the height of the loop that runs behind the hand: gone when the edge is laid down.
+    static float Loop(float p) => p <= 0 ? 0 : 0.045f * (1 - p * p * p);
+
+    /// The side `from` of what lies along `x`, `thick` high, goes over to `to`, onto what is `under` high there.
+    static void Roll(ref float x, ref float h, float from, float to, float p, float thick, float under, float late)
+    {
+        if (p <= 0) return;
+        float side = Mathf.Sign(from - to), centre = (under + thick) / 2 + Loop(p), round = centre - thick / 2;
+        float turn = Mathf.Lerp(from, (from + to - side * Mathf.PI * round) / 2, p) * side + late * 4 * p * (1 - p), over = x * side - turn;
+        if (over <= 0) return;
+        float angle = over / round, radius = centre - h;
+        (x, h) = angle < Mathf.PI ? (side * (turn + radius * Mathf.Sin(angle)), centre - radius * Mathf.Cos(angle)) : (side * (turn - (over - Mathf.PI * round)), centre + radius);
+    }
+
+    /// That place of the cloth as it `lies`, in the world; what goes beyond its rim goes on level.
+    Vector3 On(Vector3[] lies, float a, float b, float high = 0)
+    {
+        var p = inward * (b - deep / 2) + new Vector3(inward.z, 0, -inward.x) * a;
+        float u = (p.x / Wide + 0.5f) * (Nx - 1), v = (p.z / Deep + 0.5f) * (Nz - 1), cu = Mathf.Clamp(u, 0, Nx - 1.001f), cv = Mathf.Clamp(v, 0, Nz - 1.001f);
+        int i = (int)cv * Nx + (int)cu;
+        var at = Vector3.Lerp(Vector3.Lerp(lies[i], lies[i + 1], cu % 1), Vector3.Lerp(lies[i + Nx], lies[i + Nx + 1], cu % 1), cv % 1);
+        return sheet.TransformPoint(at + new Vector3((u - cu) * Wide / (Nx - 1), high, (v - cv) * Deep / (Nz - 1)));
+    }
+
+    /// The place of a point of the net seen from the near side.
+    (float a, float b) Seen(int i)
+    {
+        var p = new Vector3(((float)(i % Nx) / (Nx - 1) - 0.5f) * Wide, 0, ((float)(i / Nx) / (Nz - 1) - 0.5f) * Deep);
+        return (Vector3.Dot(p, new Vector3(inward.z, 0, -inward.x)), Vector3.Dot(p, inward) + deep / 2);
+    }
+
+    /// How it hangs over the hands: soft, down past them on every side, more in front. As large whichever side it was folded from.
+    void Bundle()
+    {
         folded = new Vector3[Nx * Nz];
         for (int i = 0; i < folded.Length; i++)
         {
-            float u = i % Nx / (float)(Nx - 1) * Aside, v = i / Nx / (float)(Nz - 1) * Afore, turned = Mathf.PingPong(v, 1), low = Rise(u);
-            int half = Mathf.Min((int)v, Afore - 1);
-            // Every second leaf along lies upside down on the one before.
-            float y = Mathf.Lerp(half * Aside + (half % 2 == 0 ? low : Aside - low), v * Aside, Mathf.Clamp01(1 - 7 * Mathf.Min(turned, 1 - turned)));
-            float slip = 0.011f * Mathf.Sin(half * 4.1f + (int)u * 2.3f), skew = 0.05f * Mathf.Sin(half * 2.7f + 1);
-            var p = new Vector2((Mathf.PingPong(u, 1) - 0.5f) * Wide / Aside + slip, (turned - 0.5f) * Deep / Afore + slip * 0.8f);
-            p += new Vector2(p.y, -p.x) * skew;
-            // Soft: it hangs down past the hands on every side, more in front, and is never flat.
-            float hangs = 1.5f * p.x * p.x + (p.y < 0 ? 2.2f : 0.9f) * p.y * p.y, waves = 0.005f * Mathf.Sin(p.x * 31) * Mathf.Cos(p.y * 23); // the same in every leaf, or they cut through each other
-            folded[i] = new Vector3(p.x, y * leaf - hangs + waves, p.y);
+            var (a, b) = Seen(i);
+            var p = Folded(a, b, Ends);
+            (p.x, p.y) = (p.x * 0.43f / (broad / 3), (p.y - deep / 8) * 0.32f / (deep / 4));
+            folded[i] = new Vector3(p.x, p.z - 0.8f * p.x * p.x - (p.y < 0 ? 2 : 0.9f) * p.y * p.y + 0.004f * Mathf.Sin(p.x * 27) * Mathf.Cos(p.y * 23), p.y);
         }
-        static float Rise(float u) => Mathf.Floor(u) + Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1.2f, u % 1)) - (u >= 1 ? 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.2f, 0.2f, u % 1)) : 0) + 0.5f;
     }
 
-    /// Between folded in the hands (0) and how it `lies` (1): drawn in towards the body first, then from both sides.
-    void Heap(Vector3[] lies, float k)
+    /// The cloth at that moment of being folded from how it `lies`.
+    void Draw(Vector3[] lies, float now)
     {
-        float deep = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1, k)), wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.8f, k)), high = Mathf.InverseLerp(0.1f, 1, k);
+        float up = Lift(now);
+        if (now >= Ends)
+        {
+            sheet.SetPositionAndRotation(bundle.position, bundle.rotation);
+            folded.CopyTo(shown, 0);
+            Show();
+            return;
+        }
+        // Where it lies is told from the sheet: that stays there until the cloth is up.
+        sheet.SetPositionAndRotation(bed.position, bed.rotation);
+        bundle.SetPositionAndRotation(Vector3.Lerp(stack.position, bundle.position, up), Quaternion.Slerp(stack.rotation, bundle.rotation, up));
+        var back = Quaternion.Inverse(stack.rotation);
+        float even = Ease(Seizes, 0.65f, now);
+        for (int i = 0; i < flat.Length; i++) flat[i] = Vector3.Lerp(lies[i], bedding[i] + Vector3.up * (off ? 0.008f : 0.025f), even);
         for (int i = 0; i < shown.Length; i++)
         {
-            var (at, to) = (bundle.InverseTransformPoint(sheet.TransformPoint(lies[i])), folded[i]);
-            shown[i] = sheet.InverseTransformPoint(bundle.TransformPoint(Mathf.Lerp(to.x, at.x, wide), Mathf.Lerp(to.y, at.y, high), Mathf.Lerp(to.z, at.z, deep)));
+            var (a, b) = Seen(i);
+            var p = Folded(a, b, now);
+            var at = On(flat, p.x, p.y, p.z);
+            if (up > 0) at = bundle.TransformPoint(Vector3.Lerp(back * (at - stack.position), folded[i], up));
+            shown[i] = sheet.InverseTransformPoint(at);
         }
         Show();
     }
 
-    /// The hands on the rim where it lies (0), palm down, or under the bundle (1).
-    void Hold(float k, float closed = 1)
+    /// Each hand on the edge it moves, at last palm up under the bundle.
+    void Hands(float now)
     {
-        // They keep the rim between thumb and fingers and slip under it when it is folded: open before that, the thumbs stood through the cloth.
-        float open = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1, k));
-        k = Mathf.SmoothStep(0, 1, k);
+        float under = Ease(1.52f, 1.75f, now);
         for (int i = 0; i < 2; i++)
         {
-            var under = bundle.TransformPoint(0.2f * i - 0.1f, -0.006f, 0);
-            rims[i].SetPositionAndRotation(Vector3.Lerp(ends[i], under, k), Quaternion.Slerp(Quaternion.Euler(40, transform.eulerAngles.y, 0), bundle.rotation, k));
-            (pinch[i].Closed, pinch[i].Regrip) = (closed, (palm[i], open));
-            camper.Held[i] = open >= 1 ? palm[i] : pinch[i];
+            int side = 2 * i - 1;
+            float from = i == 1 ? 0.86f : 0.98f, till = i == 1 ? 1.12f : 1.24f;
+            Vector3 At(float a, float b) { var p = Folded(a, b, now); return On(flat, p.x, p.y, p.z + 0.02f); }
+            Vector3 at = default;
+            float hop = 0;
+            if (under < 1)
+            {
+                float second = Ease(0.8f, from, now), third = Ease(till, till + 0.14f, now);
+                at = third > 0 ? Vector3.Lerp(At(side * broad / 2, 0.25f), At(side * 0.14f, deep / 2), third) : Vector3.Lerp(At(side * 0.4f, deep), At(side * broad / 2, 0.25f), second);
+                hop = Mathf.Sin(Mathf.PI * (third > 0 ? third : second));
+            }
+            var turn = Quaternion.Euler(40, stack.rotation.eulerAngles.y, 0);
+            rims[i].SetPositionAndRotation(Vector3.Lerp(at + Vector3.up * (0.05f * hop), bundle.TransformPoint(0.18f * side, -0.006f, 0), under), Quaternion.Slerp(turn, bundle.rotation, under));
+            (pinch[i].Closed, pinch[i].Regrip) = (Mathf.InverseLerp(0.1f, Seizes, now) * (1 - 0.35f * hop), (palm[i], under));
+            if (now > 0.1f) camper.Held[i] = under >= 1 ? palm[i] : pinch[i];
         }
     }
 }

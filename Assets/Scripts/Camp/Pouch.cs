@@ -124,6 +124,7 @@ public class Pouch : Chore
 
     void Start()
     {
+        Save.Part("float book", () => new List<FloatBook.Band>(FloatBook.All), FloatBook.Restore); // before the gear too
         Save.Part("deeds", () => Deeds.Wound.ToList(), Deeds.Restore); // before the gear, which has the rods drawn
         Save.Part("gear", Gear.Kept, Gear.Restore);
         Save.Part("stuff", () => Stuff.Kept((making ? making.Holds : new Food[0]).Concat(whittling ? whittling.Holds : new Food[0])), Stuff.Restore);
@@ -483,6 +484,13 @@ public class Pouch : Chore
             if (DayCloth.Next(Angler.Catches) is not { } fish) return;
             foreach (var f in r.needs) Spend(f);
             if (!making.Print(fish, r.needs, true)) GetComponent<PrintLine>().Strip(fish);
+            return;
+        }
+        if (r.way == Recipes.Way.Band)
+        {
+            if (FloatBook.Fresh(Angler.Catches, Save.Clock()) is not { } band) return;
+            foreach (var f in r.needs) Spend(f);
+            making.Paint(band, r.needs);
             return;
         }
         foreach (var f in r.needs) Spend(f);

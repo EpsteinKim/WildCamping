@@ -29,7 +29,7 @@ public static class WorkbenchPage
         }
         for (int i = 0; i < board.rows.Count; i++)
         {
-            var (r, y) = (board.rows[i], 280 + i * Mathf.Min(108, (board.note != null ? 840f : 918f) / Mathf.Max(1, board.rows.Count - 1)));
+            var (r, y) = (board.rows[i], 280 + i * Mathf.Min(108, 800f / Mathf.Max(1, board.rows.Count - 1))); // the last one above the thumb
             var row = LastPage.Box(left, 0, y, LastPage.Wide, 90);
             if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.9f : 0.8f;
             if (i == board.at) LastPage.Box(left, Side - 34, y + 12, 11, 62).style.backgroundColor = Ink;
@@ -160,6 +160,7 @@ public static class WorkbenchPage
         ["Cord"] = "s 12 60 30 34 58 30 82 44 80 66 56 78 30 74 18 58;s 20 62 36 42 58 38 74 48 72 62 54 70 36 66 28 56;s 28 62 42 50 58 46 66 54 54 62 40 60;s 80 62 90 74 86 86 98 92;l 36 28 44 80;l 42 26 50 80;h 12 24 44 70 34 27 52 74 42",
         ["Oil"] = "l 40 14 60 14;l 40 14 42 28;l 60 14 58 28;s 42 28 26 42 24 64 28 90 50 94 72 90 76 64 74 42 58 28;s 26 60 38 56 50 60 62 56 75 60;l 43 8 57 8;l 43 8 42 14;l 57 8 58 14;h 5 34 68 62 68 32 84 60 84;s 90 40 84 52 90 58 96 52 90 40",
         ["Coal"] = "s 8 70 14 50 34 44 52 52 54 70 38 80 16 80 8 70;s 44 48 54 28 74 24 90 36 90 56 72 66 54 60;h 7 16 56 44 54 14 72 40 74;h 7 58 34 84 36 60 54 82 56;s 60 78 74 74 88 80 84 90 66 90 60 78;h 4 66 78 82 79 66 86 80 88",
+        ["Band"] = "l 50 2 50 22;s 50 22 66 34 70 50 62 70 50 84;s 50 22 34 34 30 50 38 70 50 84;l 50 84 50 98;s 32 40 50 44 68 40;s 31 52 50 57 69 52;s 31 55 50 60 69 55;s 34 63 50 68 66 63;s 35 66 50 71 65 66;s 80 60 90 54 96 62 88 70 80 60",
         ["Fly"] = "l 24 52 74 52;s 74 52 92 54 90 74 74 74 66 70;l 66 70 70 64;h 12 30 49 60 49 30 55 60 55;s 36 49 40 22 60 12 58 34 46 49;s 42 49 54 26 72 22 66 38 52 49;h 7 28 46 38 40 22 66 36 70;s 62 52 78 40 90 40;s 62 50 78 34 88 32;o 21 52 3 3",
         ["Lure"] = "s 14 48 30 34 54 34 80 46;s 14 48 30 60 54 60 80 46;o 26 46 3 3;s 36 36 32 47 36 58;l 14 50 6 66 12 68 20 54;s 80 46 88 38 98 34;s 80 46 90 48 99 46;s 80 46 88 54 96 58;s 48 60 48 72 40 78 34 70;s 48 72 56 78 60 70;h 5 46 40 66 42 46 54 66 52",
         ["Sign"] = "l 2 24 98 24;l 2 72 98 72;s 2 24 5 48 2 72;s 98 24 95 48 98 72;s 84 48 74 39 56 35 38 41 28 44 16 34;s 84 48 74 56 56 60 38 54 28 51 16 62;s 16 34 21 48 16 62;s 66 38 61 48 65 57;s 58 35 48 28 40 32 38 41;o 75 45 2 2;h 6 8 27 88 27 12 31 92 31;h 5 10 67 84 67 14 70 90 70;l 60 98 78 78;l 66 98 82 80;l 78 78 82 80;s 78 78 77 68 74 60;s 82 80 80 70 74 60",
@@ -178,8 +179,13 @@ public static class WorkbenchPage
 
     static void Sketch(Painter2D pen, string key, float wide, float high, float strong)
     {
-        if (!drawings.TryGetValue(key, out var all)) return;
-        (pen.strokeColor, pen.lineWidth, pen.lineCap, pen.lineJoin) = (new Color(Ink.r, Ink.g, Ink.b, strong), 7, LineCap.Round, LineJoin.Round);
+        if (drawings.TryGetValue(key, out var all)) Pen(pen, all, wide, high, strong);
+    }
+
+    /// The strokes of such a drawing, on a field of 100 by 100 laid over wide by high.
+    internal static void Pen(Painter2D pen, string all, float wide, float high, float strong = 1, float thick = 7)
+    {
+        (pen.strokeColor, pen.lineWidth, pen.lineCap, pen.lineJoin) = (new Color(Ink.r, Ink.g, Ink.b, strong), thick, LineCap.Round, LineJoin.Round);
         Vector2 P(float x, float y) => new(x / 100 * wide + 1.6f * Mathf.Sin(y * 0.35f), y / 100 * high + 1.6f * Mathf.Sin(x * 0.31f)); // no ruler
         foreach (var stroke in all.Split(';'))
         {

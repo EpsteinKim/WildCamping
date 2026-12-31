@@ -62,11 +62,11 @@ for e in (a, b):
 # ------------------------------------------------ the fire: embers and green alder with its leaves
 ember = []
 for k in range(14):
-    ang = TAU * k / 14; r = 0.19 + 0.025 * math.sin(k * 2.3)
-    ember.append((math.cos(ang) * r, math.sin(ang) * r + 0.04, 0.012 + 0.012 * math.sin(k * 1.7)))
+    ang = TAU * k / 14; r = 0.265 # a plain round: the ash's picture brings its own ragged rim, all of it lies within
+    ember.append((math.cos(ang) * r, math.sin(ang) * r + 0.04, 0.008 + 0.004 * math.sin(k * 1.7)))
 v = ember + [(0, 0.04, 0.035)]
 f = [(k, (k + 1) % 14, 14) for k in range(14)]
-uv = [q for (i0, i1, i2) in f for q in ((0.5 + 0.45 * v[i0][0] / 0.22, 0.5 + 0.45 * (v[i0][1] - 0.04) / 0.22), (0.5 + 0.45 * v[i1][0] / 0.22, 0.5 + 0.45 * (v[i1][1] - 0.04) / 0.22), (0.5, 0.5))]
+uv = [q for (i0, i1, i2) in f for q in ((0.5 + 0.5 * v[i0][0] / 0.265, 0.5 + 0.5 * (v[i0][1] - 0.04) / 0.265), (0.5 + 0.5 * v[i1][0] / 0.265, 0.5 + 0.5 * (v[i1][1] - 0.04) / 0.265), (0.5, 0.5))]
 parts.append(mesh('embers', v, f, uv, ['coal']))
 twigs = []
 for s in range(4):

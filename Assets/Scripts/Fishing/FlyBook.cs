@@ -69,6 +69,9 @@ public static class FlyBook
         return FormattableString.Invariant($"{string.Join(", ", got.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Take(2).Select(g => $"{g.Key} {Diary.Many(g.Count())}"))}, 가장 큰 놈 {got.Max(c => c.kg):0.0} kg");
     }
 
+    /// At the foot of that page, or somebody would fish by the colours.
+    public const string Honest = "물고기는 벌레를 보고 문다. 빛깔은 그날의 기념이다.";
+
     /// For the page of the flies: the latest of this insect, and the one that caught most when that is another. Null when none was tied after a fish.
     public static string Story(string key, List<Catch> all)
     {

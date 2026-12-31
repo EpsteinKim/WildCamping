@@ -124,7 +124,7 @@ public class Workbench : Chore
     public override string Offer(CampSpot spot) => Is(spot, CampSpot.Kind.Bench) ? "E  작업대에서 만들기" : "";
     public override void Tick(float dt, Press press) { if (camper.fire.Sim.Lit) Stuff.Ash = true; }
 
-    Recipes.Now Now => new() { have = pouch.Count, fire = camper.fire.Sim.Lit, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies, eaten = FlyBook.Fresh(Angler.Catches, Save.Clock()) is { } fresh ? FlyBook.Eaten(fresh) : null, line = angler.Carved >= 0 ? Carving.All[angler.Carved] : null, ash = Stuff.Ash && !camper.fire.Sim.Lit };
+    Recipes.Now Now => new() { have = pouch.Count, fire = camper.fire.Sim.Lit, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies, eaten = FlyBook.Fresh(Angler.Catches, Save.Clock()) is { } fresh ? FlyBook.Eaten(fresh) : null, band = FloatBook.Fresh(Angler.Catches, Save.Clock()), line = angler.Carved >= 0 ? Carving.All[angler.Carved] : null, ash = Stuff.Ash && !camper.fire.Sim.Lit };
 
     public override void Use(CampSpot spot)
     {

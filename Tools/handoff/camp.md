@@ -31,6 +31,9 @@
   훈연대의 연기(12-31 둘째): 옅은 푸른 막. 알갱이 48개(2.2 m까지)에서 20개쯤(1 m까지)으로, 겹쳐 칠하는 넓이는 셈으로 9분의 1. 나이가 들수록 잡음이 갉아 2 m 안에서 찢어진다(Smoke.shader `_Steady`). 기준은 fish/photos/smoker/film의 600~621초.
   훈연대의 숯(12-31): 화덕에서 긁어내는 숯 더미(`rakedShape`)를 어두운 재질 하나로 깔고, 모델의 둥근 판은 화덕의 재 그림을 쓴다. 불이 있으면 `_Burn` 0.35: 낮에는 틈만 검붉고 저녁에 은은하다.
   밤의 훈연대 천(12-31): 눈이 크게 열려 새 천처럼 희던 것을 통나무처럼 `Dimmed`(0.05)로 누른다(Wet, 두께 0.31은 이름표일 뿐). `smoker_cloth_m`은 그을음의 4 % 반사만 없앤다: 그것만으로는 거의 달라지지 않았다.
+- 12-31: 불에서 2.5 m보다 먼 장대는 Wet.hlsl의 _SOOT에서 더 누름(0.06에서 4.5 m의 0.2까지). 훈연대 재의 판은 둥근 판에 재 그림 전체(make_smoker.py).
+- 해 진 뒤의 손과 수첩: 손은 Bounce.cs의 share(dim, 해 높이 0.01에서 -0.035 사이에 하늘빛의 덤을 걷음), 종이는 Journal.Shine(Moon, Beside). 불 곁, 손에 든 등불은 예전 값. 촬영 코드는 작업 폴더의 WalkDuskHands.last.cs (Logs/dusk-mode에 none, fire, lamp).
+- 만들며 손에 드는 것(Making의 thing, fingers)도 Bounce.On으로 손과 한 빛. WalkDuskHands의 float, first가 찌를 든 손과 눈이 덜 열린 첫 순간의 수첩을 찍음.
   볼 줄: `burn40-seat-night-game 46 65 Camp 1.41 1.18 -0.51 0 0.6 0`, `burn40-seat-dusk-game 19 65 Camp 1.41 1.18 -0.51 0 0.35 0`, `burn40-log-game 46 50 Camp -0.45 1.12 -1.69 1.7 0.45 -1.0`, `burn40-drying-night-game 45 42 Fish_rack 0 1.35 1.2 0 1.12 0 own`. 이름의 `glare`는 2번과 3번을 끈다.
 - 남은 것, 이 차례로: (1) 천막 그늘의 담요가 정오에 푸른 회색이다. 하늘빛만 받고 천막 천을 지난 빛은 받지 않는 듯하다(재지 않음). 가까운 단은 내려앉았으나 오른쪽 귀가 아직 모났다. (2) 장작이 곧은 쐐기로 서로 비슷하다: 터진 결, 휜 것
 - `CampBuilder.Bed`를 CampLook에서 부르지 않는다: 이름이 camp_bag인 침낭이 셋이라 다른 침낭을 천막에 하나 더 놓았다.

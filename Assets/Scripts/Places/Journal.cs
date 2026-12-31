@@ -192,11 +192,14 @@ public class Journal : MonoBehaviour
     {
         float lux = fire ? fire.Lit / Mathf.Max(1, (fire.transform.position - at).sqrMagnitude) : 0;
         if (Lamplight.Lit is { } lamp) lux = Mathf.Max(lux, lamp.Busy ? InHand : lamp.Lux(at) * 5);
-        return Color.Lerp(Moon, Warm, lux / (lux + 15)); // nearly all beside the fire, two thirds of it 6 m off
+        float k = lux / (lux + 15); // nearly all beside the fire, two thirds of it 6 m off
+        // By the sky alone the paper is the palest thing about, as paper is, and more so while the dusk lasts; by a flame it needs less.
+        var sky = Color.Lerp(Moon * Mathf.Lerp(1, 1.35f, Mathf.InverseLerp(-0.27f, -0.16f, Day.ToSun(Day.Clock).y)), Beside, k);
+        return Color.Lerp(sky, Warm, k);
     }
     const float Glows = 0.01f, Shade = 0.7f, Dim = 0.05f, InHand = 40; // by day: the ink a third of the paper at noon (WalkCheck.Papers); by night white paper took so much of the sky's light that it burnt under the moon
-    // Shares of white before the film curve (ACES): about 60 and 100 of 255 on the paper. Reckoned to fit the pictures of WalkCheck.NightPaper (508) and of a build.
-    static readonly Color Moon = Color.white * 0.17f, Warm = new(0.5f, 0.31f, 0.16f);
+    // Shares of white before the film curve (ACES): about 120 and 100 of 255 on the paper. Reckoned to fit the pictures of WalkCheck.NightPaper (508) and of a build.
+    static readonly Color Moon = new(0.34f, 0.355f, 0.38f), Beside = Color.white * 0.17f, Warm = new(0.5f, 0.31f, 0.16f);
     /// Times that light, for finding the right one in a build (Bench, -paper).
     public static float Night = 1;
     static readonly int Weight = Shader.PropertyToID("_EmissiveExposureWeight");

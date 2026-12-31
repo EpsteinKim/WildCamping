@@ -308,7 +308,7 @@ public partial class Angler : MonoBehaviour
 
     // Disabled while the hands hold something else: the rod goes out of sight.
     void OnEnable() => Stow(true);
-    void OnDisable() => Stow(false);
+    void OnDisable() { if (gameObject.scene.isLoaded) Stow(false); } // not while the game is quit: the rods may be gone before
 
     void Stow(bool inHand)
     {

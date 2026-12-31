@@ -11,7 +11,7 @@ def only(*obs):
     bpy.context.view_layer.objects.active = obs[0]
 def coords(o): a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
 rig = O['rig']; neck, crown = rig.pose.bones['neck'].head.copy(), rig.pose.bones['head'].tail.copy(); jaw = rig.pose.bones['head'].head.copy()
-names = {'poncho': 4350, 'scarf': 700, 'hat': 2200, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1200, 'coat': 800, 'face': 1800, 'eyes': 220, 'tally': 150, 'sheet': 40}
+names = {'poncho': 4350, 'scarf': 700, 'hat': 1700, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1000, 'coat': 500, 'face': 2900, 'eyes': 300, 'tally': 150, 'sheet': 40}
 O[next(o.name for o in O if 'hat' in o.name and o.type == 'MESH')].name = 'hat'
 body = next(o for o in O if o.name == 'GEO-body_male_realistic'); body.name = 'face'
 b = bmesh.new(); b.from_mesh(body.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < neck.z - .05], context='VERTS'); b.to_mesh(body.data); b.free()
@@ -53,37 +53,58 @@ material(high['boots'], (.066, .040, .025), .55, (90, .12), .0008); material(hig
 material(high['hat'], None, .9, (400, .06), 0, picture(work + '/hat/textures/fishermans_hat_diff_1k.jpg', (.62, .52, .42)))
 material(high['tally'], (.17, .105, .06), .75, (45, .2), .0004); material(high['sheet'], None, .85, (30, .05), 0, painted(high['sheet'], None))
 for s in 'LR': material(high['hand' + s], None, .55, (200, .04), .0002, picture(art + '/Hands/skin_d.jpg', (.9, .86, .84)))
+only(high['face']); k = high['face'].modifiers.new('s', 'SUBSURF'); k.subdivision_type = 'SIMPLE'; k.levels = 1; bpy.ops.object.modifier_apply(modifier='s') # half a millimetre: strands and wrinkles
 c = coords(high['face']); axis = np.array((crown - jaw).normalized()); fore = np.array((0, -1, 0)) - axis * -axis[1]; fore /= np.linalg.norm(fore); r = c - np.array(jaw); u, f = r @ axis, r @ fore # up from the jaw's joint, and forward
 me = high['face'].data; k = np.where((abs(c[:, 0] - jaw.x) < .012) & (u > .02))[0]; k = k[f[k].argmax()]; nu, nf = u[k], f[k] # the tip of the nose
 from mathutils.bvhtree import BVHTree; from mathutils import noise
-tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [q.vertices[:] for q in me.polygons]); A3, F3 = Vector(axis), Vector(fore); probe = []
-for h in np.arange(nu - .066, nu - .036, .0005): hit = tree.ray_cast(jaw + A3 * float(h) + F3 * .3, -F3)[3]; probe.append((-(.3 - hit) if hit else -9, float(h)))
-lips = min(probe)[1]; gap = [h for q, h in probe if q < np.median([q for q, _ in probe]) - .006]; wide = max(gap) - min(gap) if gap else 0; print('LOW nose', round(float(nu), 3), 'lips', round(lips, 3), 'open by', round(wide, 4)); lips = max(gap) if gap else lips
-front = ramp(f, nf - .075, nf - .045); rise = front * ramp(u, lips - .05, lips - wide - .001) * (u < lips - wide * .4); c = c + axis * (rise * wide)[:, None]; u = (c - np.array(jaw)) @ axis # the body's mouth stands open: the chin is lifted till it shuts
-wide_ = abs(c[:, 0] - jaw.x); side = ramp(f, nf - .125, nf - .095); ragged = np.array([noise.noise(Vector((v[0] * 55, v[1] * 55, 3))) * .008 + noise.noise(Vector((v[0] * 190, v[1] * 190, 7))) * .005 for v in c.tolist()])
-corner = nu - .030; cheek = corner + .062 * np.clip((nf - .034 - f) / .075, 0, 1) ** 1.25; line = np.where(wide_ < .036, np.minimum(nu - .011, nu - .011 + (corner - nu + .011) * ramp(wide_, .012, .036)), cheek) + ragged # from the sideburn aslant down the cheek to the corner of the mouth, and up under the nose
-edge = 1 - np.clip((u - line + .015) / .017, 0, 1); hairs = np.array([.5 + .5 * noise.noise(Vector((v[0] * 330, v[1] * 330, v[2] * 110))) for v in c.tolist()]); beard = side * np.clip(edge * 1.9 - hairs * 1.1 * (1 - edge), 0, 1) # a finger's width where it thins out
-mouth = np.exp(-((u - lips) / .0045) ** 2) * (wide_ < .024) * front; beard *= 1 - .92 * np.exp(-((u - lips + .001) / .0085) ** 2) * (1 - ramp(wide_, .022, .031)) * front
-only(high['eyes']); k = high['eyes'].modifiers.new('s', 'SUBSURF'); k.levels = 1; bpy.ops.object.modifier_apply(modifier='s'); e = coords(high['eyes']); look = np.zeros(len(e)); balls = []; low_look = fore * np.cos(.10) - axis * np.sin(.10)
+def fold(x, line, width): return np.exp(-((x - line) / width) ** 2)
+def grain(p, a, b, z=0): return np.array([noise.noise(Vector((v[0] * a, v[1] * a, v[2] * b + z))) for v in p.tolist()])
+# the body's mouth stands open 8 mm, down to the throat: how far, by columns; the lower lip and the chin are lifted till it shuts
+tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [q.vertices[:] for q in me.polygons]); A3, F3 = Vector(axis), Vector(fore); xs = np.arange(-.032, .0321, .002); above, below = [], []
+for x in xs:
+    deep = [float(h) for h in np.arange(nu - .056, nu - .030, .0005) if (lambda d: not d or d > .3 - nf + .05)(tree.ray_cast(jaw + Vector((x, 0, 0)) + A3 * float(h) + F3 * .3, -F3)[3])]
+    above.append(max(deep) if deep else np.nan); below.append(min(deep) if deep else np.nan)
+above, below = np.array(above), np.array(below); ok = ~np.isnan(above); assert ok.sum() > 15, 'the mouth is not where it was'
+above, below = np.interp(xs, xs[ok], above[ok]), np.interp(xs, xs[ok], below[ok]); wide = np.where(ok, above - below, 0); wide = np.convolve(np.pad(wide, 2, 'edge'), np.ones(5) / 5, 'valid') * wide.max() / max(np.convolve(wide, np.ones(5) / 5, 'same').max(), 1e-6)
+off = c[:, 0] - jaw.x; lips_at = np.interp(off, xs, above); under = np.interp(off, xs, below); lift = np.interp(off, xs, wide); front = ramp(f, nf - .060, nf - .035); chin = ramp(u, under - .055, under - .012); lift = lift * chin + wide.max() * .8 * (1 - chin) * ramp(u, under - .075, under - .050)
+lower = u < (lips_at + under) / 2; c = c + axis * (lift * front * lower * 1.06)[:, None]; u = (c - np.array(jaw)) @ axis; lips = float(np.interp(0, xs, above)); print('LOW nose', round(float(nu), 3), 'lips', round(lips, 3), 'were open', round(float(wide.max()), 4))
+# an old face: what the years pushed in and what they let hang
+wide_ = abs(off); marks = np.zeros(len(c)); push = np.zeros(len(c)); nrm = np.empty(len(c) * 3, np.float32); me.vertices.foreach_get('normal', nrm); nrm = nrm.reshape(-1, 3)
+push -= .0045 * np.exp(-((wide_ - .044) / .015) ** 2 - ((u - nu + .016) / .020) ** 2) * front # hollow cheeks
+along = np.clip((nu + .002 - u) / .038, 0, 1); smile = fold(wide_, .0185 + .017 * along, .0026) * ramp(nu + .006 - u, 0, .006) * ramp(u, nu - .042, nu - .034) * front; push -= .0022 * smile; marks += smile * .6
+only(high['eyes']); k = high['eyes'].modifiers.new('s', 'SUBSURF'); k.levels = 1; bpy.ops.object.modifier_apply(modifier='s'); e = coords(high['eyes']); look = np.zeros(len(e)); balls = []; low_look = fore * np.cos(.27) - axis * np.sin(.27)
 for half in (e[:, 0] < jaw.x, e[:, 0] >= jaw.x): ball = (e[half].max(0) + e[half].min(0)) / 2; d = e[half] - ball; look[half] = np.degrees(np.arccos(np.clip(d @ low_look / np.linalg.norm(d, axis=1), -1, 1))); balls.append((ball, np.linalg.norm(d, axis=1).max()))
-brow = np.zeros(len(c))
+brow = np.zeros(len(c)); lid = np.zeros(len(c))
 for ball, size in balls: # the lids turn on the ball, the upper one down and the lower a little up; over them the brow
-    d = c - ball; far = np.linalg.norm(d, axis=1); up, out = d @ axis, d @ fore; tilt = np.degrees(np.arctan2(up, out)); near_ = (1 - ramp(far, size * 1.1, size * 1.45)) * (out > 0)
-    by = np.radians(-17 * near_ * ramp(tilt, 2, 16) * (1 - ramp(tilt, 45, 75)) + 9 * near_ * ramp(-tilt, 4, 16) * (1 - ramp(-tilt, 40, 65))); new = np.outer(up * np.cos(by) + out * np.sin(by), axis) + np.outer(out * np.cos(by) - up * np.sin(by), fore); flat = np.outer(up, axis) + np.outer(out, fore); c = c + new - flat
-    away = np.sign(ball[0] - jaw.x) * d[:, 0]; arch = size * 1.22 + .0035 * (1 - ((away - .006) / .020) ** 2); brow = np.maximum(brow, np.exp(-((up - arch) / (.0042 - .0016 * ramp(away, .004, .024))) ** 2) * ramp(away, -.020, -.012) * (1 - ramp(away, .020, .028)) * (out > 0))
-print('LOW eyes', [(np.round(b_, 3).tolist(), round(float(s_), 4)) for b_, s_ in balls], 'brow', round(float(brow.max()), 2)); brow *= np.clip(.55 + .7 * hairs, 0, 1)
-material(high['eyes'], None, .2, (30, .01), 0, painted(high['eyes'], mix(mix((.012, .010, .010), (.085, .055, .032), ramp(look, 9, 12)), (.25, .215, .185), ramp(look, 29, 33)))) # pupil, iris, white
-hair = np.maximum(np.maximum(ramp(-f, -.015, .02) * ramp(u, -.005, .02), ramp(u, .12, .14)), ramp(nf - f + ragged, .082, .096) * ramp(u, nu + .012, nu + .030) * ramp(wide_, .045, .055)); # the temples too, down to the beard
-tuft = np.array([.55 + .5 * noise.noise(Vector((v[0] * 260, v[1] * 260, v[2] * 90))) + .3 * noise.noise(Vector(v) * 60) for v in c.tolist()]) # tufts that hang
-nrm = np.array([v.normal for v in me.vertices]); c = c + nrm * (.0045 * beard * tuft + .0016 * brow)[:, None]; me.vertices.foreach_set('co', c.astype(np.float32).ravel()); me.update()
-flush = np.exp(-((u - nu) / .018) ** 2) * front * .5; skin = mix(mix((.40, .235, .155), (.42, .17, .115), flush), (.30, .115, .09), mouth * .7)
-material(high['face'], None, .6, (260, .10), .0004, painted(high['face'], mix(mix(skin, (.072, .052, .038), beard * np.clip(.65 + .5 * tuft, 0, 1)), (.060, .046, .036), np.maximum(hair, brow * .95))))
+    d = c - ball; far = np.linalg.norm(d, axis=1); up, out = d @ axis, d @ fore; tilt = np.degrees(np.arctan2(up, out)); near_ = (1 - ramp(far, size * 1.1, size * 1.45)) * (out > 0); away = np.sign(ball[0] - jaw.x) * d[:, 0]
+    by = np.radians(-25 * near_ * ramp(tilt, 2, 16) * (1 - ramp(tilt, 45, 75)) + 14 * near_ * ramp(-tilt, 4, 16) * (1 - ramp(-tilt, 40, 65))); new = np.outer(up * np.cos(by) + out * np.sin(by), axis) + np.outer(out * np.cos(by) - up * np.sin(by), fore); flat = np.outer(up, axis) + np.outer(out, fore); c = c + new - flat
+    lid = np.maximum(lid, (1 - ramp(far, size * 1.03, size * 1.16)) * (out > 0))
+    arch = size * 1.22 + .0035 * (1 - ((away - .006) / .020) ** 2) - .003 * ramp(away, .008, .024); brow = np.maximum(brow, np.exp(-((up - arch) / (.0050 - .0016 * ramp(away, .004, .024))) ** 2) * ramp(away, -.020, -.012) * (1 - ramp(away, .022, .031)) * (out > 0))
+    bag = -size * 1.02 - .0035 + .0042 * (away / .018) ** 2; span = ramp(away, -.018, -.010) * (1 - ramp(away, .012, .020)) * (out > -.004); line = fold(up, bag - .0035, .0014) * span; push += (.0016 * fold(up, bag + .0005, .0028) * span - .0014 * line); marks += .7 * line # the bags
+    px, pu = away - .0165, up + .001; rad = np.hypot(px, pu); turn = np.degrees(np.arctan2(pu, px)) # crow's feet from the outer corner
+    for deg, deep in ((-38, .7), (-13, 1), (4, .6), (31, .35)): deep *= .75 + .5 * (ball[0] > jaw.x) * (deg < 0); line = deep * np.exp(-(np.radians(turn - deg - 250 * (rad - .012) * np.sign(deg)) * rad / .0014) ** 2) * ramp(rad, .003, .007) * (1 - ramp(rad, .017, .027)) * (px > 0); push -= .0008 * line; marks += .3 * line
+    line = fold(wide_, .0055, .0012) * ramp(up, .004, .010) * (1 - ramp(up, .022, .032)) * front; push -= .0006 * line; marks += .25 * line # between the brows
+print('LOW eyes', [(np.round(b_, 3).tolist(), round(float(s_), 4)) for b_, s_ in balls], 'brow', round(float(brow.max()), 2))
+push -= .0004 * np.abs(grain(c, 260, 260)) * front; c = c + nrm * push[:, None]; marks = np.clip(marks, 0, 1)
+# a full grey beard and a moustache over the lip. hang: how a strand runs, down and a little out
+side = ramp(f, nf - .125, nf - .095); ragged = grain(c, 55, 55, 3) * .006 + grain(c, 190, 190, 7) * .005; strand = .5 + .5 * grain(c, 420, 55); lock = .5 + .5 * grain(c, 130, 26, 9)
+corner = nu - .032; cheek = corner + .066 * np.clip((nf - .034 - f) / .075, 0, 1) ** 1.15; line = np.where(wide_ < .036, np.minimum(nu - .019, nu - .019 + (corner - nu + .021) * ramp(wide_, .016, .036)), cheek) + ragged # from the sideburn aslant down the cheek to the corner of the mouth, and up under the nose
+edge = 1 - np.clip((u - line + np.where(wide_ < .034, .003, .012)) / np.where(wide_ < .034, .006, .022), 0, 1); beard = side * np.clip(edge * 2.0 - strand * 1.0 * (1 - edge), 0, 1) * (1 - ramp(f, nf - .026, nf - .020) * ramp(u, nu - .024, nu - .019)); lower_lip = fold(u, lips - .0065, .0045) * (1 - ramp(wide_, .013, .021)) * front; beard *= 1 - .95 * lower_lip
+tache = beard * ramp(u, lips - .003, lips + .003) * (1 - ramp(wide_, .030, .042)) * front; root = ramp(nu - .019 + ragged * .4 - u, 0, .016); full = ramp(lips - .008 - u, 0, .030) * ramp(f, nf - .11, nf - .06) # over the lip; and from the chin on
+length = beard * (.0026 * (1 - tache * (1 - root)) + .0030 * tache * root + .0125 * full) * (.55 + .6 * lock + .45 * strand); c = c + nrm * (length * (1 - .35 * full))[:, None] - axis * (length * .55 * full + .0060 * tache * root * (.6 + .5 * lock) * (1 - ramp(u, lips + .004, lips + .017)))[:, None] + fore * (.0010 * tache * root)[:, None]
+hair = np.maximum(np.maximum(ramp(-f, -.015, .02) * ramp(u, -.005, .02), ramp(u, .12, .14)), ramp(nf - f + ragged, .082, .096) * ramp(u, nu + .012, nu + .030) * ramp(wide_, .045, .055)) # the temples too, down to the beard
+c = c + nrm * (.0028 * hair * strand + .0030 * brow * (.4 + strand))[:, None]; me.vertices.foreach_set('co', c.astype(np.float32).ravel()); me.update()
+material(high['eyes'], None, .3, (30, .01), 0, painted(high['eyes'], mix(mix((.010, .009, .009), (.070, .046, .028), ramp(look, 11, 14)), (.175, .140, .112), ramp(look, 32, 36)))) # pupil, iris, a white that is not white
+blotch = np.clip(.5 + grain(c, 34, 34, 5) * .9 + grain(c, 120, 120) * .5, 0, 1); flush = np.maximum(fold(u, nu, .018) * front, .8 * np.exp(-((wide_ - .034) / .016) ** 2 - ((u - nu - .012) / .014) ** 2) * front)
+skin = mix(mix((.385, .222, .145), (.300, .160, .102), blotch), (.360, .125, .080), flush * .6); skin = mix(skin, (.130, .052, .034), np.clip(marks * .6 + lid * .55, 0, .8)); skin = mix(skin, (.27, .105, .08), lower_lip * .8)
+grey = mix(mix((.060, .050, .041), (.270, .245, .210), np.clip(strand * 1.7 - .25, 0, 1)), (.170, .135, .100), tache * .55) * (.62 + .55 * lock)[:, None]
+material(high['face'], None, .62, (260, .10), .0003, painted(high['face'], mix(mix(skin, grey, np.clip(beard * 1.15, 0, 1)), grey * .72, np.maximum(hair, brow * np.clip(.3 + strand, 0, 1)))))
 # single tufts that stand from the chin and the jaw: thin three-sided spikes, so the outline is not a cut edge
-spot = np.where((beard > .8) & (u < lips - .024) & (f > nf - .085) & (nrm @ axis < .35))[0]; rnd = np.random.default_rng(4); spot = rnd.choice(spot, min(64, len(spot)), replace=False); vs, fs = [], []; dense = int(np.where((beard > .95) & (u < lips - .02) & (f > nf - .07) & (f < nf - .035) & (nrm @ axis < .2))[0][0])
+spot = np.where((beard > .8) & (u < lips - .034) & (f > nf - .095) & (nrm @ axis < .1))[0]; rnd = np.random.default_rng(4); spot = rnd.choice(spot, min(150, len(spot)), replace=False); vs, fs = [], []; 
 for q in spot:
-    n_ = nrm[q]; down = -axis - n_ * (-axis @ n_); down /= max(np.linalg.norm(down), 1e-6); a_ = np.cross(n_, down); go = down * .8 + n_ * rnd.uniform(.12, .4) + a_ * rnd.uniform(-.35, .35); go /= np.linalg.norm(go); w_ = rnd.uniform(.0011, .0019); p0 = c[q] - go * .003; k = len(vs)
-    vs += [p0 + a_ * w_, p0 - a_ * w_, p0 + np.cross(go, a_) * w_ * .8, p0 + go * rnd.uniform(.008, .015)]; fs += [(k, k + 1, k + 3), (k + 1, k + 2, k + 3), (k + 2, k, k + 3)]
-k = bpy.data.meshes.new('tufts'); k.from_pydata([tuple(map(float, v)) for v in vs], [], fs); k.update(); high['tufts'] = bpy.data.objects.new('tufts', k); scene.collection.objects.link(high['tufts']); names['tufts'] = 9999; material(high['tufts'], (.060, .044, .033), .8)
+    n_ = nrm[q]; down = -axis - n_ * (-axis @ n_); down /= max(np.linalg.norm(down), 1e-6); a_ = np.cross(n_, down); go = down * .9 - axis * .3 + n_ * rnd.uniform(.0, .14) + a_ * rnd.uniform(-.25, .25); go /= np.linalg.norm(go); w_ = rnd.uniform(.0012, .0022); p0 = c[q] - go * .006 - n_ * .0015; k = len(vs)
+    vs += [p0 + a_ * w_, p0 - a_ * w_, p0 + np.cross(go, a_) * w_ * .8, p0 + go * rnd.uniform(.014, .026)]; fs += [(k, k + 1, k + 3), (k + 1, k + 2, k + 3), (k + 2, k, k + 3), (k + 2, k + 1, k)]
+k = bpy.data.meshes.new('tufts'); k.from_pydata([tuple(map(float, v)) for v in vs], [], fs); k.update(); high['tufts'] = bpy.data.objects.new('tufts', k); scene.collection.objects.link(high['tufts']); names['tufts'] = 9999; material(high['tufts'], (.175, .155, .130), .8)
 
 # --- the near level, a part at a time, then one unwrapping for all
 low = []
@@ -123,14 +144,19 @@ def unwrap(faces, angle):
     only(man); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
     for p in man.data.polygons: p.select = faces is None or p.index in faces
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=angle, island_margin=.0025, area_weight=.3)
-    bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, shape_method='CONCAVE', margin=.0013); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+    share = {'part_face': 1.75, 'part_eyes': 1.75, 'part_handL': 1.2, 'part_handR': 1.2, 'part_poncho': 1.15, 'part_coat': .4, 'part_trousers': .55, 'part_boots': .85, 'part_soles': .4}; uv = man.data.uv_layers[0].data # he is looked in the face, not under the cape
+    for p in man.data.polygons:
+        k = share.get(man.data.materials[p.material_index].name)
+        for i in p.loop_indices if k else (): uv[i].uv = uv[i].uv * k
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.pack_islands(rotate=True, shape_method='CONCAVE', margin=.0013); bpy.ops.object.mode_set(mode='OBJECT')
 unwrap(None, 1.15)
 for turn in range(5): # those are cut out and laid down by themselves
     late, n = twice(man); print('LOW texels claimed twice', n, 'by', len(late))
     if n < 60: break
     unwrap(late, .8)
 image = lambda n, data: (lambda i: (setattr(i.colorspace_settings, 'name', 'Non-Color' if data else 'sRGB'), i)[1])(bpy.data.images.new(n, N, N, float_buffer=False))
-pics = {'d': image('d', False), 'n': image('n', True), 'r': image('r', True), 'ao': image('ao', True)}
+pics = {'d': image('d', False), 'n': image('n', True), 'r': image('r', True), 'ao': image('ao', True)}; pics['ao'].generated_color = (1, 1, 1, 1) # what is not baked is open to the sky: black there could not be told from a deep fold, and folds came out as bright lines
 target = {}
 for m in man.data.materials: m.use_nodes = True; i = m.node_tree.nodes.new('ShaderNodeTexImage'); target[m.name] = i; m.node_tree.nodes.active = i
 scene.render.engine = 'CYCLES'; k = scene.render.bake; k.margin = 4; k.use_clear = False
@@ -141,8 +167,8 @@ for o in high.values(): o.hide_render = True
 only(man); bpy.ops.object.bake(type='AO', use_selected_to_active=False)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT'); parts = list(bpy.context.selected_objects); scene.cycles.samples = 6
 for o in parts: o.hide_render = True
-fuzz, skin_ = (next(o for o in parts if any(x and x.name == 'part_' + n and any(p.material_index == i for p in o.data.polygons[:1]) for i, x in enumerate(o.data.materials))) for n in ('tufts', 'face')) # too thin for texels of their own: they wear a spot of the full beard
-z = coords(skin_); near_ = int(np.linalg.norm(z - c[dense], axis=1).argmin()); f_ = next(p for p in skin_.data.polygons if near_ in p.vertices[:]); spot = np.mean([skin_.data.uv_layers[0].data[i].uv[:] for i in f_.loop_indices], axis=0)
+fuzz, skin_ = (next(o for o in parts if any(x and x.name == 'part_' + n and any(p.material_index == i for p in o.data.polygons[:1]) for i, x in enumerate(o.data.materials))) for n in ('tufts', 'face')) # too thin for texels of their own: they wear a spot painted for them on the crown, under the hat
+z = coords(skin_); near_ = int(np.linalg.norm(z - np.array(crown), axis=1).argmin()); f_ = next(p for p in skin_.data.polygons if near_ in p.vertices[:]); spot = np.mean([skin_.data.uv_layers[0].data[i].uv[:] for i in f_.loop_indices], axis=0)
 for i, l in enumerate(fuzz.data.uv_layers[0].data): l.uv = spot + np.array(((0, 1.5), (-1.3, -.8), (1.3, -.8))[i % 3]) / N
 for o in parts:
     n = next(m.name for m in o.data.materials if m and any(p.material_index == i for i, x in enumerate(o.data.materials) if x == m for p in o.data.polygons[:1]))[5:]
@@ -151,14 +177,17 @@ for o in parts:
     for p, kind in (('d', 'DIFFUSE'), ('n', 'NORMAL'), ('r', 'ROUGHNESS')):
         aim(p); only(h, o); bpy.context.view_layer.objects.active = o
         bpy.ops.object.bake(type=kind, pass_filter={'COLOR'} if kind == 'DIFFUSE' else set(), use_selected_to_active=True, cage_extrusion=.012 if n in ('poncho', 'coat', 'trousers', 'scarf') else .005, max_ray_distance=.03, normal_space='TANGENT', margin=4)
+    if n == 'eyes': # deep between the lids they went black as holes: a wet ball throws back what little there is
+        q = next(x for x in o.data.materials if x and x.name == 'part_eyes').node_tree; e = q.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (.45, .45, .45, 1); q.links.new(e.outputs[0], next(x for x in q.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0]); aim('ao'); only(o); bpy.ops.object.bake(type='EMIT', use_selected_to_active=False, margin=2)
     h.hide_render = o.hide_render = True; print('BAKE', n)
 only(*parts); bpy.ops.object.join(); man = bpy.context.view_layer.objects.active; man.name = man.data.name = 'trader_man_LOD0'
 A = lambda p: np.array(pics[p].pixels[:], np.float32).reshape(N, N, 4)
 def save(a, name, srgb=False):
     i = bpy.data.images.new(name, N, N, alpha=a.shape[2] == 4); i.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'; i.pixels = (a if a.shape[2] == 4 else np.concatenate([a, np.ones((N, N, 1), np.float32)], 2)).astype(np.float32).ravel()
     i.filepath_raw = f'{art}/Places/{name}'; i.file_format = 'JPEG' if name.endswith('jpg') else 'PNG'; i.save()
-n = A('n'); empty = n[..., :3].sum(2) < .05; n[empty, :3] = (.5, .5, 1); r, ao = A('r')[..., 0], A('ao')[..., 0]; ao[ao == 0] = 1
-save(A('d')[..., :3], 'trader_man_d.jpg', True); save(n[..., :3], 'trader_man_n.png'); save(np.stack([r * 0, ao, r * 0, 1 - np.where(empty, .9, r)], 2), 'trader_man_m.png')
+x, y = (int(v * N) for v in spot); own = np.s_[max(y - 3, 0):y + 4, max(x - 3, 0):x + 4]; colour = A('d'); colour[own] = (.47, .44, .40, 1)
+n = A('n'); n[own] = (.5, .5, 1, 1); empty = n[..., :3].sum(2) < .05; n[empty, :3] = (.5, .5, 1); r, ao = A('r')[..., 0], A('ao')[..., 0]; ao = np.maximum(ao, .2); ao[own] = .8; r[own] = .85
+save(colour[..., :3], 'trader_man_d.jpg', True); save(n[..., :3], 'trader_man_n.png'); save(np.stack([r * 0, ao, r * 0, 1 - np.where(empty, .9, r)], 2), 'trader_man_m.png')
 
 # --- one material, levels, bones
 m = bpy.data.materials.new('trader_man'); man.data.materials.clear(); man.data.materials.append(m); man.data.polygons.foreach_set('material_index', [0] * len(man.data.polygons)); man.data.update()

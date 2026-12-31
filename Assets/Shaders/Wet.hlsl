@@ -65,8 +65,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef _SOOT
     // Measured on pictures: what is drawn is some five times less than ByTheFire reckons, and held by their full colour bare poles were black. So a fifth of it is told; of soot half, for its notches must not shine.
     float bare = smoothstep(0.45, 0.8, input.color.r);
-    held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, lerp(0.1, 0.06, bare));
-    held.y = lerp(held.x, ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.012), bare); // sooty wood mirrors nothing, bare wood its 4 %
+    // From 2.5 m on the eye stands open and more of it must be told: with 0.06 the poles of smoker and clothes line were the brightest things of the camp.
+    float3 place = GetAbsolutePositionWS(posInput.positionWS);
+    held = ByTheFire(place, _Hearth, lerp(0.1, lerp(0.06, 0.2, smoothstep(2.5, 4.5, length(place.xz - _Hearth.xz))), bare));
+    held.y = lerp(held.x, ByTheFire(place, _Hearth, 0.012), bare); // sooty wood mirrors nothing, bare wood its 4 %
 #elif !defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_MATERIAL_FEATURE_TRANSMISSION)
     UNITY_BRANCH if (_Hearth.w > 0 && abs(_Thickness - 2.5) > 0.6)
     {

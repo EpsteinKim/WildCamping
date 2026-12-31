@@ -538,11 +538,15 @@ public class Drying : Chore
         foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             foreach (var m in r.sharedMaterials)
                 if (m && m.name.StartsWith("camp_") && m.name.Split(' ')[0] is var n && !own.ContainsKey(n[5..])) own[n[5..]] = m;
-        // The cloth of this smoker greyed by its smoke, and black at the top where the smoke goes out: its own two, made once.
-        if (own.TryGetValue("tarp", out var tarp))
+        // The tent's canvas with a picture of its own, tarred by the smoke (Tools/make_smoker_cloth.py): one material for the whole cloth. Its threads stay (the detail map); the tent's seams, which lay across it three times over, do not.
+        if (own.TryGetValue("tarp", out var tarp) && Resources.Load<Texture2D>("smoker_cloth") is { } stains)
         {
-            Material Stained(float k, string n) { var m = new Material(tarp) { name = n }; m.SetColor("_BaseColor", tarp.GetColor("_BaseColor") * new Color(k, k * 0.97f, k * 0.92f, 1)); return m; }
-            (own["tarp"], own["soot"]) = (Stained(0.72f, "smoker cloth"), Stained(0.45f, "smoker cloth, sooty"));
+            var cloth = new Material(tarp) { name = "smoker cloth" };
+            cloth.SetTexture("_BaseColorMap", stains);
+            cloth.SetTextureScale("_BaseColorMap", new Vector2(1 / 2.4f, 1 / 0.75f)); // the model's UVs run so far
+            cloth.SetColor("_BaseColor", Color.white);
+            cloth.SetFloat("_NormalScale", 0);
+            (own["tarp"], own["soot"]) = (cloth, cloth);
         }
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
@@ -594,7 +598,7 @@ public class Drying : Chore
         if (camper.fire.smoke)
         {
             var fume = smoker.fume = Instantiate(camper.fire.smoke, root);
-            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.1f, Quaternion.identity); // the top edge of the cloth
+            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.15f, Quaternion.identity); // over the top edge of the cloth (1.13): at it, half of every puff hung before the cloth and the fish
             var look = fume.GetComponent<ParticleSystemRenderer>();
             var steady = new Material(look.sharedMaterial) { name = "smoker smoke" };
             steady.SetFloat("_Steady", 1);
@@ -608,7 +612,7 @@ public class Drying : Chore
             var mouth = fume.shape;
             (mouth.shapeType, mouth.radius, mouth.radiusThickness, mouth.rotation) = (ParticleSystemShapeType.Circle, 0.11f, 0, new Vector3(90, 0, 0)); // within the poles' crossing, where the cloth leaves its top open
             var grow = fume.sizeOverLifetime;
-            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(2.2f, new AnimationCurve(new Keyframe(0, 0.6f / 2.2f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
+            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(2.2f, new AnimationCurve(new Keyframe(0, 0.35f / 2.2f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
             var push = fume.forceOverLifetime;
             push.enabled = false;
             var up = fume.velocityOverLifetime;

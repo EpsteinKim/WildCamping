@@ -230,8 +230,10 @@ public static partial class CampLifePlay
                 Expect(FloatBook.All.Count == n && FloatBook.All[^1].kind == kind && FloatBook.Fresh(Angler.Catches, Save.Clock()) == null, $"{n} bands, no more today: {FloatBook.Line(FloatBook.All[^1])}");
             }
             Expect(Stuff.Have(Food.Resin) == 0 && Stuff.Have(Food.Coal) == 0, "resin and charcoal are used");
+            _ = On<Notebook>().From; // asked once more it says where it will open: by the fire that is the gear
+            int turns = (Notebook.FloatAt - On<Notebook>().From + Notebook.Spreads) % Notebook.Spreads;
             yield return Press(Key.N); yield return Wait(2);
-            for (int i = 0; i < Notebook.FloatAt; i++) { yield return Press(Key.E); yield return Wait(1); }
+            for (int i = 0; i < turns; i++) { yield return Press(Key.E); yield return Wait(1); }
             yield return Shot("floatbook-notebook"); yield return Press(Key.N); yield return Wait(1);
             Save.Write();
         }

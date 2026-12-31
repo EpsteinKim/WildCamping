@@ -273,4 +273,4 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 띠: 하루 안에 찌로 낚은 가장 큰 놈의 것 하나, 하루에 한 줄. 솟은 찌는 송진, 잠긴 찌는 숯. 다섯이 차면 깃털 하나를 더 들여 새 찌에서 다시 시작한다. 저장 "float book".
 - 보이는 곳: 찌의 흰 배, 물에 닿는 선 아래(`Mended.ShowBands`, `BandAt`). 끝과 주황은 그대로다. 만드는 손은 `Making.Paint`, 작업대 줄은 `Recipes.Way.Band`, 저녁 한 줄은 `Crafts.Next`(파리 다음), 수첩은 `Places/FloatPage.cs`(`Notebook.FloatAt`).
 - 그림: `WalkCheck.Banded`(손, 수첩 다섯 쪽), `WalkCheck.BandedWater`(14 m 앞의 찌를 띠 없이와 있이). 빌드 단계 `floatbook floatbook2`.
-- 남은 것: 줄이 늘어져 있으면 붕어 입질에 찌가 15도쯤만 기운다. 안내 글들은 "누우면"이라고 한다(`Angler.cs`의 `bobber` 회전).
+- 붕어의 "누웠다"와 셋째 그림은 method가 솟은 찌를 물에 눕힌 뒤(15ce2fd4f)의 모습이다.

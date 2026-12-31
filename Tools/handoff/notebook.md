@@ -246,3 +246,10 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 ## 둘째 주의 해 볼 것 (2026-12-31)
 - 본 지 열흘이 지난 놈은 노릴 것(`Quarry.Open`)에서도 찾을 것(`Leads`)에서도 빠져 다시는 이름이 나오지 않았다. 하나라도 그런 놈이 있으면 더 큰 놈(`Wishes.Further`)도 열리지 않았다. 이제 새로 본 놈이 없으면 하루 걸러 하나씩 다시 떠올리고, 노릴 것이 없는 날은 찾을 것, 그 다음 더 큰 놈이나 다른 낚시로 넘어간다.
 - 시험: `DiaryTests.NoDayOfTheSecondWeekIsWithoutANamedWish`.
+
+## 늙은 큰 놈 노리기 (2026-12-31)
+- `Fishing/Elders.cs`: 쓰러진 전나무 끝의 무지개송어와 폭포 턱 밑의 산천어. 구르는 것을 본 다음 날부터 사흘에 한 번 그날 해 볼 것이 된다(그날은 `Quarry`의 놈 대신). 모두 수첩에 남은 것(`old <kind>`, `old <kind> on`)과 낚은 것에서 읽고, 저장은 늘지 않았다. 무는 때와 놀라는 거리(`Wise`, `OldTrout`)는 그대로.
+- 걸음: 처음은 "살며시", 놀라게 했으면 "열 걸음 떨어져", 놓쳤으면 놓친 까닭(`Returns.How`)대로. 까닭은 `tried <kind>|...`로 적힌다. 놓치면 이틀 뒤 첫 때에 다시, 놓아주면 서른 날 뒤, 가져오면 끝.
+- 놓치거나 놀라게 한 그날은 구석이 다시 보내지 않는다(`Elders.Gone`). 그날과 다시 가는 날은 수첩에서 "큰 놈"이 "다시 만날 놈"보다 먼저 자리를 받는다.
+- 구석: 이름 있는 것의 때가 지나면 아무 때나 되는 "한 마리"보다 그날 뒤에 올 이름 있는 것이 먼저(`Wishes.Next`).
+- 시험 `ElderTests`, 그림 `WalkCheck.OldFish`, 빌드 점검 `Tools/check_polish.sh <이름> old`.

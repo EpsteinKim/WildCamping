@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -158,6 +158,60 @@ public static partial class CampLifePlay
             // The next one opens a save that knows nothing of it.
             foreach (string field in new[] { "owners", "kept" }) ((IDictionary)typeof(Save).GetField(field, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Remove("day cloths");
             Save.Write();
+        }
+
+        /// One of the two old fish as a wish (Elders): seen on the third evening, looked for on the fourth, frightened, lost on the seventh, tried again on the ninth. The corner and the notebook each time.
+        IEnumerator OldFish()
+        {
+            var (day, guide) = (FindAnyObjectByType<Day>(), On<Guide>());
+            var kept = Of<object>(guide, "kept"); // the first two days' goals are behind
+            foreach (var what in new[] { "slept", "boat", "bait", "rod", "ate", "cast" }) kept.GetType().GetField(what).SetValue(kept, true);
+            foreach (var o in OldTrout.All) Expect(Elders.Place(o.kind) == o.place, $"{o.kind} at {o.place}, spoken of at {Elders.Place(o.kind)}");
+            var old = OldTrout.All.Find(o => o.kind == "무지개송어");
+            Expect(old, "the old trout is there");
+            if (!old) yield break;
+            var (lie, book) = (old.transform.position, On<Notebook>());
+            // The nearest dry ground, a careful cast from it.
+            var bank = Enumerable.Range(0, 4000).Select(i => lie + Quaternion.Euler(0, i % 50 * 7.2f, 0) * Vector3.forward * (9 + i / 50 * 0.5f)).FirstOrDefault(p => Ground(p) > 0.15f);
+            IEnumerator Page(string name)
+            {
+                yield return Press(Key.N); yield return Wait(2);
+                Expect(book.Body && book.Body.gameObject.activeInHierarchy, name + ": N opens the notebook");
+                yield return Big("old-" + name + "-page", 1);
+                Log($"{name}: {string.Join(" / ", OldTrout.Trails(Angler.Catches))}");
+                yield return Press(Key.N); yield return Wait(1);
+            }
+            IEnumerator Corner(string name, int n, string step)
+            {
+                day.Show(n * 24 + 5); yield return Wait(1); // the day's wishes are chosen in the morning
+                day.Show(n * 24 + 17.5); yield return Wait(1.5f);
+                var (wish, rig) = (Of<string>(guide, "wish"), Of<string>(guide, "rig"));
+                Expect(wish?.Contains("큰 무지개송어") == true && rig?.Contains(step) == true, $"{name}: {wish} | {rig} | {string.Join(" / ", Wishes.Of(n, Angler.Catches).Select(w => w.wish.Words))}");
+                yield return Shot("old-" + name + "-corner");
+            }
+            Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.4f, hours = 40, where = "동쪽 물가", reach = Beats.Shore, by = "bait:6" });
+            var hearth = FindAnyObjectByType<Campfire>().transform.position;
+            yield return Go(hearth + new Vector3(4, 0, 0), lie);
+            day.Show(2 * 24 + 18); yield return Wait(1);
+            OldTrout.Seen.Add(old.kind); Diary.Saw("old " + old.kind, Save.Clock()); // as it rolls
+            yield return Corner("seen", 3, "살며시");
+            yield return Go(bank, lie); yield return Wait(1.5f);
+            yield return Shot("old-seen-there");
+            Log($"at the lie: {Of<Goals.Goal>(guide, "goal").words} | {Of<Goals.Goal>(guide, "goal").keys}, {(bank - lie).magnitude:0.0} m from it");
+            yield return Page("seen");
+            yield return Go(hearth + new Vector3(4, 0, 0), lie);
+            typeof(OldTrout).GetMethod("Fright", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(old, null);
+            yield return Corner("shy", 6, "열 걸음");
+            old.Hooked();
+            Notebook.Fished(FishingEvent.Hooked, old.kg, 20, old.kind, Beats.Shore, "lure", "");
+            Notebook.Fished(FishingEvent.LineBroke, old.kg, 20, old.kind, Beats.Shore, "lure", "");
+            yield return Wait(1.5f);
+            Expect(Of<string>(guide, "wish")?.Contains("큰 무지개송어") != true, "lost, nobody is sent there again that day: " + Of<string>(guide, "wish"));
+            yield return Page("lost");
+            day.Show(7 * 24 + 17.5); yield return Wait(1.5f);
+            Expect(Of<string>(guide, "wish")?.Contains("큰 무지개송어") != true, "the day after it is let be: " + Of<string>(guide, "wish"));
+            yield return Corner("again", 8, "손을 떼며");
+            yield return Page("again");
         }
 
         IEnumerator DayBefore()

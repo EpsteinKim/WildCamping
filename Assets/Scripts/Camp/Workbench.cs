@@ -167,7 +167,7 @@ public class Workbench : Chore
         if (!Open || Time.timeScale == 0 || Time.frameCount == opened) return;
         if (shut) { Away_(); return; } // a frame after the key, or the same press opened the pouch or the bench again
         if (Cursor.lockState != CursorLockMode.Locked) return;
-        Read(Controls.Step, Controls.LeftPressed, Controls.Pressed(Key.E), Controls.Pressed(Key.Tab));
+        Read(Controls.Step, Controls.LeftPressed || Controls.Pressed(Key.F), Controls.Pressed(Key.E), Controls.Pressed(Key.Tab) || Controls.Pressed(Key.N)); // F and N as in the notebook
     }
 
     MaterialPropertyBlock block;

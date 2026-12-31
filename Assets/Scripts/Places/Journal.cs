@@ -170,19 +170,19 @@ public class Journal : MonoBehaviour
     /// Called every frame it is held; the sheet is only touched when that light has changed.
     public static void Lit(Renderer sheet, MaterialPropertyBlock block, Campfire fire)
     {
-        bool night = Day.IsNight;
+        float night = Mathf.InverseLerp(0.02f, -0.07f, Day.ToSun(Day.Clock).y); // half an hour from the light of day to that of night: in one step the page was seen to switch as the sun went
         read = Time.frameCount;
-        var glow = night ? Shine(fire, sheet.transform.position) * Night : Color.white * Glows;
-        if (sheet == lit && night == dark && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
+        var glow = Color.Lerp(Color.white * Glows, night > 0 ? Shine(fire, sheet.transform.position) * Night : default, night);
+        if (sheet == lit && Mathf.Abs(night - dark) < 0.01f && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
         (lit, dark, shone) = (sheet, night, glow);
         block.SetVector(Glow, glow); // as it is: SetColor takes it for a colour of the screen, and 0.27 became 0.06
         block.SetFloat(Weight, 0);
-        block.SetColor(Paper, Color.white * (night ? Dim : Shade));
+        block.SetColor(Paper, Color.white * Mathf.Lerp(Shade, Dim, night));
         block.SetFloat(Gloss, 0); // no sky mirrored over the ink
         sheet.SetPropertyBlock(block);
     }
     static Renderer lit;
-    static bool dark;
+    static float dark;
     static Color shone;
     static int read = -9;
     /// A page is in the hands.

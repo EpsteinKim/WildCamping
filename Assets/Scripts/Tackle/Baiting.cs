@@ -62,6 +62,7 @@ public class Baiting : Chore
         onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Quaternion.Inverse(Upright) * HandHold.Ahead(-1), Quaternion.Inverse(Upright) * HandHold.ThumbSide(-1));
         morsel = Instantiate(pouch.shapes[(int)food]).transform;
         bait = new Threaded(morsel, Stiff(food));
+        Bounce.On(hook); Bounce.On(morsel); // in the light of the hands
         fingers = new GameObject("Bait in the fingers").transform;
         onMorsel = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
     }

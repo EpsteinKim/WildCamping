@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public class CampWeather : Chore
 {
     const float Wide = 1.5f, Deep = 1.15f, Thick = 0.012f, Flies = 3.2f, Folds = 0.45f;
-    const float Seizes = 0.9f, Ends = 2.8f; // s: the hands at the far rim; the bundle where it is carried
+    const float Seizes = 0.9f, Ends = 2.8f, Sets = 0.95f; // s: the hands at the far rim; the bundle where it is carried; how long they take over the stones once it lies
     const int Nx = 31, Nz = 25; // its net
     const float Leaf = 0.0045f; // m from one layer of the folded cloth to the next: nearer, they showed through each other
 
@@ -25,9 +25,9 @@ public class CampWeather : Chore
     Grip grip;
     readonly Transform[] rims = new Transform[2]; // where each hand has the cloth
     readonly HandHold[] pinch = new HandHold[2], palm = new HandHold[2];
-    Vector3 inward, stride; // from the side of the cloth nearest to the body to the one across, in the space of the sheet; the way to where one kneels
+    Vector3 inward = Vector3.forward, stride; // from the side of the cloth nearest to the body to the one across, in the space of the sheet; the way to where one kneels
     Vector3 kneel; // and that place
-    float broad, deep; // m: that side, and how far the other is from it
+    float broad = Wide, deep = Deep; // m: that side, and how far the other is from it
     Pose bed, stack; // the sheet, and on it the folded cloth
     Vector3[] bedding, flat; // the lying net without its creases, and what of them is left at the moment
     Vector3[] shown, start, goal; // of the net: now, and from where to where it goes
@@ -180,14 +180,27 @@ public class CampWeather : Chore
         Show();
     }
 
-    /// The stones at the corners: on the cloth, or on the ground where it lay.
-    void Weigh()
+    /// The stones on its rims, two before the one who lays it and two across. `s`: since the cloth lay, while the hands draw them onto it from where they wait on the ground beside it.
+    void Weigh(float s = 9)
     {
         for (int i = 0; i < stones.Length; i++)
         {
-            var p = goal[(i / 2 == 0 ? 2 : Nz - 3) * Nx + (i % 2 == 0 ? 2 : Nx - 3)];
-            stones[i].SetPositionAndRotation(sheet.TransformPoint(p) + Vector3.down * 0.012f, Quaternion.Euler(0, 77 * i + 20, 0));
+            bool across = i > 1;
+            float u = across ? Ease(0.15f, 0.4f, s) : Ease(0.7f, Sets, s), a = 0.8f * (i % 2) - 0.4f, b = Mathf.Lerp(across ? deep + 0.16f : -0.14f, across ? deep - 0.07f : 0.07f, u);
+            var ahead = Quaternion.Euler(0, Pile.eulerAngles.y, 0) * inward;
+            var at = Pile.position + Vector3.Cross(Vector3.up, ahead) * a + ahead * (b - deep / 2);
+            at.y = Height(at);
+            if (u > 0) at = Vector3.Lerp(at, On(goal, a, b), u) + Vector3.up * (0.04f * Mathf.Sin(Mathf.PI * u));
+            stones[i].SetPositionAndRotation(at + Vector3.down * 0.012f, Quaternion.Euler(0, 77 * i + 20, 0));
         }
+    }
+
+    /// The side that is nearest to one who stands `here`, in the cloth's own space: before that one kneels.
+    void Face(Vector3 here)
+    {
+        bool end = Mathf.Abs(here.x) - Wide / 2 > Mathf.Abs(here.z) - Deep / 2;
+        inward = end ? new Vector3(-Mathf.Sign(here.x), 0, 0) : new Vector3(0, 0, -Mathf.Sign(here.z));
+        (broad, deep) = end ? (Deep, Wide) : (Wide, Deep);
     }
 
     /// The wood under the cloth casts no shadow of its own: by the fire it broke out in black blotches on the cloth just above it. `wood`: it lies open, or a log is taken from it.
@@ -440,10 +453,8 @@ public class CampWeather : Chore
             if (next == Act.Cover) Lay(); else { off = true; Lay(to.position, transform.eulerAngles.y); }
         }
         // One kneels before the side that is nearest.
-        var here = sheet.InverseTransformPoint(transform.position);
-        bool end = Mathf.Abs(here.x) - Wide / 2 > Mathf.Abs(here.z) - Deep / 2;
-        inward = end ? new Vector3(-Mathf.Sign(here.x), 0, 0) : new Vector3(0, 0, -Mathf.Sign(here.z));
-        (broad, deep) = end ? (Deep, Wide) : (Wide, Deep);
+        Face(sheet.InverseTransformPoint(transform.position));
+        if (next == Act.Cover) Weigh(0);
         bed = new(sheet.position, sheet.rotation);
         var rim = On(goal, 0, 0);
         var way = sheet.rotation * inward;
@@ -452,13 +463,15 @@ public class CampWeather : Chore
         down = Mathf.Clamp(transform.position.y + Camper.Standing - rim.y - 0.6f, 0.1f, 1.3f);
         stack = new(On(goal, 0, deep / 8), Quaternion.LookRotation(way));
         Bundle();
-        // Under the folds the creases go: layers that each followed them cut through one another.
+        // Under the folds the creases go: layers that each followed them cut through one another. Never below the logs' edges.
         bedding = (Vector3[])goal.Clone();
-        for (int round = 0; round < 3; round++)
+        for (int round = 0; round < 12; round++)
         {
             var was = (Vector3[])bedding.Clone();
             for (int i = 0; i < was.Length; i++)
                 if (i % Nx is > 0 and < Nx - 1 && i / Nx is > 0 and < Nz - 1) bedding[i] = (was[i] * 2 + was[i - 1] + was[i + 1] + was[i - Nx] + was[i + Nx]) / 6;
+            // Never below the logs' edges; the last rounds round off what that left.
+            if (round < 10) for (int i = 0; i < goal.Length; i++) bedding[i].y = Mathf.Max(bedding[i].y, goal[i].y);
         }
         if (next != Act.Take) Draw(goal, Ends);
         else { grip = new Grip(bundle, eye, 0.01f); start = (Vector3[])shown.Clone(); }
@@ -480,15 +493,29 @@ public class CampWeather : Chore
         float before = t;
         t += dt;
         Carry(dt);
+        if (act == Act.Carry)
+        {
+            // Off from the pile it is not seen that the stones change sides, to lie ready where one comes from.
+            var to = Pile.position - transform.position;
+            if (to.sqrMagnitude > 9) { Face(Quaternion.Inverse(Quaternion.Euler(0, Pile.eulerAngles.y, 0)) * -to); Weigh(0); }
+        }
         if (act == Act.Carry) { sheet.SetPositionAndRotation(bundle.position, bundle.rotation); Hands(Ends); return; }
         // Spreading is folding the other way round.
         bool taking = act == Act.Take;
-        float now = Mathf.Clamp(taking ? t : Ends - t, 0, Ends), far = Ease(0.1f, Seizes, now) * (1 - Ease(Seizes, 1.22f, now)), bent = Ease(0, 0.75f, now) * (1 - Ease(2.4f, Ends, now)), sway = 0.2f * (Ease(1.25f, 1.45f, now) - 2 * Ease(1.62f, 1.76f, now) + Ease(1.95f, 2.15f, now));
+        float now = Mathf.Clamp(taking ? t : Ends - t, 0, Ends);
+        setting = 0;
+        if (act == Act.Cover && now < Seizes)
+        {
+            setting = Seizes - Ends + t;
+            now = Mathf.Min(Seizes, Seizes - (setting - Sets) * 1.8f); // it lies; then up again
+            Weigh(setting);
+        }
+        float near = Ease(0.38f, 0.62f, setting), far = Ease(0.1f, Seizes, now) * (1 - Ease(Seizes, 1.22f, now)) * (1 - near), bent = Ease(0, 0.75f, now) * (1 - Ease(2.4f, Ends, now)), sway = 0.2f * (Ease(1.25f, 1.45f, now) - 2 * Ease(1.62f, 1.76f, now) + Ease(1.95f, 2.15f, now));
         if (before < Steps) GetComponent<CharacterController>().Move(stride * ((Mathf.Min(t, Steps) - before) / Steps));
         eye.localPosition = Vector3.up * (Camper.Standing - down * bent);
         // The body bends over the middle of the cloth, also where wood or a stone kept the feet from it; the eyes follow the cloth's own line, or straight below them the view swung to and fro.
         var way = bed.rotation * inward;
-        var over = Vector3.ProjectOnPlane(kneel - transform.position, Vector3.up) - stride * (1 - Mathf.Min(t, Steps) / Steps) + way * Mathf.Lerp(Kneels - 0.09f, Kneels + deep - 0.4f, far) + stack.rotation * Vector3.right * sway;
+        var over = Vector3.ProjectOnPlane(kneel - transform.position, Vector3.up) - stride * (1 - Mathf.Min(t, Steps) / Steps) + way * (Mathf.Lerp(Kneels - 0.09f, Kneels + deep - 0.4f, far) - 0.2f * near + 0.1f * Ease(0, 0.12f, setting) * (1 - Ease(0.12f, 0.4f, setting))) + stack.rotation * Vector3.right * sway;
         eye.position += bent * over;
         var lies = taking ? start : goal;
         var sees = On(lies, 0, Mathf.Lerp(0.42f, deep * 0.95f, far)) - eye.position;
@@ -497,7 +524,7 @@ public class CampWeather : Chore
         walker.Toward(look, 1 - Mathf.Exp(-9 * dt));
         Carry(0); // the eyes have moved
         if (before < Seizes && t >= Seizes) { Shade(off); Moved?.Invoke(); if (act == Act.Drop) Press(); }
-        if (t < Ends) { Draw(lies, now); Hands(now); return; }
+        if (taking ? t < Ends : now > 0) { Draw(lies, now); Hands(now); return; }
         Straighten();
         if (taking) { Draw(lies, Ends); act = Act.Carry; return; }
         goal.CopyTo(shown, 0);
@@ -530,7 +557,7 @@ public class CampWeather : Chore
         float b1 = b;
         Roll(ref a, ref h, broad / 2, 0.01f - broad / 6 + 0.03f * b1, p2, 2 * Leaf, 2 * Leaf, 0.25f * Mathf.Abs(b1 - 0.25f));
         Roll(ref a, ref h, -broad / 2, broad / 6 - 0.014f + 0.02f * b1, p3, 2 * Leaf, 4 * Leaf + 2 * Loop(p2), 0.25f * Mathf.Abs(b1 - 0.25f));
-        Roll(ref b, ref h, deep / 2, 0.015f, p4, 6 * Leaf, 6 * Leaf, 0.5f * a * a);
+        Roll(ref b, ref h, deep / 2, -0.03f, p4, 6 * Leaf, 6 * Leaf, 0.5f * a * a);
         return new Vector3(a, b, h);
     }
 
@@ -607,6 +634,8 @@ public class CampWeather : Chore
     }
 
     /// Each hand on the edge it moves, at last palm up under the bundle.
+    float setting; // s: since the cloth lies over the wood and the hands see to its stones
+
     void Hands(float now)
     {
         float under = Ease(2.45f, 2.68f, now);
@@ -623,11 +652,21 @@ public class CampWeather : Chore
                 at = third > 0 ? Vector3.Lerp(At(side * broad / 2, 0.25f), At(side * 0.14f, deep / 2), third) : Vector3.Lerp(At(side * 0.4f, deep), At(side * broad / 2, 0.25f), second);
                 hop = Mathf.Sin(Mathf.PI * (third > 0 ? third : second));
             }
+            if (setting > 0 && stones.Length > 3)
+            {
+                Vector3 Top(int n) => stones[n].position + Vector3.up * (stones[n].GetComponent<MeshFilter>().sharedMesh.bounds.max.y + 0.01f);
+                float first = Ease(0, 0.13f, setting), then = Ease(0.42f, 0.68f, setting);
+                at = Vector3.Lerp(Vector3.Lerp(at, Top(2 + i), first), Top(i), then);
+                hop = Mathf.Sin(Mathf.PI * (then > 0 ? then : first));
+            }
             // To the cloth from before the chest and back there, never farther than the arm goes: the body takes them the rest of the way.
             var body = global::Hands.Shoulder(eye, side);
             at = Vector3.Lerp(body + stack.rotation * new Vector3(-0.05f * side, -0.25f, 0.3f), at, Ease(0.15f, 0.75f, now));
             at = body + Vector3.ClampMagnitude(at - body, global::Hands.Grasp - 0.02f);
-            var turn = Quaternion.Euler(40, stack.rotation.eulerAngles.y, 0);
+            // The hand goes on along the forearm: square to the cloth, the wrist was broken inwards.
+            var level = Quaternion.Euler(0, stack.rotation.eulerAngles.y, 0);
+            var arm = Quaternion.Inverse(level) * (at - HandShape.Middle(body, at, HandShape.UpperArm, HandShape.Forearm, level * HandShape.Pole(Quaternion.Inverse(level) * (at - body), side)));
+            var turn = level * Quaternion.Euler(40, Mathf.Clamp(Mathf.Atan2(arm.x, arm.z) * Mathf.Rad2Deg, -55, 55), 0);
             rims[i].SetPositionAndRotation(Vector3.Lerp(at + Vector3.up * (0.05f * hop), bundle.TransformPoint(0.18f * side, -0.006f, 0), under), Quaternion.Slerp(turn, bundle.rotation, under));
             (pinch[i].Closed, pinch[i].Regrip) = (Mathf.InverseLerp(0.1f, Seizes, now) * (1 - 0.35f * hop), (palm[i], under));
             if (now > 0.1f) camper.Held[i] = under >= 1 ? palm[i] : pinch[i];

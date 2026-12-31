@@ -5,12 +5,12 @@ using UnityEngine.Rendering.HighDefinition;
 
 public static partial class WalkCheck
 {
-    /// Resin seen from the path and picked off a spruce, by day and by the lantern, and a fish cut into the rod's cork, by the second. The cord and the letting go: up to 884fb38cd. Tools/unity.sh WalkCheck.Handworks "WALKED"
+    /// A ring of thread wound on the blank, by the tenth of a second. The resin off a spruce and the fish in the cork: up to 6424f4af1. The cord and the letting go: up to 884fb38cd. Tools/unity.sh WalkCheck.Handworks "WALKED"
     public static void Handworks()
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
-        (W, H) = (1200, 675);
+        (W, H) = (1120, 630);
         Begin(17.5f); Known(); Keep("rod", "slept", "bait", "ate");
         var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
         Gear.Restore(null); Stuff.Restore(null);
@@ -47,53 +47,13 @@ public static partial class WalkCheck
             Play(1.2f);
             Debug.Log($"WALK {name} after: seated {walker.Seated}, eye {cam.transform.localPosition}, body {player.GetComponent<CharacterController>().enabled}");
         }
-        var forage = player.GetComponent<Forage>(); Forage.Find[] all = null;
-        // As one who comes along the path sees it, a little beside where he looks.
-        void Seen(Forage.Find f, string name)
+        Part("ring", () =>
         {
-            Settings.Now.guide = 2; var aside = Vector3.Cross(Vector3.up, f.bark.outward);
-            Stand(f.at + f.bark.outward * 7, f.at); Look(f.at + aside * 1.6f - Vector3.up * 0.3f); Play(1); Shot(name); Settings.Now.guide = 0;
-        }
-        void Picked(Forage.Find find, string name, float[] when)
-        {
-            Stand(find.at + find.bark.outward * 1.5f, find.at); Look(find.at); Play(1); if (name == "resin-day") Shot(name + "-before");
-            Debug.Log($"WALK {name} offered: {line}; box {Stuff.Have(Food.Resin)}");
-            Play(Dt * 0.5f, true);
-            int n = 0; float t = 0, worst = 0; string where = ""; var wanted = new HandPose();
-            while ((bool)forage.Busy && t < 12)
-            {
-                Play(Dt * 0.5f); t += Dt;
-                if (!(bool)forage.Busy) break; // its things are gone
-                float into = (float)Of(forage, "t");
-                for (int h = 0; h < 2; h++) if (into > 0.7f && camper.Held[h] is { Closed: >= 1 } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
-                {
-                    hold.Place(h * 2 - 1, wanted);
-                    float gap = Vector3.Distance(wanted.Wrist, ((Transform)Of(arms[h], "hand")).position);
-                    if (gap > worst) (worst, where) = (gap, $"{(h == 0 ? "left" : "right")} at {into:0.00}");
-                }
-                if (n < when.Length && into >= when[n]) Shot($"{name}-{++n:00}-{into:0.00}s");
-            }
-            Debug.Log($"WALK {name} took {t:0.0} s, a hand at most {worst * 100:0.0} cm off its hold, {where}; words: {line}; box {Stuff.Have(Food.Resin)}; {(player.transform.position - find.at).magnitude:0.00} m from it, body {player.GetComponent<CharacterController>().enabled}, seated {walker.Seated}");
-        }
-        Part("resin", () =>
-        {
-            forage.Begin(camper);
-            Stand(at.position + (at.position - fire).normalized * 1.1f, fire); Play(0.1f);
-            var took = System.Diagnostics.Stopwatch.StartNew(); typeof(Forage).GetField("trees", any).SetValue(forage, new Thicket(ground)); took.Restart(); var trunks = typeof(Forage).GetMethod("Weeping", any).Invoke(forage, new object[] { angler }); Debug.Log($"WALK the trunks with resin found in {took.Elapsed.TotalMilliseconds:0.0} ms"); typeof(Forage).GetField("weeping", any).SetValue(forage, trunks);
-            forage.Follow(int.MaxValue);
-            all = forage.Around.Where(f => f.food == Food.Resin).OrderBy(f => (f.at - fire).sqrMagnitude).ToArray();
-            Debug.Log($"WALK resin on {((System.Collections.ICollection)Of(forage, "weeping"))?.Count} trunks in all, {all.Length} within reach, from the fire: {string.Join(", ", all.Select(f => $"{(f.at - fire).magnitude:0} m"))}");
-            for (int i = 0; i < 1; i++) Seen(all[i], $"resin-seen-{i}");
-            Stand(fire + (all[0].at - fire).normalized * 3, all[0].at); Look(all[0].at + Vector3.right * 2); Play(1); Shot("resin-from-the-fire");
-            Picked(all[0], "resin-day", new[] { 0.9f, 1.4f });
-            
-        });
-        Part("resin by night", () =>
-        {
-            Object.FindAnyObjectByType<Day>().Show(22.5f); typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
-            var find = all[1]; typeof(Forage).GetField("here", any).SetValue(forage, new Vector2Int(int.MinValue, 0));
-            Stand(find.at + find.bark.outward * 2.2f, find.at); Lamp();
-            Picked(find, "resin-night", new[] { 1.08f });
+            Angler.Catches.Clear();
+            foreach (int hour in new[] { 5, 18, 22 }) { Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 5 * 24 + hour, reach = Beats.Bend }); DayCloth.Print(DayCloth.Next(Angler.Catches).Value); }
+            Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어" }); Gear.Made(Gear.Thing.Rings); Gear.Made(Gear.Thing.Rings);
+            Run("ring", Gear.Next(Gear.Thing.Rings).Value, new[] { 0.3f, 0.7f, 2.5f, 2.6f, 2.7f, 2.8f, 2.9f, 3f, 3.1f, 3.2f, 3.3f, 3.4f, 3.5f, 5.5f, 7.5f, 8.2f, 8.4f, 8.6f, 8.8f, 9.1f, 9.4f, 9.8f, 10.3f, 10.9f, 11.4f, 12.6f, 13.4f });
+            Deeds.Restore(null); DayCloth.Read(null);
         });
         Gear.Restore(null); Stuff.Restore(null); Close();
     }

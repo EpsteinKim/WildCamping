@@ -32,6 +32,8 @@ public static class Grips
     public static readonly HandPose Knife = Made(new(0.0301f, 0.0387f, -0.0518f), new(0.0316f, -0.7102f, 0.7032f), new(0.9981f, -0.0152f, -0.0602f), new(0.524f, -0.182f, 0.832f), 14.4f, 17.9f, 19.8f, 20.2f, 16.5f, -5f, 9.8f, 28.6f, 71f, 96f, 51.7f, 89.4f, 88.6f, 41.5f, 94.2f, 74.4f, 22.4f, 96.2f, 59.1f, 17.4f);
     /// The same knife as a pencil, for lines cut into cork (Engraving): +y the thumb's side, the origin between the pads, the rest of the handle over the web of the thumb.
     public static readonly HandPose Pencil = Made(new(-0.0978f, 0.0317f, -0.073f), new(0.6996f, -0.7036f, 0.1246f), new(-0.2157f, -0.3742f, -0.9019f), new(0.353f, -0.311f, 0.883f), 0f, 4.6f, -2f, -1.4f, 0.1f, 20.8f, 15.4f, -12.1f, 34.3f, 57f, 29.5f, 39.7f, 68.2f, 34.7f, 55.8f, 74.4f, 38.1f, 61.5f, 68.1f, 33.5f);
+    /// A bare blank turned between thumb and two fingers (Winding), its short end back past the web of the thumb.
+    public static readonly HandPose Twirl = Made(new(-0.0105f, 0.014f, -0.1239f), new(0.3187f, -0.6282f, 0.7098f), new(0.5355f, -0.4986f, -0.6817f), new(0.171f, -0.465f, 0.869f), 0f, 0.1f, 9.3f, 2.6f, 0f, 0.1f, 14.3f, 21.3f, 46.2f, 24.6f, 22.6f, 63.8f, 100.5f, 48.4f, 61.3f, 82.8f, 43.9f, 63.8f, 71.1f, 35.6f);
     public static readonly HandPose Net = Made(new(-0.0435f, 0.0291f, -0.0603f), new(0.7796f, 0.0473f, 0.6245f), new(0f, 0.9971f, -0.0755f), new(0.684f, -0.318f, 0.657f), 46.6f, 9.3f, 7.3f, 6.9f, 2.5f, -0.2f, 11f, 28.6f, 65.5f, 88f, 48f, 83f, 77.5f, 43.4f, 91.5f, 68.2f, 31f, 96.7f, 56.7f, 24.5f);
     static readonly float[] radii = { 0.004f, 0.01f, 0.018f, 0.03f, 0.045f, 0.06f };
     static readonly HandPose[] fists =

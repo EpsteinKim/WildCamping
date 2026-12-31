@@ -545,9 +545,11 @@ public class Drying : Chore
         {
             var cloth = new Material(tarp) { name = "smoker cloth" };
             cloth.SetTexture("_BaseColorMap", stains);
+            cloth.SetTexture("_MaskMap", Resources.Load<Texture2D>("smoker_cloth_m"));
             cloth.SetTextureScale("_BaseColorMap", new Vector2(1 / 2.4f, 1 / 0.75f)); // the model's UVs run so far
             cloth.SetColor("_BaseColor", Color.white);
             cloth.SetFloat("_NormalScale", 0);
+            cloth.SetFloat("_Thickness", 0.31f); // only a name for Wet.hlsl: how much light comes through is in its map
             (own["tarp"], own["soot"]) = (cloth, cloth);
         }
         if (own.TryGetValue("ash", out var ash)) own["coal"] = ash; // the model's round plate under the fire is its ash; the coals lie on it (below)

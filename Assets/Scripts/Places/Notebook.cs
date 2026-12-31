@@ -306,22 +306,22 @@ public class Notebook : MonoBehaviour
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
         paper.Write(sheets[0], Side, 50, Broad, "장비", 76);
-        paper.Write(sheets[1], Side, 70, Broad, Controls.Words("불가의 작업대를 보고 E로 만든다."), 42);
+        paper.Write(sheets[0], Side + 190, 78, Broad - 190, Controls.Words("불가의 작업대를 보고 E로 만든다."), 42);
         var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray();
         bool brief = all.Length > 16; // then what each takes stands only with what can be made now: the bench tells the rest
         bool Open(Gear.Thing t) => Gear.Next(t) is { } next && next.Learnt(Angler.Catches);
         bool Can(Gear.Thing t) => Open(t) && Gear.Missing(Gear.Next(t).Value.needs, Have).Count == 0;
         float High(Gear.Thing t) => Open(t) && (!brief || Can(t)) ? 160 : 118;
-        const float from = 150;
-        float y = from, total = all.Sum(High);
-        float tight = Mathf.Min(1, 2 * (LastPage.High - from - 8) / (total + 118)); // closer together, or the last ones run off the paper
+        const float from = 135, thumb = 1170, next = 50; // the left page ends above the thumb that holds it, the right one begins at its head
+        float y = from;
+        float tight = Mathf.Min(1, (thumb - from + LastPage.High - 8 - next) / (all.Sum(High) + 160)); // closer together, or the last ones run off the paper; 160: the row that no longer fits on the left
         int side = 0;
         for (int i = 0; i < all.Length; i++)
         {
             var thing = all[i];
             bool can = Can(thing);
             float high = High(thing) * tight;
-            if (side == 0 && y - from + high / 2 > total * tight / 2) (side, y) = (1, from); // as much on the one page as on the other
+            if (side == 0 && y + high > thumb) (side, y) = (1, next);
             var page = sheets[side];
             float top = y;
             y += high;

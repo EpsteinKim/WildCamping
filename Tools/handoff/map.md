@@ -136,3 +136,20 @@ HANDOFF의 map 줄에 쓸 것: 산정 길, 비 오는 너덜, 산정 탑은 끝.
 120. **The black band at 19:00** was the bare earth and pebbles of the steep bank in WetBed.hlsl (`bare`): nearly black, and spared by algae and silt, so it ended as with a knife. Both coat it now, everywhere in the brook. The tone of the undercut runs out over 2.2 m.
 121. **The upright step in the lake's edge from the trunk** was not in the ground but in the thinning of the water's edge (Tools/make_water_shader.py writes WaterLighting.compute). It read the blurred picture with SampleCameraColor, whose scale at that point of the frame is not this picture's once a larger one has been drawn (a mirror): black from two thirds of the screen on, so the water was cut off there. `Around` reckons the scale from the picture itself. It hit every view with the lake's edge in the right third.
      Seen from the trunk at (1040.8, -3), eye 0.9 m, heading 305, pitch 4, lens 75, 11:00, at x 1072 of 1600. That this is a border of HDRP's 8-pixel tiles was chance: leaving out the wave intrinsics in WaterClassifyTiles changed nothing and was taken back. Mended in e1fe4836. Looked at in editor pictures only, at the trunk and by the camp; not elsewhere along the shore, nor in the built game.
+
+## 장작 덮개 (small-1229, 2026-12-31, 끝남)
+- 코드: `Assets/Scripts/Camp/CampWeather.cs`(접기, 손, 돌, 날아가기), `GroundCover.Under/Press/Free`(눕는 풀), `Glow.Cover`(덮인 장작의 테두리), `PolishPlay` 단계 weather.
+- 시간: 집기 2.8초(`Ends`), 덮기 약 3.4초. 천이 깔린 뒤 `Sets` 0.95초 동안 두 손이 돌 넷을 땅에서 천 위로 끌어 올린다. 그 전에는 돌이 천 옆 땅에 있다(`Weigh(0)`).
+- 손은 팔뚝 방향을 따른다. 오른손목은 덮을 때 41도, 집을 때 46도까지(편집기에서 0.1초마다 잼).
+- 내려앉을 자리 36곳을 고르는 데 편집기에서 3.2 ms. 풀이 처음 준비될 때 한 번은 약 70 ms였으나 게임에서는 시작할 때 끝나는 일로 본다(빌드에서 재지 않음).
+- 해 보고 되돌림: 접힌 오른쪽 셋째를 가라앉히면 마지막 접기에서 위아래가 뒤집혀 천 위로 비친다. 숨은 겹을 가리려면 삼각형을 빼야 한다.
+- 남은 것: 돌을 감싸 쥐지 않고 손끝으로 끎. 덮기 0.5~0.6초에 천 오른쪽의 작은 네모(약 12x18 픽셀). 덮개를 더미 3 m 안에 내려놓았다가 다시 덮으면 돌이 한 번에 천 옆으로 옮겨 감.
+- 안 본 것: 빌드에서 돌 놓기, 밤과 비, 짧은 쪽에서 덮기, 날아간 채 저장하고 이어 하기.
+
+## 길을 처음 보는 눈으로 (small-1229, 2026-12-31)
+- `PlacesBuilder.Trails`: 개울 길에서 폭포 길로 곧장 가는 풀밭 길("Path meadow", 42 m). 전에는 폭포와 야영지 사이의 길이 188 m를 돌았고, 표시는 길 없는 풀밭 위로 이끌었다. 이제 118 m, 48초.
+- 물가 자리에서 큰길로 나가는 8 m의 풀은 밟혀 누워 있다(`bare`): 전에는 풀이 큰길을 가려, 물에서 돌아서면 길이 풀밭에서 끝나 보였다.
+- 푯말은 갈림길마다 하나(다섯). 판은 보는 이의 눈길에서 60도에서 120도로 돌리지만, 온 쪽을 되가리키는 판(135도 넘게)은 참방향 그대로다: 60도를 비틀자 "야영지"가 폭포 쪽을 가리켰다.
+- 푯말 받침돌은 가까이서도 LOD1이고 그림자가 없다.
+- 이 길은 세계를 다시 지어야 생긴다. 찍는 도구는 작업 폴더의 hold/WalkTry.cs(저장소 밖).
+- 남은 것: 개울 어귀에 서서는 푯말의 글씨를 읽기 어렵다. 개울과 만 사이(약 84초)는 야영지를 지나는 것 말고는 짧은 길이 없다.

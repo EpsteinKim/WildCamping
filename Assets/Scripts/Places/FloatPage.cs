@@ -63,8 +63,8 @@ public static class FloatPage
 
     static string Taken(FloatBook.Take take) => take switch
     {
-        // Risen and leaning, the pale belly out of the water, an arrow up.
-        FloatBook.Take.Lifts => "s 2 62 14 60 26 62;s 58 62 74 59 88 61 98 60;s 26 62 27 52 36 44 47 44 54 52 54 58 48 62;l 47 44 72 14;o 73 12 2.5 3;s 31 47 40 50 52 56;h 4 38 45 51 52 44 44 54 50;s 28 69 42 73 60 69;l 24 36 24 10;l 24 10 17 19;l 24 10 31 19",
+        // Risen and laid flat along the water, all of it to be seen, the pale belly to one side; an arrow up.
+        FloatBook.Take.Lifts => "s 2 64 14 61 26 63 38 64;s 88 63 93 61 98 62;o 9 54 3 2.5;l 12 54 46 54;s 46 54 56 46 68 43 80 46 86 54 80 61 68 64 56 61 46 54;s 66 43 63 53 66 64;h 4 52 50 62 45 52 58 62 62;s 46 71 64 74 84 70;l 68 34 68 10;l 68 10 61 19;l 68 10 75 19",
         // The tip still out, a long soft arrow.
         FloatBook.Take.Slow => Stands(30) + ";s 74 20 78 32 73 44 76 54;l 76 54 68 46;l 76 54 82 45;s 30 68 50 72 70 68",
         // Nothing left but the rings.

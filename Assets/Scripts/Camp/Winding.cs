@@ -80,6 +80,7 @@ public class Winding : Handwork
         (left, right, rub) = (Child("Left fingertips", frame), Child("Thread in the fingers", frame), Child("Fingertips on the ring", frame));
         dab = Part("Resin", Tube.Along(new[] { Vector3.zero, Vector3.up * 0.0008f, Vector3.up * 0.0018f, Vector3.up * 0.0025f }, k => 0.0026f * Mathf.Sqrt(1 - k * k * 0.97f), 8), Skin(new Color(0.5f, 0.24f, 0.05f), 0.85f));
         dab.SetParent(rub, false);
+        Bounce.On(frame); // in the light of the hands, as all that is made at the bench
         left.localPosition = new Vector3(0, 0, Left - size.center.z);
         Bounce.On(frame); // in the light of the hands
         grip = new Grip(frame, eye, 0.7f);

@@ -22,31 +22,36 @@ public static class Crafts
         public bool nap;      // noon, by the bed
         public bool stool;    // by the block with a round to spare, a rod has been laid down before, and there is no seat of one's own yet
         public int day;       // of the journey, the first 0
+        public int part;      // of that day, as PartOf has them
+        public bool first;    // the evening of the arrival, before the first sleep: supper, lantern and bed are enough
         public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
 
     static readonly (Gear.Thing thing, Func<Now, bool> when, string words)[] things =
     {
+        // In the order in which they help: what one meets on the first days before what the boat and the nights ask for, what is only to be looked at last.
         (Gear.Thing.Line, _ => true, "줄에 기름을 먹이면 더 멀리 던집니다"),
-        (Gear.Thing.Reel, _ => true, "릴에 기름을 치면 빈 찌를 더 빨리 거둡니다"),
-        (Gear.Thing.Lantern, _ => true, "등불 유리를 재로 닦으면 밤에 더 멀리 보입니다"),
-        (Gear.Thing.Float, _ => true, "새 깃대로 가늘고 가벼운 찌를 만들 수 있습니다"),
-        (Gear.Thing.Oar, _ => true, "노에 가죽끈을 감으면 배가 더 빨리 나갑니다"),
         (Gear.Thing.Cloth, s => s.full, "주머니에 천을 이으면 네 개를 더 담습니다"),
         (Gear.Thing.Rest, s => s.told("laid float"), "받침을 깎으면 다른 물가에서도 낚싯대를 걸칩니다"),
-        (Gear.Thing.Seat, s => s.told("seat set"), "통나무 자리에 깔 털 방석을 만들 수 있습니다"),
-        (Gear.Thing.Crook, s => s.told("seat set"), "자리 곁에 등불을 높이 걸면 낚싯대 끝이 보입니다"),
-        (Gear.Thing.Grip, _ => true, "손잡이에 끈을 감으면 낚싯대를 빨리 다룹니다"),
-        (Gear.Thing.Loops, _ => true, "주머니에 고리를 달면 미끼를 빨리 꿥니다"),
-        (Gear.Thing.Rack, s => s.told("drying"), "가로대를 묶으면 생선을 여섯 마리 말립니다"),
-        (Gear.Thing.Wall, _ => true, "불 뒤에 통나무 벽을 세우면 몸이 더 빨리 녹습니다"),
+        (Gear.Thing.Lantern, _ => true, "등불 유리를 재로 닦으면 밤에 더 멀리 보입니다"),
+        (Gear.Thing.Trap, _ => true, "통발을 엮어 저녁에 담그면 아침에 피라미가 듭니다"),
         (Gear.Thing.Bell, s => s.told("laid float"), "받침에 방울을 달면 더 멀리서도 들립니다"),
-        (Gear.Thing.Spoon, s => s.told("soup"), "국을 떠먹을 숟가락을 새로 깎을 수 있습니다"),
-        (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
-        (Gear.Thing.Sign, _ => true, "손잡이에 숯으로 물고기를 새겨 둘 수 있습니다"),
+        (Gear.Thing.Seat, s => s.told("seat set"), "통나무에 털 방석을 깔면 밤 물가에서 덜 춥습니다"),
+        (Gear.Thing.Crook, s => s.told("seat set"), "자리 곁에 등불을 높이 걸면 낚싯대 끝이 보입니다"),
+        (Gear.Thing.Grip, _ => true, "손잡이에 끈을 감으면 빈 찌를 빨리 거둡니다"),
+        (Gear.Thing.Rack, s => s.told("drying"), "가로대를 묶으면 생선을 여섯 마리 말립니다"),
         (Gear.Thing.Hull, _ => true, "배 바닥에 송진을 먹이면 배가 훨씬 빨리 나갑니다"),
         (Gear.Thing.Cradle, _ => true, "뱃전에 걸이를 묶으면 배에서도 낚싯대를 걸쳐 둡니다"),
-        (Gear.Thing.Bowlamp, _ => true, "뱃머리에 장대를 세우면 등불을 높이 걸 수 있습니다"),
+        (Gear.Thing.Reel, _ => true, "릴에 기름을 치면 빈 찌를 더 빨리 거둡니다"),
+        (Gear.Thing.Oar, _ => true, "노에 가죽끈을 감으면 배가 더 빨리 나갑니다"),
+        (Gear.Thing.Loops, _ => true, "주머니에 고리를 달면 미끼를 빨리 꿥니다"),
+        (Gear.Thing.Smoker, _ => true, "훈연대를 세우면 상인이 값을 더 치는 생선이 됩니다"),
+        (Gear.Thing.Wall, _ => true, "불 뒤에 통나무 벽을 세우면 몸이 더 빨리 녹습니다"),
+        (Gear.Thing.Bowlamp, _ => true, "뱃머리 장대에 등불을 걸면 밤 뱃길이 밝습니다"),
+        (Gear.Thing.Float, _ => true, "깃대로 가늘고 가벼운 찌를 손수 만들 수 있습니다"),
+        (Gear.Thing.Spoon, s => s.told("soup"), "국을 떠먹을 숟가락을 새로 깎을 수 있습니다"),
+        (Gear.Thing.Sign, _ => true, "손잡이에 숯으로 물고기를 새겨 둘 수 있습니다"),
+        (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
     };
 
     /// Under which it is kept that a thing has been spoken of. The line has the key it always had.
@@ -54,6 +59,15 @@ public static class Crafts
     public static string Ready(Gear.Thing thing) => "ready " + thing;
     /// Under which it is kept that something to be made now has been spoken of that day: once is enough, the notebook shows all of it.
     public static string Today(int day) => "ready day " + day;
+    /// Morning, midday, evening: in each one new thing is named.
+    public static int PartOf(float hour) => hour < 11 ? 0 : hour < 17 ? 1 : 2;
+    static string Named(int day, int part) => $"new day {day} {part}";
+    /// What to keep besides the key itself once a line has been told.
+    public static IEnumerable<string> Marks(string key, int day, int part)
+    {
+        if (key.StartsWith("ready ")) yield return Today(day);
+        if (key.StartsWith("ready ") || key.StartsWith("craft ") || key == "gear") yield return Named(day, part);
+    }
 
     /// What is worth a line now, or a null key.
     public static (string key, string words) Next(Now s)
@@ -73,6 +87,7 @@ public static class Crafts
             return ("vigil", "밤 물가는 쌀쌀합니다. 국이나 차를 끓여 T로 보온병에 담아 가면 기다리며 마십니다");
         if (s.stool && !s.told("stool"))
             return ("stool", "물가에 앉아서 방울을 기다릴 수 있습니다. 도끼 곁의 통나무를 보고 F로 드세요");
+        if (s.first) return default;
         if (s.rack && s.ate && s.bag > 1 && s.small && !s.told("drying"))
             return ("drying", "작은 물고기를 말리면 밤 물가에서 먹기 좋습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
@@ -80,8 +95,8 @@ public static class Crafts
         if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 모닥불 곁에서 Tab으로 마른 잔가지를 골라 E를 누르세요");
         bool quiet = s.told(Today(s.day));
         // All it takes is in the pouch: which key.
-        if (!quiet) foreach (var (thing, _, words) in things)
-            if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)))
+        if (!quiet) foreach (var (thing, when, words) in things)
+            if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)) && (when(s) || thing is Gear.Thing.Rest or Gear.Thing.Cloth)) // no pad for a seat one does not have
                 foreach (var food in step.needs) // the first that leads to this one and not to another it is good for
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
                         return (Ready(thing), words + ". " + How(food));
@@ -94,7 +109,9 @@ public static class Crafts
         // All that was told once and never made: once a day from the second on.
         if (!quiet && s.day > 0 && Gear.Can(s.have, s.all) is { Count: > 0 } can)
             return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. 작업대를 보고 E를 누르세요");
-        foreach (var (thing, when, words) in things)
+        // One at a time: fourteen were named within forty minutes of the second day, and none after. The next comes when all that was named is made, else in the next part of the day.
+        bool waits = s.told(Named(s.day, s.part)) && Array.Exists(things, t => Gear.Level(t.thing) == 0 && (s.told(Key(t.thing)) || s.told(Ready(t.thing))));
+        if (!waits) foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
                 return (Key(thing), words + ". 필요한 것은 N을 눌러 수첩에서 보세요");
         // What the rest is bound with is made at the bench too.

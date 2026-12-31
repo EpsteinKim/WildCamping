@@ -182,7 +182,7 @@ public partial class Guide : MonoBehaviour
         int today = (int)(Save.Clock() / 24);
         var (key, words) = Crafts.Next(new()
         {
-            day = today,
+            day = today, part = Crafts.PartOf(Day.Hour), first = today == 0 && !kept.slept,
             all = Angler.Catches, have = have ??= pouch.Count, told = toldOf ??= Hint.Told, late = angler.Late, floats = angler.Way == Tackle.Float,
             fork = (angler.Late > 2 || evening) && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
             rack = Where(Goals.Rack) != null, bag = camper.FishInBag, small = camper.FishInBag > 1 && camper.RawFish(DryFish.Most) != null, full = pouch.Full,
@@ -194,7 +194,7 @@ public partial class Guide : MonoBehaviour
         if (key == null) return;
         crafted = 0;
         Hint.Once(key, words);
-        if (key.StartsWith("ready ") && Hint.Told(key)) Hint.First(Crafts.Today(today));
+        if (Hint.Told(key)) foreach (var mark in Crafts.Marks(key, today, Crafts.PartOf(Day.Hour))) Hint.First(mark);
     }
     Func<Food, int> have;
     Func<string, bool> toldOf;

@@ -182,7 +182,8 @@ public class Hands : MonoBehaviour
         bool fly = gripped == Tackle.Fly;
         // What the rod itself is turned about its axis (Angler.PoseRod, so that the reel shows) the palm need not turn on it.
         float lies = Vector3.SignedAngle(rod.up, Vector3.ProjectOnPlane(Vector3.up, rod.forward), rod.forward);
-        under = Mathf.MoveTowards(under, Mathf.Max(0, Mathf.Lerp(fly ? 18 : 32, 0, Mathf.InverseLerp(0.2f, 0.85f, rod.forward.y)) - Mathf.Max(0, lies)), (angler.Casting || angler.Sim.Fish == FishState.Hooked || angler.Sim.Tension > 1 ? 4 : 35) * dt); // under load a hand does not turn on the cork: at 35 it went round by 26 degrees in a strike
+        // A strike and a fight keep the grip of a level rod: with the palm gone back behind the upright rod the forearm stood straight down under the hand; filmed, it comes from the lower right (xbeaWxipvXg).
+        under = Mathf.MoveTowards(under, Mathf.Max(0, Mathf.Lerp(fly ? 18 : 32, 0, fly || angler.Sim.Fish != FishState.Hooked ? Mathf.InverseLerp(0.2f, 0.85f, rod.forward.y) : 0) - Mathf.Max(0, lies)), (angler.Casting || angler.Sim.Fish == FishState.Hooked || angler.Sim.Tension > 1 ? 4 : 35) * dt); // under load a hand does not turn on the cork: at 35 it went round by 26 degrees in a strike
         Grip(rod, holding);
         // A heavier pull closes the fist.
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
@@ -254,7 +255,8 @@ public class Hands : MonoBehaviour
             Place(target, rod, made);
             // Off the handle of a fly reel that runs backwards, the fingers open beside it. A spinning reel's stands still while the drag gives: the hand stays on it.
             float off = angler.Way == Tackle.Fly ? angler.LetRun : 0;
-            var on = Vector3.Lerp(knob.position, knob.parent.position - rod.right * 0.075f, off);
+            var on = Vector3.Lerp(knob.position + rod.right * (angler.Way == Tackle.Fly ? 0 : 0.0055f), // over its middle, so that its end is seen between the fingers: at the very end of it the hand closed round nothing
+                knob.parent.position - rod.right * 0.075f, off);
             made.Wrist = on + rod.rotation * target.Wrist;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * off;
             Turn(made, on, rod.right, -1, 150, Winds(made)); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round
@@ -1034,17 +1036,17 @@ public class Hands : MonoBehaviour
             // Round a rod the wrist gives only so much, to the back of the hand and to the little finger: past that the elbow goes with the hand. It hangs as low as that lets it.
             // In a strike the butt lies along under the forearm, for which the hand bends further to the little finger.
             float struck = Mathf.Max(angler.StruckUp, brace);
-            var fore = Quaternion.Inverse(pose.Rotation) * Vector3.Slerp(-usual, rod.forward, 0.8f * struck);
+            var fore = Quaternion.Inverse(pose.Rotation) * Vector3.Slerp(-usual, rod.forward, Mathf.Max(0.8f * angler.StruckUp, 0.3f * brace));
             var bent = Vector2.ClampMagnitude(new(Mathf.Clamp(Mathf.Atan2(-fore.y, new Vector2(fore.x, fore.z).magnitude) * Mathf.Rad2Deg, 0, 12), Mathf.Clamp(Mathf.Atan2(-fore.x, fore.z) * Mathf.Rad2Deg, 0, 20 + 12 * struck)), 24 + 10 * struck);
             easy = pose.Wrist - pose.Rotation * (Quaternion.Euler(bent.x, -bent.y, 0) * Vector3.forward) * HandShape.Forearm;
             // In a throw and a quick turn, with nothing on the line, the wrist gives all it can and the elbow stays under the hand: level with it the sleeve lay across the view.
             float hang = angler.Loading ? 0 : Mathf.Max(angler.Casting ? 1 : 0, Mathf.InverseLerp(8, 40, Mathf.Abs(angler.Trailing)));
             var down = (easy - pose.Wrist) / HandShape.Forearm;
             float over = Mathf.InverseLerp(0.22f, 0.02f, (Quaternion.Inverse(ahead) * (pose.Wrist - eye.position)).x); // the hand led across to the left: the elbow comes in under it, or the sleeve lay over half the view
-            float drop = angler.Loading ? down.y : Mathf.Min(down.y, Mathf.Lerp(angler.Way == Tackle.Fly ? -0.35f : Mathf.Lerp(0.05f, Mathf.Lerp(-0.35f - 0.3f * load, -0.88f, over), brace), -0.6f, hang)); // at rest too: the fly rod lies so low that the sleeve lay level. With a reel an elbow under the hand only bends the wrist
+            float drop = angler.Loading ? down.y : Mathf.Min(down.y, Mathf.Lerp(angler.Way == Tackle.Fly ? -0.35f : Mathf.Lerp(0.05f, Mathf.Lerp(-0.25f - 0.2f * load, -0.88f, over), brace), -0.6f, hang)); // at rest too: the fly rod lies so low that the sleeve lay level. With a reel an elbow under the hand only bends the wrist
             easy = pose.Wrist + (new Vector3(down.x, 0, down.z).normalized * Mathf.Sqrt(1 - drop * drop) + Vector3.up * drop) * HandShape.Forearm;
         }
-        if (load > 0) easy = pose.Wrist + (easy - pose.Wrist + ahead * new Vector3(-0.05f * load + 0.09f * Works(51), 0.07f * Works(52), 0)).normalized * HandShape.Forearm;
+        if (load > 0) easy = pose.Wrist + (easy - pose.Wrist + ahead * new Vector3((angler.Way == Tackle.Fly ? -0.05f : 0.04f) * load + 0.09f * Works(51), 0.07f * Works(52), 0)).normalized * HandShape.Forearm;
         // A throw cocks the wrist instead of lifting the elbow over the eyes. It has weight: it comes after the hand and swings a little past.
         var to = Quaternion.Inverse(ahead) * (easy - eye.position);
         // Going down on the knees the hand sinks fast, and the elbow, left behind over it, stood up in the view like a knee (Logs/hands/375).

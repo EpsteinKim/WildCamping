@@ -39,8 +39,8 @@ public class Trunk
         faced = yaw;
 
         float Drift(float seed) => Mathf.PerlinNoise(clock * 0.23f, seed) - 0.5f;
-        // Round to the rod's side as it is drawn back; let go, the chest is off at once and the arm after it.
-        float round = Wound * drawn + 3 * Drift(61) + 4.5f * Mathf.Min(1, walking) * Mathf.Sin((stride - 0.5f) * Mathf.PI);
+        // Round to the rod's side as it is drawn back; let go, the chest is off at once and the arm after it. Against a fish the shoulder over the rod comes ahead, and its elbow has room to bend: with the arm all but straight the forearm stood under the hand like a post.
+        float round = Wound * drawn - 16 * pull + 3 * Drift(61) + 4.5f * Mathf.Min(1, walking) * Mathf.Sin((stride - 0.5f) * Mathf.PI);
         // Back from a pull, forward with the hands.
         float ahead = -0.045f * pull - 0.02f * drawn + 0.012f * Drift(62) + 0.01f * Mathf.Min(1, walking);
         float dips = 4 * drawn + 1.6f * Drift(63) + 1.7f * Mathf.Min(1, walking) * Mathf.Cos(stride * Mathf.PI) + 0.12f * turn;

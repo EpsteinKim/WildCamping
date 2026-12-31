@@ -67,7 +67,7 @@ public partial class Angler
 
     public const string BandsName = "Bands on the float";
     Transform bands;
-    Material resinBand;
+    Material resinBand, ochre;
     /// The middle of the n-th band on the bought float's shape, m from its waterline: on the white belly, below the waterline, so that nothing of what is read off the tip changes.
     public static float BandAt(int n) => -0.011f - 0.006f * n;
     /// The bands on the quill float (FloatBook), the first next to the waist: one mesh, a part for each of the two colours.
@@ -75,6 +75,9 @@ public partial class Angler
     {
         if (!bobber || !tackle) return;
         if (!bands) { bands = Small(BandsName, new Mesh(), Coal, bobber).transform; if (!resinBand) resinBand = Stained(new Color(0.4f, 0.18f, 0.05f), 0.55f); }
+        // The belly in the trader's ochre, once it is given.
+        if (Favours.Ochre && !ochre) ochre = Stained(new Color(0.68f, 0.4f, 0.12f), 0.3f);
+        foreach (var r0 in bobber.GetComponentsInChildren<MeshRenderer>(true)) r0.sharedMaterials = Array.ConvertAll(r0.sharedMaterials, m => m == whiteSkin || ochre && m == ochre ? Favours.Ochre ? ochre : whiteSkin : m);
         bool own = Gear.Level(Gear.Thing.Float) > 0;
         var filter = bands.GetComponent<MeshFilter>();
         Pot.Discard(filter.sharedMesh);
@@ -110,8 +113,8 @@ public partial class Angler
     const float RingsApart = 0.027f; // from middle to middle: nearly as much bare blank as thread, or at arm's length they run together
     readonly List<GameObject> rings = new();
     string ringed = "";
-    static readonly Material[] threads = new Material[3];
-    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.52f, 0.1f, 0.075f), Deeds.Dye.Orange => new Color(0.71f, 0.41f, 0.11f), _ => new Color(0.83f, 0.78f, 0.65f) }, 0.12f);
+    static readonly Material[] threads = new Material[5];
+    Material Thread(Deeds.Dye dye) => threads[(int)dye] ? threads[(int)dye] : threads[(int)dye] = Stained(dye switch { Deeds.Dye.Red => new Color(0.52f, 0.1f, 0.075f), Deeds.Dye.Orange => new Color(0.71f, 0.41f, 0.11f), Deeds.Dye.Yellow => new Color(0.86f, 0.7f, 0.12f), Deeds.Dye.Jade => new Color(0.3f, 0.66f, 0.52f), _ => new Color(0.83f, 0.78f, 0.65f) }, 0.12f);
 
     /// The rings of thread on every rod, from the grip on (Deeds): each on the bone it lies by, or it would stand off the blank when that bends.
     void ShowRings()

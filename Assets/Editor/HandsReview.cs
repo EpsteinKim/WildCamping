@@ -935,6 +935,26 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Longest`: what the player looks at longest, from the eye, a picture every 0.1 s: rest, one turn of the crank, cast, strike and hold. The same fish each run.
+    static void Longest() => Run(() =>
+    {
+        FilmSize(); (Wide, High) = (800, 450); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        UnityEngine.Random.InitState(1);
+        void Strip(string what, int shown, Action<int> before = null) { for (int i = 0; i < shown; i++) {
+                before?.Invoke(i); Step(0.1f); Seen(Eyes);
+                var t = Of<Arm[]>(hands, "arms")[1].GetComponentsInChildren<Transform>(true); Vector3 At(string n) => cam.transform.InverseTransformPoint(t.First(x => x.name == n).position);
+                Vector3 fore = At("fore") - At("hand"), palm = -(cam.transform.InverseTransformDirection(Of<HandPose>(hands, "holding").Rotation * Vector3.forward)), r = cam.transform.InverseTransformDirection(angler.Rod.forward);
+                Vector2 a = cam.WorldToViewportPoint(cam.transform.TransformPoint(At("hand"))), b = cam.WorldToViewportPoint(cam.transform.TransformPoint(At("hand") + fore * 0.4f));
+                Debug.Log($"LONG {what} {i}: wrist {At("hand")}, forearm {fore.normalized}, hand's back {palm}, between {Vector3.Angle(fore, palm):0}, asked {Of<float>(hands, "asked"):0}, rod {r}, under {Of<float>(hands, "under"):0}, in the picture {Mathf.Atan2(a.y - b.y, (b.x - a.x) * 16 / 9) * Mathf.Rad2Deg:0} degrees under level");
+            } Sheet($"longest-{what}"); }
+        Take(Tackle.Lure); Step(2);
+        Strip("rest", 1);
+        Strip("cast", 20, i => angler.Hold = i < 8);
+        Step(2); angler.Reel = true; Step(1.5f); Strip("wind", 10); angler.Reel = false; Step(1);
+        Strip("strike", 20, i => { if (i == 1) Hooked(1.2f, 9); angler.Hold = i == 1; angler.Reel = i > 14; });
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `ArmsBig`: the sleeves large, from the eye: at rest, winding, with a fish on, a trout in both arms; then the same looking 30 degrees down.
     static void ArmsBig() => Run(() =>
     {

@@ -24,6 +24,8 @@ public static class Wishes
         public string Rig => back == null || back.IndexOf(Hunt || Old ? "로 " : "놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..(Hunt || Old ? at + 1 : at)].TrimEnd();
         /// After one that was only seen: wherever it is met.
         public bool Hunt => kind != null && back?.EndsWith("노리기") == true && !Old;
+        /// What the trader asked for (Favours).
+        public bool Asked => back?.StartsWith(Favours.Sought) == true;
         /// After one of the two old fish (Elders), at its own lie.
         public bool Old => Elders.Named(kind, back);
         /// Of such a one, what the last try has taught: the sentence after the plan. Null for any other.
@@ -83,12 +85,15 @@ public static class Wishes
         foreach (var one in open)
             if ((boat || one.Wish.place != Beats.Isle) && Able(one.Wish, clock))
             {
-                Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { kind: null, back: not null and not Noon.Plan and not DayCloth.Plan }); // to look out for one has come true
+                Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { kind: null, back: not null and not Noon.Plan and not DayCloth.Plan } w && !w.Asked); // to look out for one has come true
                 Diary.Saw(one.Wish.Key, clock);
                 return true;
             }
         return false;
     }
+
+    /// The trader asks for something else, or has been given it: that wish of the day goes, unless it has come true.
+    public static void Drop(double clock, List<Catch> all) => Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { Asked: true } w && !all.Exists(c => Day(c.hours) == Day(clock) && c.hours >= s.hours && w.Fits(c)));
 
     /// Whether it can be had before the day is out: an ordinary fish of the place, in its hours, that takes what hangs on such a line.
     public static bool Able(Wish w, double clock, float until = 24)
@@ -98,7 +103,7 @@ public static class Wishes
         var by = w.way switch { "fly" or "nymph" => Offer.Fly, "lure" => Offer.Lure, _ => Offer.Worm };
         for (float hour = (float)(clock % 24) + 0.5f; hour < until; hour += 0.5f)
             foreach (var who in w.part != null && Diary.PartOf(hour) != w.part ? Array.Empty<Species>() : Species.All)
-                if ((w.Hunt || !who.single && !who.spared) && (w.kind == null || who.name == w.kind) && (w.way == null || w.back != null || who.Taste(by) >= 0.5f) && Beats.Lives(who, r, hour, Spate.At(Day(clock) * 24 + hour), w.way is null or "ledger")) return true;
+                if ((w.Hunt || w.Asked && w.kind != null || !who.single && !who.spared) && (w.kind == null || who.name == w.kind) && (w.way == null || w.back != null || who.Taste(by) >= 0.5f) && Beats.Lives(who, r, hour, Spate.At(Day(clock) * 24 + hour), w.way is null or "ledger")) return true;
         return false;
     }
 
@@ -131,13 +136,16 @@ public static class Wishes
         // The first that can be done, at a place not yet chosen today; none of yesterday's, and one at most for the night.
         void First(IEnumerable<Wish> some)
         {
-            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && (w.Hunt || w.back == DayCloth.Plan || !before.Exists(b => b.Key == w.Key)) && (boat || w.place is not (Beats.Drop or Beats.Isle)) && Able(w, clock) && !(Late(w, clock) && chosen.Exists(c => Late(c, clock)))).ToList();
+            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && (w.Hunt || w.back == DayCloth.Plan || w.Asked || !before.Exists(b => b.Key == w.Key)) && (boat || w.place is not (Beats.Drop or Beats.Isle)) && Able(w, clock) && !(Late(w, clock) && chosen.Exists(c => Late(c, clock)))).ToList();
             if (able.Count > 0) chosen.Add(able[0]);
         }
         IEnumerable<T> Mixed<T>(IEnumerable<T> some) => some.ToList().OrderBy(_ => dice.Next()).ToList();
 
         // On the day of an old fish that is the one, and the first to be named in the morning.
         if (Elders.Today(all, clock) is { } old) chosen.Add(old);
+
+        // What the trader has asked for, until such a fish is caught.
+        First(Favours.Wish(all, clock));
 
         // One that got away, where and when it was hooked: the day waits for the weather that brings its kind.
         First(Returns.Open(all, clock).Select(a => a.Wish));

@@ -35,6 +35,7 @@
 - 해 진 뒤의 손과 수첩: 손은 Bounce.cs의 share(dim, 해 높이 0.01에서 -0.035 사이에 하늘빛의 덤을 걷음), 종이는 Journal.Shine(Moon, Beside). 불 곁, 손에 든 등불은 예전 값. 촬영 코드는 작업 폴더의 WalkDuskHands.last.cs (Logs/dusk-mode에 none, fire, lamp).
 - 만들며 손에 드는 것(Making의 thing, fingers)도 Bounce.On으로 손과 한 빛. WalkDuskHands의 float, first가 찌를 든 손과 눈이 덜 열린 첫 순간의 수첩을 찍음.
 - Bounce.cs: 손에서 1.2 m 넘게 떨어진 것(물 위의 찌, 파리)은 afar를 받아 해 질 녘에도 밝다. 손 가까이 오면 share. 매는 파리, 미끼, 루어도 Bounce.On. 종이는 해 높이 0.02에서 -0.07 사이에 낮 빛에서 밤 빛으로 넘어간다(Journal.Lit).
+- Journal.Filled: 낮에 해를 등진 종이 앞면에 땅에서 되비친 빛을 채움(맑음 0.6, 흐림 0.4, 해 높이 0.25 아래로 옅어짐). WalkDuskHands의 day로 찍음(다시 쓰려면 Journal에 TEMP 배수가 있어야 함).
   볼 줄: `burn40-seat-night-game 46 65 Camp 1.41 1.18 -0.51 0 0.6 0`, `burn40-seat-dusk-game 19 65 Camp 1.41 1.18 -0.51 0 0.35 0`, `burn40-log-game 46 50 Camp -0.45 1.12 -1.69 1.7 0.45 -1.0`, `burn40-drying-night-game 45 42 Fish_rack 0 1.35 1.2 0 1.12 0 own`. 이름의 `glare`는 2번과 3번을 끈다.
 - 남은 것, 이 차례로: (1) 천막 그늘의 담요가 정오에 푸른 회색이다. 하늘빛만 받고 천막 천을 지난 빛은 받지 않는 듯하다(재지 않음). 가까운 단은 내려앉았으나 오른쪽 귀가 아직 모났다. (2) 장작이 곧은 쐐기로 서로 비슷하다: 터진 결, 휜 것
 - `CampBuilder.Bed`를 CampLook에서 부르지 않는다: 이름이 camp_bag인 침낭이 셋이라 다른 침낭을 천막에 하나 더 놓았다.

@@ -356,18 +356,20 @@ public static partial class TackleCheck
         var bobber = Of<Transform>(angler, "bobber");
         var drawn = Of<LineRenderer>(angler, "line");
         const int w = 480, h = 480;
-        foreach (var (name, hour) in new[] { ("day", 12.0), ("dusk", 19.9) })
+        foreach (var (name, hour, hold) in new[] { ("far", 12.0, 1.42f), ("day", 12.0, 1.3f), ("dusk", 19.9, 1.3f) })
         {
             Object.FindAnyObjectByType<Day>()?.Show(hour);
             Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-14, 0.6f, 0));
             angler.TakeUp(Tackle.Float, true);
             for (int i = 0; i < 150; i++) Step();
             angler.Hold = true;
-            for (float t = 0; t < 1.3f; t += 1 / 60f) Step();
+            for (float t = 0; t < hold; t += 1 / 60f) Step();
             angler.Hold = false;
             for (int i = 0; i < 600; i++) Step();
             Stand(angler.transform.position, angler.Sim.FloatPosition);
-            for (int i = 0; i < 120; i++) Step();
+            for (int i = 0; i < 240; i++) Step();
+            BodyCheck.Render(cam, 8);
+            Shot($"float-rest-{name}-whole"); // settled, the slack taken up, no bite
             var crucian = Species.Of("붕어");
             typeof(Angler).GetMethod("Be", Inside).Invoke(angler, new object[] { crucian, 0.4f }); // as Meet, without asking whether this water has crucians
             bool who = angler.Sim.SendFish(angler.Sim.HookPosition + new Vector3(1.5f, -0.3f, 1.5f), 0.4f, 12, crucian.nature);
@@ -401,9 +403,7 @@ public static partial class TackleCheck
             cam.targetTexture = rt;
             BodyCheck.Render(cam, 8);
             Shot($"float-lift-{name}-whole");
-            angler.Hold = true; for (int i = 0; i < 30; i++) Step(); angler.Hold = false; // struck: the rig away for the next hour
-            for (int i = 0; i < 300; i++) { angler.Reel = true; Step(); }
-            angler.Reel = false;
+            angler.Sim.Break(); for (int i = 0; i < 120; i++) Step(); // the rig away for the next pass, a new one tied on by TakeUp
         }
     });
 

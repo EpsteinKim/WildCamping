@@ -60,10 +60,12 @@ public class Stool : Chore
         (chopper, rests, angler, lantern, pouch) = (GetComponent<Chopper>(), GetComponent<Rests>(), GetComponent<Angler>(), GetComponent<Lantern>(), GetComponent<Pouch>());
         walker = GetComponent<Walker>();
         Gear.Changed += Dress;
+        Register();
     }
     void OnDestroy() => Gear.Changed -= Dress;
 
-    void Start() => Save.Part("stool", Keep, s =>
+    /// Not in Start: it may come before the Camper has begun (ChoreSounds adds this too), and the seat of a journey open by then would be lost.
+    void Register() => Save.Part("stool", Keep, s =>
     {
         Clear();
         if (!s.there || !float.IsFinite(s.at.x + s.at.y + s.at.z + s.yaw) || !camper.Within(s.at)) return;

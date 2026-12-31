@@ -15,6 +15,10 @@ public class Notebook : MonoBehaviour
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
     public const int Spreads = 14, MapAt = 1, PlacesAt = 2, GearAt = 6, SeatAt = 7, FliesAt = 8, FloatAt = 9; // the days, the map, the places on four, what can be made on two, the box of flies, the float, the fish
 
+    /// The parts of the book, each with a tab at its edge: what it is called and the spread it begins at.
+    public static readonly (string name, int from)[] Parts = { ("날들", 0), ("지도", MapAt), ("물가", PlacesAt), ("장비", GearAt), ("찌, 파리", FliesAt), ("물고기", FloatAt + 1) };
+    public static readonly int[] Begins = System.Array.ConvertAll(Parts, p => p.from);
+
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
     /// The same of the flies, in the order of FlyBox.All.
@@ -38,10 +42,15 @@ public class Notebook : MonoBehaviour
     {
         _ = Bare;
         StopAllCoroutines();
+        At = at;
+        Tab(Leaves.Part(at, Begins));
+        if (!inked && Application.isPlaying) StartCoroutine(WriteTabs());
         StartCoroutine(GetComponent<LastPage>().Print(spread, at == MapAt && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
         return book;
     }
 
+    /// The spread opened last.
+    public int At { get; private set; }
     public RenderTexture Spread => spread;
     /// The book itself, for another to write into (Workbench).
     public Renderer Bare { get
@@ -52,11 +61,70 @@ public class Notebook : MonoBehaviour
             book = Part("Notebook", Bent(Page, Tall, 0), leaf, null);
             book.material.SetTexture("_BaseColorMap", spread);
             book.material.SetTexture("_EmissiveColorMap", spread);
+            tabs = Part(Tabs, new Mesh(), leaf, book.transform);
+            (names = LastPage.Blank(TabWide * 2)).name = Tabs;
+            tabs.material.SetTexture("_BaseColorMap", names);
+            tabs.material.SetTexture("_EmissiveColorMap", names);
             Bounce.On(Part("Cover", Bent(Page + Edge, Tall + Edge * 2, 0.004f), cover, book.transform));
             book.gameObject.SetActive(false);
         }
+        tabs.gameObject.SetActive(false); // only on the notebook itself (Open), not on another's page
         return book;
     } }
+
+    // ---- the tabs, down the right edge above the thumb; the open part's is of the page's own paper and stands out further
+
+    public const string Tabs = "Tabs";
+    const int TabWide = 400;
+    Renderer tabs;
+    RenderTexture names;
+    bool inked;
+
+    System.Collections.IEnumerator WriteTabs()
+    {
+        yield return GetComponent<LastPage>().Print(names, DrawTabs);
+        inked = true;
+    }
+
+    /// All the tabs, brown on the left for a part that is shut, pale on the right for the open one.
+    void DrawTabs(UnityEngine.UIElements.VisualElement root)
+    {
+        var paper = GetComponent<LastPage>();
+        float high = LastPage.High / (float)Parts.Length;
+        for (int i = 0; i < Parts.Length * 2; i++)
+        {
+            var (part, open) = (i / 2, i % 2 == 1);
+            var tab = LastPage.Box(root, open ? TabWide : 0, part * high, TabWide, high);
+            tab.style.backgroundColor = open ? new Color(0.9f, 0.87f, 0.78f) : new Color(0.8f, 0.69f, 0.52f);
+            LastPage.Box(tab, 0, high - 5, TabWide, 5).style.backgroundColor = new Color(0.1f, 0.08f, 0.05f, 0.5f);
+            int size = 130;
+            while (LastPage.Long(Parts[part].name, size) * 0.85f > TabWide - 115) size -= 4;
+            paper.Write(tab, 95, high / 2 - size * 0.62f, TabWide * 2, Parts[part].name, size);
+        }
+    }
+
+    void Tab(int open)
+    {
+        tabs.gameObject.SetActive(true);
+        const float step = 0.0285f, tall = 0.0265f, under = 0.004f;
+        int n = Parts.Length;
+        var (points, uvs, tris) = (new Vector3[n * 4], new Vector2[n * 4], new int[n * 6]);
+        for (int i = 0; i < n; i++)
+        {
+            float far = Page + Edge + (i == open ? 0.044f : 0.036f), top = -Tall / 2 + 0.008f + i * step;
+            for (int k = 0; k < 4; k++)
+            {
+                points[i * 4 + k] = new Vector3(k < 2 ? -(Page - under) : -far, -0.0015f, k % 2 == 0 ? top + tall : top);
+                uvs[i * 4 + k] = new Vector2((k < 2 ? 0 : 0.5f) + (i == open ? 0.5f : 0), 1 - (i + (k % 2 == 0 ? 1f : 0)) / n);
+            }
+            new[] { 0, 1, 2, 2, 1, 3 }.Select(t => i * 4 + t).ToArray().CopyTo(tris, i * 6);
+        }
+        var mesh = tabs.GetComponent<MeshFilter>().sharedMesh;
+        mesh.Clear();
+        (mesh.vertices, mesh.uv, mesh.triangles) = (points, uvs, tris);
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+    }
 
     /// Where a point of the open spread is, x and y from 0 to 1 from the lower left.
     public Vector3 On(Vector2 at) => book.transform.TransformPoint((0.5f - at.x) * 2 * Page, 0.012f * Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Abs(at.x * 2 - 1), 0.45f)), (0.5f - at.y) * Tall);

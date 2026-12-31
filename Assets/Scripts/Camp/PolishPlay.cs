@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -305,6 +305,33 @@ public static partial class CampLifePlay
             if (stand != Vector3.zero) yield return Go(stand, FindAnyObjectByType<Campfire>().transform.position);
             yield return Leaf("fire", 142.5f, 0);
             Save.Write();
+        }
+
+        /// The notebook leafed on, back and from tab to tab, by the keys and the wheel, and the hands still hold the same rod after it.
+        IEnumerator LeafThrough()
+        {
+            var book = On<Notebook>();
+            var way = On<Angler>().Way;
+            while (On<Walker>().HandsFull) yield return null;
+            yield return Wait(1);
+            _ = book.From;
+            int at = book.From;
+            yield return Press(Key.N); yield return Wait(1);
+            IEnumerator Then(string how, IEnumerator press, int to)
+            {
+                yield return press; yield return Wait(1);
+                Expect(book.At == to, $"{how}: spread {book.At}, should be {to}");
+                yield return Shot($"tabs-{how}");
+                at = to;
+            }
+            int n = Notebook.Spreads;
+            yield return Then("on", Press(Key.E), (at + 1) % n);
+            yield return Then("back", Press(Key.Q), (at + n - 1) % n);
+            yield return Then("wheel", Wheel(-1), Leaves.Asked(at, n, Notebook.Begins, false, false, true, 0));
+            yield return Then("key", Press(Key.F), Leaves.Asked(at, n, Notebook.Begins, false, false, true, 0));
+            yield return Then("wheel-up", Wheel(1), Leaves.Asked(at, n, Notebook.Begins, false, false, false, 1));
+            yield return Press(Key.N); yield return Wait(1);
+            Expect(!On<Walker>().HandsFull && On<Angler>().Way == way, "closed, and the same rod in the hands");
         }
 
         IEnumerator WatersAgain()

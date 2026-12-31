@@ -143,16 +143,24 @@ public static class WaterPage
 
     // ---- the fish
 
-    /// Where each is drawn: on its spot, or beside it when another lies there already.
+    /// Where each is drawn: on its spot, or beside it in the water when another lies there already.
     static List<Vector2> Marks(List<Catch> here, Sheet sheet)
     {
         var marks = new List<Vector2>();
+        bool Wet(Vector2 at) { var p = sheet.Back(at); float y = sheet.height(p); return y < 0 || !float.IsNaN(Brook.Level(new Vector3(p.x, y + 0.3f, p.y))); }
         foreach (var c in here)
         {
-            Vector2 spot = sheet.On(new Vector2(c.x, c.z)), at = spot;
-            for (int i = 1; i < 40 && marks.Exists(m => Mathf.Abs(m.x - at.x) < Fish * 0.95f && Mathf.Abs(m.y - at.y) < Fish * 0.5f); i++)
-                at = spot + new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * (6 * Mathf.Sqrt(i) * 1.6f);
-            marks.Add(at);
+            var spot = sheet.On(new Vector2(c.x, c.z));
+            var (best, least) = (spot, float.MaxValue);
+            for (int i = 0; i < 40 && least > 0; i++)
+            {
+                var at = spot + new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * (6 * Mathf.Sqrt(i) * 1.6f);
+                // How much it lies on others. On land is worse than on any fish.
+                float over = marks.Sum(m => Mathf.Max(0, 1 - Mathf.Abs(m.x - at.x) / (Fish * 0.95f)) * Mathf.Max(0, 1 - Mathf.Abs(m.y - at.y) / (Fish * 0.5f)));
+                foreach (float end in new[] { -16f, 0, 16 }) if (!Wet(at + new Vector2(end, 0))) over += 100;
+                if (over < least) (best, least) = (at, over);
+            }
+            marks.Add(best);
         }
         return marks;
     }

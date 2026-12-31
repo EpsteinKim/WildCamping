@@ -281,7 +281,9 @@ public static partial class CampLifePlay
                 yield return Big($"notebook-{i + 1}", 1);
                 yield return Press(Key.E); yield return Wait(1);
             }
-            Expect(!Shown() && !On<Walker>().HandsFull, "closed after the last page");
+            Expect(Shown(), "after the last page comes the first");
+            yield return Press(Key.N); yield return Wait(1);
+            Expect(!Shown() && !On<Walker>().HandsFull, "closed");
         }
 
         IEnumerator ShowSigns()

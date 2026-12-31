@@ -282,3 +282,10 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - `Fishing/Spots.cs`: 셋 넘게 모인 곳 둘까지 ㄱ, ㄴ으로 두르고, 셋 중 둘 넘게 같은 것(자리, 어종, 방법, 때, 비)만 한 줄로 말한다.
 - 저녁의 한 줄 "water page"(`Crafts.Next`, 찌 쪽 다음): 한 곳에서 셋을 낚은 뒤 한 번.
 - 그림: `WalkCheck.WaterPages`(없음, 셋, 스물). 빌드 단계 `waters waters2`(낮, 어스름, 불가). 시험 `SpotsTests`.
+
+## 수첩 넘기기 (2026-12-31)
+- E 다음 장, Q 앞 장, 휠(패드 어깨 단추)이나 F(패드 X)로 갈래. 휠의 쪽은 작업대의 줄과 같다(아래로 굴리면 아래 갈래). 왼쪽 버튼은 지도의 표시라서 쓰지 않았다. 끝에서 처음으로 돈다. 덮는 것은 N뿐이다. M으로 편 지도에서도 똑같이 넘긴다.
+- 갈래와 첫 장: `Notebook.Parts`. 쪽을 더 넣으면 여기도 고친다. 규칙은 `Fishing/Leaves.cs`, 글쇠는 `Journal.Update`, 아랫줄은 `Journal.Foot`.
+- 색인표는 책 오른쪽 가장자리의 그물 하나와 그림 하나(`Notebook.Tab`, `DrawTabs`)라 그리는 수가 하나 는다. 작업대가 책을 빌릴 때(`Bare`)는 숨는다.
+- 손이 찬 동안 낚싯대의 Q, F, 휠은 `Camper.Tick`이 막는다.
+- 그림 `WalkCheck.Leaves`, 빌드 단계 `tabs`, 시험 `LeavesTests`.

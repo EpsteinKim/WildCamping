@@ -1050,11 +1050,11 @@ public static class PlacesBuilder
         // Where to? By the fire where the ways leave, and wherever they part.
         Vector2 Out(string name, float metres) => ways[name].First(p => (p - camp).magnitude >= metres);
         Vector2 By(string name, float metres, float aside) { Vector2 p = Out(name, metres), on = (Out(name, metres + 3) - p).normalized; return p + new Vector2(on.y, -on.x) * aside; }
-        Sign(By("brook", 7.5f, -1.5f), camp, ("개울", Out("brook", 24)), ("폭포", Out("brook", 24)));
-        if (Land.Small) Sign(By("bay", 7.5f, 1.5f), camp, ("잠긴 나무", Out("bay", 24)));
+        Sign(By("brook", 7.5f, -1.5f), new[] { camp }, ("개울", Out("brook", 24)), ("폭포", Out("brook", 24)));
+        if (Land.Small) Sign(By("bay", 7.5f, 1.5f), new[] { camp }, ("잠긴 나무", Out("bay", 24)));
         else
         {
-        Sign(By("bay", 7.5f, 1.5f), camp, ("잠긴 나무", Out("bay", 24)), ("산속 온천", Out("spring", 24)));
+        Sign(By("bay", 7.5f, 1.5f), new[] { camp }, ("잠긴 나무", Out("bay", 24)), ("산속 온천", Out("spring", 24)));
         log.Write(Fork(ways["pass"], "바람 고개", ways["bay"], "잠긴 나무"));
         // The way to the pond leaves that to the wall seven metres after the one to the hut does: one post for the three.
         var (pond, hut) = (ways["pond"], ways["hut"]);
@@ -1062,20 +1062,24 @@ public static class PlacesBuilder
         log.Write(Fork(hut, "대피소", ways["foot of the wall"], "북벽", ("거울 못", pond[Mathf.Min(pond.Count - 1, parts + 10)])));
         }
         var (up, down) = (ways["falls"], ways["brook"]);
-        var bank_ = (up[7] - up[5]).normalized;
-        Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[Low].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
         if (Land.Small)
         {
-            // Where the way over the meadow leaves the brook's and where it comes to the fall's: read by who comes from the camp, and by who goes home.
             var (shore, meadow) = (ways["brook"], ways["meadow"]);
-            void Parts(List<Vector2> of, int k, int coming, params (string, Vector2)[] boards)
-            {
-                Vector2 on = (of[k] - of[k - coming]).normalized, side = new(on.y, -on.x);
-                var others = ways.Values.SelectMany(w => w).ToArray();
-                Sign(new[] { 1.6f, -1.6f }.Select(m => of[k] + side * m).OrderByDescending(p => others.Min(q => (q - p).sqrMagnitude)).First(), of[k - coming], boards);
-            }
-            Parts(shore, leaves, 6, ("폭포", meadow[12]), ("개울", shore[leaves + 12]));
-            Parts(up, meets, -5, ("야영지", meadow[^12]), ("개울", up[meets - 12]));
+            // The place some metres along a way from `k`, on or back: from there one reads what stands at the fork.
+            Vector2 Along(List<Vector2> way, int k, float metres) { int step = metres > 0 ? 1 : -1; float gone = 0; while (gone < Mathf.Abs(metres) && k + step >= 0 && k + step < way.Count) { gone += (way[k + step] - way[k]).magnitude; k += step; } return way[k]; }
+            // Between two ways, as soon as there is room for a post: by the side of both, and before the eyes of who comes to the fork.
+            Vector2 Between(IEnumerable<Vector2> a, List<Vector2> b) => a.Select(p => (p, near: b.OrderBy(q => (q - p).sqrMagnitude).First())).First(t => (t.p - t.near).magnitude > 2.5f) is var f ? (f.p + f.near) / 2 : default;
+            // At the brook: across from where the anglers' path comes in, so that the cairn beside that is not before it. Read from the camp, from the water and from the fall.
+            int comes = Enumerable.Range(0, up.Count).OrderBy(i => (up[i] - (Casts[0] + (up[i] - Casts[0]).normalized * 3)).sqrMagnitude).First();
+            Sign(up[comes] + (up[comes] - Casts[0]).normalized * 1.4f, new[] { Along(up, comes, -6.5f), Casts[0], Along(up, comes, 7.5f) }, ("폭포", Along(up, comes, 7)), ("야영지", Along(up, comes, -7)));
+            // Where the way over the meadow leaves the brook's, and where it comes to the fall's.
+            Sign(Between(meadow, shore), new[] { Along(shore, leaves, -6), Along(shore, leaves, 9), Along(meadow, 0, 9) }, ("폭포", meadow[12]), ("개울", shore[leaves + 12]));
+            Sign(Between(Enumerable.Reverse(meadow), up), new[] { Along(up, meets, 2), Along(up, meets, -11), Along(meadow, meadow.Count - 1, -12) }, ("야영지", meadow[^12]), ("개울", up[meets - 12]));
+        }
+        else
+        {
+        var bank_ = (up[7] - up[5]).normalized;
+        Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[Low].at - up[6]) > 0 ? -1.5f : 1.5f), new[] { down[^8] }, ("폭포", up[18]), ("야영지", down[^14]));
         }
         // Those who read it have trodden the grass away round its foot.
         int spurs = 0;
@@ -1142,8 +1146,8 @@ public static class PlacesBuilder
     /// The cells of Places/sign_d, in the order of Tools/make_sign_pictures.py.
     static readonly string[] Boards = { "개울", "폭포", "잠긴 나무", "산속 온천", "바람 고개", "대피소", "북벽", "거울 못", "야영지", "산정 호수", "연습 절벽" };
 
-    /// A weathered post with a board for every way that leaves here, its end cut to an arrow (Tools/make_signs.py). `from`: where one stands who looks for the way; `to`: a place some steps along it.
-    internal static void Sign(Vector2 at, Vector2 from, params (string name, Vector2 to)[] boards)
+    /// A weathered post with a board for every way that leaves here, its end cut to an arrow (Tools/make_signs.py). `eyes`: where those stop who look for the way, on each way in; `to`: a place some steps along it.
+    internal static void Sign(Vector2 at, Vector2[] eyes, params (string name, Vector2 to)[] boards)
     {
         var skin = Skin("sign", "Places/sign_d.jpg", "Places/sign_n.jpg", 0.15f);
         skin.shader = Shader.Find("WildCamping/Wet"); // the tarn's is put up after RainBuilder has given it to all others
@@ -1157,22 +1161,28 @@ public static class PlacesBuilder
         var parts = new List<(MeshRenderer[] looks, Matrix4x4 lies, Vector2 cell)>();
         var models = new List<GameObject>();
         MeshRenderer[] Part(string name) { models.Add(Model(name, (_, m) => m)); return models[^1].GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray(); }
-        parts.Add((Part("signpost"), Matrix4x4.Rotate(Quaternion.Euler(0, Any(0, 360), 0)), default));
+        parts.Add((Part("signpost"), Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0, Any(0, 360), 0), new Vector3(1, 1.2f, 1)), default));
+        var told = new List<string>();
         for (int i = 0; i < boards.Length; i++)
         {
             int cell = System.Array.IndexOf(Boards, boards[i].name);
             var looks = Part(boards[i].name.Length > 2 ? "signboard_long" : "signboard_short");
-            Vector2 sight = (at - from).normalized;
-            // It shows the way, but never so much along one's sight that its letters are lost.
-            float turn = Vector2.SignedAngle(sight, boards[i].to - at);
-            // But a board back to where one came from is for those who come from elsewhere, and points straight there: 60 degrees off, that to the camp showed the way to the fall.
-            turn = (Mathf.Abs(turn) > 135 ? turn : Mathf.Sign(turn) * Mathf.Clamp(Mathf.Abs(turn), 60, 120)) * Mathf.Deg2Rad;
-            var way = new Vector2(sight.x * Mathf.Cos(turn) - sight.y * Mathf.Sin(turn), sight.x * Mathf.Sin(turn) + sight.y * Mathf.Cos(turn));
+            // It shows the way, but turned from it by as little as lets all read it who come from elsewhere: along one's sight the letters are lost. Letters are on both faces.
+            Vector2 true_ = (boards[i].to - at).normalized;
+            var sights = eyes.Where(e => Vector2.Angle(e - at, true_) > 45).Select(e => (at - e).normalized).ToArray();
+            Vector2 Off(float turn) => Quaternion.Euler(0, 0, turn) * true_;
+            float Read(Vector2 w) => sights.Select(e => Mathf.Abs(w.x * e.y - w.y * e.x)).DefaultIfEmpty(1).Min();
+            // Who comes from where it points sees it end on, coming at them; turned further it would send them off to the side.
+            int most = sights.Length < eyes.Length ? 12 : 60;
+            float off = Enumerable.Range(-most, 2 * most + 1).OrderByDescending(t => Mathf.Min(0.78f, Read(Off(t))) - Mathf.Abs(t) / 300f).First();
+            Vector2 way = Off(off);
+            Vector2 sight = sights.OrderBy(e => Mathf.Abs(way.x * e.y - way.y * e.x)).DefaultIfEmpty(true_).First();
+            told.Add($"{boards[i].name} {off:0} degrees off, {Read(way):0.00} of its width seen");
             bool right = looks[0].bounds.center.x > root.position.x; // which way the model's arrow points
             var stands = Quaternion.Euler(0, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg + (right ? -90 : 90), 0);
             var out_ = stands * Vector3.forward;
-            float side = Mathf.Sign(-(out_.x * sight.x + out_.z * sight.y)); // bolted on the side it is read from
-            parts.Add((looks, Matrix4x4.TRS(Vector3.up * (1.27f - 0.18f * i) + out_ * (side * 0.069f) + stands * Vector3.right * Any(-0.03f, 0.03f), stands * Quaternion.Euler(0, 0, Any(-7, 7)), new Vector3(Any(0.82f, 1.12f), Any(0.92f, 1.04f), 1)), new Vector2(cell % 3 * 682 / 2048f, -(cell / 3) * 160 / 1024f)));
+            float side = Mathf.Sign(-(out_.x * sight.x + out_.z * sight.y)); // bolted on the side where it is read most aslant: from there the post would hide its first letter
+            parts.Add((looks, Matrix4x4.TRS(Vector3.up * (1.54f - 0.25f * i) + out_ * (side * 0.071f) + new Vector3(way.x, 0, way.y) * 0.05f, stands * Quaternion.Euler(0, 0, Any(-1.5f, 1.5f)), new Vector3(Any(1.42f, 1.52f), Any(1.42f, 1.5f), 1.1f)), new Vector2(cell % 3 * 682 / 2048f, -(cell / 3) * 160 / 1024f)));
         }
         Renderer[] Look(int level)
         {
@@ -1204,8 +1214,8 @@ public static class PlacesBuilder
         }
         foreach (var m in models) Object.DestroyImmediate(m);
         var trunk = sign.gameObject.AddComponent<CapsuleCollider>();
-        (trunk.center, trunk.radius, trunk.height) = (new Vector3(0, 0.7f, 0), 0.07f, 1.5f);
-        Debug.Log($"SIGN {string.Join(", ", boards.Select(b => b.name))} at {at}, read from {from}");
+        (trunk.center, trunk.radius, trunk.height) = (new Vector3(0, 0.85f, 0), 0.07f, 1.8f);
+        Debug.Log($"SIGN {string.Join(", ", boards.Select(b => b.name))} at {at}, read from {string.Join(" ", eyes)}: {string.Join(", ", told)}");
     }
 
     /// Where the paths part: behind the fork between the two, seen by one who comes from the camp. The names of `a` and `b` are where they lead.
@@ -1216,7 +1226,7 @@ public static class PlacesBuilder
         while (k < a.Count - 1 && (a[k] - b[Near(a[k])]).magnitude < 3.4f) k++;
         int other = Near(a[k]);
         var at = (a[k] + b[other]) / 2;
-        Sign(at, a[Mathf.Max(0, last - 6)], more.Prepend((toB, b[Mathf.Min(b.Count - 1, other + 8)])).Prepend((toA, a[Mathf.Min(a.Count - 1, k + 8)])).ToArray());
+        Sign(at, new[] { a[Mathf.Max(0, last - 6)] }, more.Prepend((toB, b[Mathf.Min(b.Count - 1, other + 8)])).Prepend((toA, a[Mathf.Min(a.Count - 1, k + 8)])).ToArray());
         return $"| {toA} parts from {toB} at {at} ";
     }
 

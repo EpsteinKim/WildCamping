@@ -51,7 +51,8 @@ public partial class Guide : MonoBehaviour
     (string whole, string brief) today;
     readonly HashSet<string> kinds = new();
     Goals.Goal goal;
-    string ticked, called, wish, wishAt, rig, hunted;
+    string ticked, called, wish, wishAt, rig, hunted, old; // old: the kind of the old fish whose hour it is
+    bool beside; // within a cast of its lie
     (string words, string keys, bool feed)? ready;
     bool back, wormless; // see Goals.Now
     bool sent; // the words send one to the brook, line out or not
@@ -406,7 +407,7 @@ public partial class Guide : MonoBehaviour
             trap = Trapping(), trader = !Hint.Told("trader") && Where(Goals.Trader) != null, bench = !Hint.Told("bench") && Thing(CampSpot.Kind.Bench), ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
-            ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, wormless = wormless, noon = noon,
+            ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, old = old != null, wormless = wormless, noon = noon,
             ledger = angler.Way == Tackle.Float && angler.Ledger, waits = angler.Laid && angler.Thrown, beside = angler.Laid && angler.Thrown && !angler.Far, // in the boat's cradle it may lie with nothing out
              rings = angler.Rung, tea = flask ? flask.Left : 0, soup = flask && flask.Soup, dried = pouch && Warmth.Fed < 0.3f && pouch.Has(Food.Dried) && Warmth.ColdAt(eye.position.y) > 0.1f, seat = (stool || TryGetComponent(out stool)) && (stool.Sat || stool.Near(5)) ? stool.Sat ? 2 : 1 : 0,
             lead = rig?.Contains("봉돌") == true && !angler.Ledger, onWorm = rig?.StartsWith(Pouch.Name(Food.Worm)) == true, there = !away && Where(wishAt) is { } water && Flat(water - transform.position).magnitude < 35,
@@ -439,7 +440,13 @@ public partial class Guide : MonoBehaviour
         var today = Wishes.Of((int)(clock / 24), Angler.Catches);
         noon = Sighting(today.Exists(t => !t.done && t.wish.back == Noon.Plan), clock);
         if (noon == 0 && Diary.PartOf(clock) == "낮") today.RemoveAll(t => t.wish.back == Noon.Plan); // under cloud, or late in the afternoon
-        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.Hunt ? Goes(w.kind) : w.back == Noon.Plan ? Goals.Sunny : w.place, w.Rig, kept.slept && w.back != null && w.kind != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
+        var first = Wishes.Next(today, clock);
+        if (first is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.Hunt ? Goes(w.kind) : w.back == Noon.Plan ? Goals.Sunny : w.place, w.Rig, kept.slept && w.back != null && w.kind != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
+        old = back && first?.Old == true ? first?.kind : null;
+        // Come within a cast of its lie: there it is, named once.
+        bool by = old != null && Where(wishAt) is { } lie && Flat(lie - transform.position).magnitude < 35;
+        if (by && !beside && Level > 0) Glow.Note("큰 " + old, Where(wishAt).Value, 0.8f, 10, 0, 1);
+        beside = by;
         var hunt = today.Find(t => !t.done && t.wish.Hunt).wish;
         hunted = hunt.kind;
         if (hunted != null && hunt.part == Diary.PartOf(clock)) Vain(clock);

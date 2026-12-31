@@ -205,8 +205,10 @@ public class Notebook : MonoBehaviour
                 if (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
             }
         }
-        Add(ahead, signs.Take(1)); Add(away, lost.Take(1)); Add(old, trails.Take(1));
-        Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (old.Count > 0) Add(old, trails.Skip(1));
+        // An old fish that was lost, or is today's: when and how to try it again must not fall off the page.
+        bool big = trails.Count > 0 && (Wishes.Of((int)(now / 24), Angler.Catches).Exists(w => w.wish.Old) || OldTrout.All.Exists(o => Elders.Down(o.kind, now)));
+        Add(ahead, signs.Take(1)); if (big) Add(old, trails); Add(away, lost.Take(1)); if (!big) Add(old, trails.Take(1));
+        Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (!big && old.Count > 0) Add(old, trails.Skip(1));
         y = Write(right, 70, "오늘 해 볼 것", wishes);
         y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         y = Write(right, y, "다시 만날 놈", away);

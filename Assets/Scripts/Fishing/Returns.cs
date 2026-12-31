@@ -44,16 +44,18 @@ public static class Returns
 
         /// For the notebook: what happened, when to go again and with what, and what to do otherwise this time.
         public string Line => $"{(int)(hours / 24) + 1}일째 {Diary.Sky(hours)} {Diary.PartOf(hours)}, {Wishes.At(reach)} {Went} {(Risen ? "비에 개울이 불은 밤에" : "같은 때")} {Rig} 다시 갈 것. "
-            + how switch { How.Near => "발밑에서 서두르지 말 것.", How.Broke => "달아날 때는 감지 말 것.", How.Rocks => "걸자마자 세게 감을 것.", _ => "줄을 늦추지 말 것." };
+            + Otherwise(how);
     }
+    /// What to do otherwise the next time.
+    internal static string Otherwise(How how) => how switch { How.Near => "발밑에서 서두르지 말 것.", How.Broke => "달아날 때는 감지 말 것.", How.Rocks => "걸자마자 세게 감을 것.", _ => "줄을 늦추지 말 것." };
 
     /// A hooked fish is gone. Written down when it was a good one of its kind or one never met; `reach` is null where the notebook has no place for it.
     public static void Lost(string kind, string reach, string way, string bait, float kg, How how, List<Catch> all, double clock)
     {
+        if (Diary.Seen.Exists(s => s.what == $"old {kind} on" && clock - s.hours is >= 0 and < 2)) { Elders.Tried(kind, how.ToString(), clock); return; }
         if (reach == null || Species.Of(kind) is not { single: false, spared: false } who || kg < 0.2f) return;
         bool met = all.Exists(c => c.kind == kind);
         if (met && kg < 1 && kg < 0.55f * who.haunts.Max(h => h.large)) return;
-        if (Diary.Seen.Exists(s => s.what == $"old {kind} on" && clock - s.hours is >= 0 and < 2)) return;
         Diary.Saw(string.Join("|", Mark + kind, reach, way, bait, kg.ToString("0.00", CultureInfo.InvariantCulture), (int)how, met || how is How.Near or How.Rocks ? 1 : 0), clock);
     }
 

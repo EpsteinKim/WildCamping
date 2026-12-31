@@ -264,4 +264,6 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 잡은 기록의 `by`는 `tied:빛:크기:자리`. 자리는 `FlyBook.All`의 차례라 하나도 빼지 않는다. 벌레만 볼 때는 `FlyBook.Plain`.
 - `Tackle/TiedFlies.cs`: 같은 벌레의 새 파리가 휠에서 앞의 것을 대신하고, 앞의 것은 수첩에 남는다. 맨 파리를 뺄 때는 `angler.Part(i)`(상인도). 저장 "fly book", "tied notes".
 - 말하는 곳: 작업대의 플라이 줄, 매는 손 밑의 글, 수첩의 파리 상자(`Story`), 지난 며칠(`On`), 내일(`Ahead`), 저녁의 한 줄(`Crafts.Next`).
-- 그림: `WalkCheck.FlyOfDay`, `WalkCheck.FlyTints`(빛깔 전부). 빌드 단계 `flybook flybook2`.
+- 손에 든 파리의 색은 해가 지면 `FlyCopy`가 불빛 쪽으로 조금 물들이고, 옅은 색일수록 덜 빛난다. 날개는 빛을 거의 통과시키지 않는다(불 앞에서 하얗게 탔다).
+- 파리 상자 오른쪽 아래의 한 줄(`FlyBook.Honest`): 빛깔로는 물지 않는다고 말해 둔다. 두 마리분을 적는 칸은 글씨가 44로 준다.
+- 그림: `WalkCheck.FlyOfDay`, `WalkCheck.FlyTints`(빛깔 전부), `WalkCheck.FlyTintsFire`(불가의 하루살이 넷과 가득 찬 쪽). 빌드 단계 `flybook flybook2`.

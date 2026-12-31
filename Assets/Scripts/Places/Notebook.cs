@@ -325,8 +325,11 @@ public class Notebook : MonoBehaviour
             y += small ? 210 : 350;
             if (known && !small) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
             string words = known && FlyBook.Story(fly.key, Angler.Catches) is { } story ? fly.does.Split(". ")[0] + ". " + story : known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
-            foreach (var line in LastPage.Lines(Widow(words), 56, Broad)) { paper.Write(page, Side, y, Broad, line, 56); y += 60; }
+            // One with two records to tell is written smaller, or it runs into the next.
+            int size = LastPage.Lines(Widow(words), 56, Broad).Count > 3 ? 44 : 56;
+            foreach (var line in LastPage.Lines(Widow(words), size, Broad)) { paper.Write(page, Side, y, Broad, line, size); y += size + 4; }
         }
+        if (FlyBook.All.Count > 0) paper.Write(sheets[1], Side, LastPage.High - 80, Broad, FlyBook.Honest, 44);
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)

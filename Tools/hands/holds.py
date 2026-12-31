@@ -36,6 +36,8 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # The knife as a pencil, for lines cut into cork (Engraving.cs): the front of its handle between thumb, forefinger and middle finger, the rest of it over the web of the thumb. Origin: 6 mm behind the handle's front.
  pencil=(Pen(.0105,.007,(.12,-.76,.64),(-.55,-.6,-.6),.6,('index','middle'),(-50,-140),idle=((48,64),(60,74),(66,72))),(-.04,-.058,.115),dict(KNOB,index=[0,36,42,20],middle=[0,46,54,26],thumb=[.3,-.5,0,15,15])),
+ # A bare rod blank turned between thumb and two fingers (Winding.cs), its short end back past the web of the thumb. Lying across the fingers, as in the film, it can be held as well, but then the wrist bends by 45 degrees or the back of the hand hides it.
+ twirl=(Pinch(.0046,.1,(-.15,-.74,.66),(-.5,-.6,-.6),.3,('index','middle'),(-65,-115),idle=((48,64),(60,74),(66,72))),(-.03,-.062,.105),dict(KNOB,index=[0,40,48,22],middle=[0,50,60,28],thumb=[.3,-.5,0,15,15])),
  # A reel's handle as people wind (with the side of the forefinger behind it, only a thumb was seen on it): the pad of the thumb against those of the first two fingers, the others curled below; the knob turns between them.
  # The hook in a fish's mouth: as `pinch`, but the fingers less folded back under the hand, ring finger and little finger in the palm.
  take=(Pinch(.0012,.006,(-.15,-.72,.68),(-.12,-.66,-.74),.6,('index',),(-90,),idle=((50,66),(64,76),(70,74))),(-.026,-.066,.104)),
@@ -45,7 +47,7 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  flyknob=(Pinch(.0043,.008,(-.2,-.55,.81),(-.12,-.83,-.54),.6,('index',),(-90,),idle=FIST,like=dict(index=(52,64,24))),(-.024,-.066,.085),dict(KNOB,index=[0,50,64,26],middle=[0,64,82,44],ring=[0,72,86,45],little=[0,76,84,44])))
 # The winding hand sits 7 mm out along the knob of make_rods.py (Hands.cs), so the finger ends lie over its inner end: its true outline there, not a long bar.
 k=JOBS['crank'][0]; k.span=(-.006,.0208); k.radius=lambda z:np.interp(z-.007,(-.013,-.0112,-.0065,-.002,.002,.007,.011,.0138),(.004,.0078,.0099,.0105,.0103,.0092,.0077,.0054))
-JOBS['pencil'][0].span=(-.1,.007)
+JOBS['pencil'][0].span=(-.1,.007); JOBS['twirl'][0].press=700  # with 110 the thumb stood 3 mm off
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
 # 18: an oar, the hatchet, a stick: the thumb closes round it under the fingers and none of them stands off its neighbour (along below -1).

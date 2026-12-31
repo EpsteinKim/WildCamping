@@ -106,7 +106,7 @@ public class Chopper : Chore
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         (act, t, raise, cracked, fetched, set) = (Act.Ready, 0, 0, 0, 0, 0);
         // The widest fist there is goes round 6 cm: moved out to the bark and half open it lies on the log's side. Above its middle, where the arms reach.
-        HandHold Side(Vector3 out_) => new(log, out_ * (Wide - 0.06f) + Vector3.back * 0.08f, Vector3.back, out_, 0.06f) { Closed = 0.66f };
+        HandHold Side(Vector3 out_) => new(log, out_ * (Wide - 0.06f) + Vector3.back * 0.08f, Vector3.back, out_, 0.06f) { Closed = 0.66f, Full = 0.66f };
         onRound = new[] { Side(Vector3.left), Side(Vector3.right) };
         foreach (var c in hatchet.GetComponentsInChildren<Collider>()) c.enabled = false;
     }
@@ -146,7 +146,7 @@ public class Chopper : Chore
             // Lifted from beside the feet, over the edge of the block and down.
             set = Mathf.Min(1, set + dt / 0.95f);
             float k = Mathf.SmoothStep(0, 1, set);
-            log.position = Vector3.Lerp(eye.position + Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(0, -0.95f, 0.36f), top + Vector3.up * Tall / 2, k) + Vector3.up * (0.6f * k * (1 - k));
+            log.position = Vector3.Lerp(eye.position + Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(0, -0.8f, 0.36f), top + Vector3.up * Tall / 2, k) + Vector3.up * (0.6f * k * (1 - k));
             (camper.Held[0], camper.Held[1]) = (onRound[0], onRound[1]);
             Approach(dt);
             Stoop(true, dt);

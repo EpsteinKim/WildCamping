@@ -53,7 +53,7 @@ public class StuffBox : MonoBehaviour
     {
         Vector3 fire = camper.fire.transform.position, stands = bench.position - bench.forward * 1.2f;
         var others = spots.Where(s => s.kind is not (CampSpot.Kind.Bench or CampSpot.Kind.Fire or CampSpot.Kind.Boat)).Select(s => s.transform.position).Append(fire + new Vector3(0.9f, 0, -0.6f)).ToArray();
-        var bed = System.Array.Find(spots, s => s.kind == CampSpot.Kind.Bed);
+        var bed = spots.Where(s => s.kind == CampSpot.Kind.Bed).OrderBy(s => (s.transform.position - fire).sqrMagnitude).FirstOrDefault(); // the camp's own (Shelf)
         static float Flat(Vector3 d) => new Vector2(d.x, d.z).magnitude;
         (Vector3 at, Quaternion turn, float good) best = (bench.position + bench.right * 0.55f, bench.rotation * Quaternion.Euler(0, 180, 0), float.NegativeInfinity);
         foreach (int side in new[] { -1, 1 })

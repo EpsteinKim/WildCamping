@@ -32,7 +32,7 @@ Shader "WildCamping/Smoke"
             float4 _HungPot;  // a pot over the fire (Pot): xyz its bottom, w its reach; 0 for none
             float _Small;     // 1 the whole fire, below it one just lit: its smoke is a thread from the twigs, seen from the foot up (Campfire)
             float4 _Held;     // a fish held in the fire (Camper): xyz its middle, w its reach; 0 for none
-            float4 _HearthTint; // the colour of the fire's light now, linear (Campfire.LightSmoke): 2900 K in flame, 2200 K on coals, 1850 K grilling
+            float4 _HearthTint; // the colour of the fire's light now, linear (Campfire.LightSmoke): 2900 K in flame, 2200 K on coals, 2600 K grilling
             float4 _Slab;     // the hot stone laid at the fire (HotStone): xyz its middle, w its reach; 0 when it is not
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
@@ -87,10 +87,11 @@ Shader "WildCamping/Smoke"
                 // particle's curve did the rest (SmokerCheck 04: nothing seen at 22 m). Noise at the particle's own scale, soft, every particle a share.
                 UNITY_BRANCH if (_Steady > 0)
                 {
-                    // The same scale every way (stretched upward it drew vertical streaks in the build), and never quite empty: one veil with thicker and thinner parts, not puffs with gaps.
-                    float3 w = (p - float3(0, _FireTime * 0.25, 0)) * 1.6;
+                    // The same scale every way (stretched upward it drew vertical streaks in the build). Whole where it leaves the cloth, eaten by the noise as it thins (its alpha falls with age): it breaks up instead of ending as one cloud.
+                    float3 w = (p - float3(0, _FireTime * 0.25, 0)) * 2.2;
                     float n = Grain(w) * 0.65 + Grain(w * 2.2 + 1.3) * 0.35;
-                    a = round * round * lerp(0.5, 1, smoothstep(0.25, 0.75, n));
+                    float aged = saturate(1 - i.colour.a / 0.3);
+                    a = round * round * smoothstep(0.3 * aged, 0.65 + 0.15 * aged, n);
                     steamy = 0;
                 }
                 a *= i.colour.a;

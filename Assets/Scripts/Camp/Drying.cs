@@ -29,6 +29,7 @@ public class Drying : Chore
     double lit = double.NaN;
     ParticleSystem fume;
     Light smokerGlow;
+    Material coals; // the smoker's
     float leaned = -9;
     static readonly AnimationCurve Leaning = new(new Keyframe(0, 0), new Keyframe(0.35f, 0.5f), new Keyframe(1, 1));
     GameObject built; // the smoker itself, shown once it is made
@@ -343,6 +344,7 @@ public class Drying : Chore
                 }
             }
             if (smokerGlow && smokerGlow.enabled != on) smokerGlow.enabled = on;
+            if (coals) coals.SetVector("_Burn", new Vector4(1, on ? 0.35f : 0, 0.5f, 1)); // loose coals, choked under green wood: a dull red in the gaps (Heat.hlsl)
         }
         if (bodies.Count == 0 && (smoke || !camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
         float away = (rack.position - eye.position).sqrMagnitude;
@@ -538,12 +540,19 @@ public class Drying : Chore
         foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             foreach (var m in r.sharedMaterials)
                 if (m && m.name.StartsWith("camp_") && m.name.Split(' ')[0] is var n && !own.ContainsKey(n[5..])) own[n[5..]] = m;
-        // The cloth of this smoker greyed by its smoke, and black at the top where the smoke goes out: its own two, made once.
-        if (own.TryGetValue("tarp", out var tarp))
+        // The tent's canvas with a picture of its own, tarred by the smoke (Tools/make_smoker_cloth.py): one material for the whole cloth. Its threads stay (the detail map); the tent's seams, which lay across it three times over, do not.
+        if (own.TryGetValue("tarp", out var tarp) && Resources.Load<Texture2D>("smoker_cloth") is { } stains)
         {
-            Material Stained(float k, string n) { var m = new Material(tarp) { name = n }; m.SetColor("_BaseColor", tarp.GetColor("_BaseColor") * new Color(k, k * 0.97f, k * 0.92f, 1)); return m; }
-            (own["tarp"], own["soot"]) = (Stained(0.72f, "smoker cloth"), Stained(0.45f, "smoker cloth, sooty"));
+            var cloth = new Material(tarp) { name = "smoker cloth" };
+            cloth.SetTexture("_BaseColorMap", stains);
+            cloth.SetTexture("_MaskMap", Resources.Load<Texture2D>("smoker_cloth_m"));
+            cloth.SetTextureScale("_BaseColorMap", new Vector2(1 / 2.4f, 1 / 0.75f)); // the model's UVs run so far
+            cloth.SetColor("_BaseColor", Color.white);
+            cloth.SetFloat("_NormalScale", 0);
+            cloth.SetFloat("_Thickness", 0.31f); // only a name for Wet.hlsl: how much light comes through is in its map
+            (own["tarp"], own["soot"]) = (cloth, cloth);
         }
+        if (own.TryGetValue("ash", out var ash)) own["coal"] = ash; // the model's round plate under the fire is its ash; the coals lie on it (below)
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
             var mats = r.sharedMaterials;
@@ -565,6 +574,18 @@ public class Drying : Chore
                 st.localScale = Vector3.one * (0.13f + 0.02f * Mathf.Sin(i * 2.1f)) / Mathf.Max(0.05f, stone.sharedMesh.bounds.size.magnitude);
                 if (st.TryGetComponent<MeshRenderer>(out var sr)) sr.shadowCastingMode = ShadowCastingMode.Off;
             }
+        // Coals like those raked out of the camp fire (Tools/make_coals.py).
+        Renderer[] looks = null;
+        if (camper.fire.rakedShape && embers)
+        {
+            var bed = Instantiate(camper.fire.rakedShape, root).transform;
+            bed.name = "Smoker coals";
+            bed.SetPositionAndRotation(embers.position + Vector3.down * 0.02f, Quaternion.Euler(0, 40, 0));
+            looks = bed.GetComponentsInChildren<Renderer>();
+            var coal = new Material(looks[0].sharedMaterial) { name = "smoker coals" };
+            coal.SetColor("_BaseColor", new Color(0.62f, 0.6f, 0.58f)); // the camp fire's glare does not lie on them: as pale as the hearth's they were white crumbs
+            foreach (var r in looks) (r.sharedMaterial, r.shadowCastingMode) = (coal, ShadowCastingMode.Off);
+        }
         Light glowMade = null;
         // The embers' glow from below, no shadow: what lights the fish at dusk.
         if (camper.fire.GetComponentInChildren<Light>(true) is { } flame && embers)
@@ -589,26 +610,27 @@ public class Drying : Chore
         else rack.localPosition = new Vector3(0, 0.95f, 0);
         var smoker = camper.gameObject.AddComponent<Drying>();
         (smoker.smoke, smoker.rack, smoker.cord, smoker.near, smoker.far, smoker.dried, smoker.built, smoker.smokerGlow) = (true, rack, pole.cord, pole.near, pole.far, pole.dried, root.gameObject, glowMade);
+        if (looks != null) smoker.coals = looks[0].sharedMaterial;
         smoker.Find();
         // A thin blue-grey smoke seeping from the top edge and a little through the opening, leaning with the wind: the camp fire's system, made steady (Smoke.shader _Steady), 25 or so.
         if (camper.fire.smoke)
         {
             var fume = smoker.fume = Instantiate(camper.fire.smoke, root);
-            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.1f, Quaternion.identity); // the top edge of the cloth
+            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.15f, Quaternion.identity); // over the top edge of the cloth (1.13): at it, half of every puff hung before the cloth and the fish
             var look = fume.GetComponent<ParticleSystemRenderer>();
             var steady = new Material(look.sharedMaterial) { name = "smoker smoke" };
             steady.SetFloat("_Steady", 1);
             (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
-            // 0.25 m at the cloth's edge growing to 1.2 m over five seconds, 0.4 m/s up, alpha 0.45 at a tenth of its life falling evenly to nothing, 25 to 30 alive,
-            // born on the ring of the top edge. On paper (2026-12-30): seven of them overlap a ray half a metre over the top, each 0.375 x 1/3 (round squared) x 0.5 (noise) = 0.06, together 0.36 to 0.44.
+            // As films of green wood smouldering show it by day: a thin bluish haze, seen before dark firs and hardly before the sky, torn and gone within two metres.
+            // A third of a metre at the cloth's edge growing to one metre in three seconds, 0.4 m/s up, some 20 alive, born on the ring of the top edge. (Until 12-31: 48 of up to 2.2 m, a white cloud larger than the smoker.)
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (48, 1, new ParticleSystem.MinMaxCurve(4.6f, 5.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.8f, 0.86f, 1)));
+            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (24, 1, new ParticleSystem.MinMaxCurve(2.6f, 3.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.77f, 0.86f, 1)));
             var rate = fume.emission;
-            (rate.rateOverTime, rate.enabled) = (9.5f, false);
+            (rate.rateOverTime, rate.enabled) = (7, false);
             var mouth = fume.shape;
             (mouth.shapeType, mouth.radius, mouth.radiusThickness, mouth.rotation) = (ParticleSystemShapeType.Circle, 0.11f, 0, new Vector3(90, 0, 0)); // within the poles' crossing, where the cloth leaves its top open
             var grow = fume.sizeOverLifetime;
-            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(2.2f, new AnimationCurve(new Keyframe(0, 0.6f / 2.2f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
+            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.35f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
             var push = fume.forceOverLifetime;
             push.enabled = false;
             var up = fume.velocityOverLifetime;

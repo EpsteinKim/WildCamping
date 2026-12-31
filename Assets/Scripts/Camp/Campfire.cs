@@ -100,7 +100,7 @@ public class Campfire : MonoBehaviour
         twig = kindling[0].transform.localScale;
         if (middle == Vector3.zero) (middle, puff, lasts) = (flame.transform.localPosition, new Vector2(smoke.main.startSize.constantMin, smoke.main.startSize.constantMax), new Vector2(smoke.main.startLifetime.constantMin, smoke.main.startLifetime.constantMax));
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
-        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) (wide.shapeRadius, wide.volumetricDimmer) = (Mathf.Max(wide.shapeRadius, 0.25f), 0.15f); // the haze it lit was a ball of light beside and above the flames, as if a second lamp hung there; the air round a real fire is black
+        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) (wide.shapeRadius, wide.volumetricDimmer) = (Mathf.Max(wide.shapeRadius, 0.25f), 0.05f); // at 0.15 it still laid a veil over the wall of logs from five metres off, half white; the haze it lit was a ball of light beside and above the flames, as if a second lamp hung there; the air round a real fire is black
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
         if (glow) glow.transform.rotation = Quaternion.identity;
         Points(sparks);
@@ -431,9 +431,9 @@ public class Campfire : MonoBehaviour
         spill = Application.isPlaying ? Mathf.MoveTowards(spill, evening, dt / 2) : evening;
         int step = Mathf.RoundToInt(12 * spill);
         glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, down: Mathf.Pow(4, step / 12f));
-        // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
+        // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes half of that for white: at 1850 K ash, stones, hand and coals were one orange; at 2600, as the cook's own light (Camper), only the coals are red.
         float flaming = Mathf.Lerp(2200, 2900, flames);
-        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 1850 : flaming, flaming, spill), 1500 * dt);
+        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 2600 : flaming, flaming, spill), 1500 * dt);
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);
@@ -510,7 +510,7 @@ public class Campfire : MonoBehaviour
     float lightHeight = -1;
     public float LightHeight => lightHeight; // for the checks
 
-    /// Something roasts before the fire this frame (Camper): the light is redder and lower then, as from the coals.
+    /// Something roasts before the fire this frame (Camper): the light is lower then, as from the coals.
     public void Grill() => grillUntil = clock + 0.2f;
     Vector3 showAt, showWay;
 

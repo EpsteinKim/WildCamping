@@ -8,7 +8,7 @@ public class Stool : Chore
 {
     public const float Tall = 0.34f, Wide = 0.105f; // as the round on the block (Chopper)
     public const float Long = 1.6f; // times the size of a rod rest
-    const float Grabs = 0.8f, Tips = 1.25f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, High = 1.02f, Lean = 24, Clears = 0.2f; // s; times the size of a rod rest; the stick's crotch over the ground; degrees; m the log comes up while it is tipped, so that the arms pass over the pile
+    const float Grabs = 0.8f, Tips = 1.25f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
 
     [Serializable] struct State { public bool there; public Vector3 at; public float yaw; }
 
@@ -18,7 +18,8 @@ public class Stool : Chore
     Vector3 low, lying; // from the standing eye to the stooping one; and to where it is over a log that lies
     Quaternion sides; // the way a lying log points, level: the hands come to its left and right
     bool lay;
-    int waits; // the hand the pile is in the way of: the other tips the log up, and it comes to it over the pile; -1: neither
+    int waits; // the hand the pile is in the way of: the other tips the log up on its lower edge, it comes to it over the pile, and only then both lift; -1: neither
+    float Both => waits < 0 ? Tips : Tips + 0.2f; // s: both have it
     Walker walker;
     Transform seat, log, pad, crook, view, palms; // `palms`: between the hands, its z ahead
     CampSpot spot;
@@ -213,7 +214,9 @@ public class Stool : Chore
         var middle = from.position + (lay ? axis * Tall / 2 : Vector3.up * Held);
         float left = lay ? Through(middle, -1) : 0, right = lay ? Through(middle, 1) : 0;
         waits = Mathf.Max(left, right) < 0.02f ? -1 : left > right ? 0 : 1;
-        Stoop(from.position + Vector3.up * (Held + Clears));
+        // Stood on end it is on the ground, a radius lower, and drawn clear of the pile to where the arm passes beside that.
+        if (lay) to.position += Vector3.down * Wide + (waits < 0 ? Vector3.zero : facing * new Vector3(waits == 0 ? 0.24f : -0.24f, 0, 0.03f));
+        Stoop(to.position + Vector3.up * (waits < 0 ? Held : Held + 0.13f));
         lying = Over(middle);
         Dress();
         Took?.Invoke();
@@ -257,7 +260,10 @@ public class Stool : Chore
     {
         // The steeper one looks down, the nearer: the shoulders stay out of the view, and from there the arms were 16 cm short.
         var nearer = new Vector3(0, -0.08f, 0.09f) * Mathf.InverseLerp(57, 78, walker.Pitch);
-        eye.localPosition = Vector3.up * Camper.Standing + ((act == Act.Lift ? Vector3.Lerp(lying, low, Ease(Grabs - 0.1f, Tips, t)) : low) + nearer) * how;
+        // Ahead before down, and up before back: with the log in the arms the straight way went through the pile.
+        var over = (act == Act.Lift ? Vector3.Lerp(lying, low, Ease(Grabs - 0.1f, Tips, t)) : low) + nearer;
+        float ahead = 1 - Mathf.Pow(1 - how, 1.8f);
+        eye.localPosition = Vector3.up * Camper.Standing + new Vector3(over.x * ahead, over.y * how, over.z * ahead);
         walker.Pitch += gaze * (how - bent);
         bent = how;
     }
@@ -287,7 +293,7 @@ public class Stool : Chore
             {
                 // Knees and back go down first, then the hands out, the elbows below them and close to the ribs; round a lying log the fingers are more open.
                 onLog[i].Full = Mathf.Lerp(lay ? 0.5f : 0.66f, 0.66f, tipped);
-                onLog[i].Closed = onLog[i].Full * (act == Act.Lift ? (i == waits ? Mathf.InverseLerp(Tips - 0.3f, Tips, t) : Mathf.InverseLerp(0.35f, Grabs, t)) : 1);
+                onLog[i].Closed = onLog[i].Full * (act == Act.Lift ? (i == waits ? Mathf.InverseLerp(Tips - 0.1f, Both, t) : Mathf.InverseLerp(0.35f, Grabs, t)) : 1);
                 onLog[i].From = i == waits ? new Vector3((i * 2 - 1) * 0.3f, -0.26f, -0.05f) : null; // the hip is down among the pile
                 onLog[i].Elbow = act == Act.Lift ? Quaternion.Euler(0, transform.eulerAngles.y, 0) * Pole(i * 2 - 1) : null;
             }
@@ -295,14 +301,21 @@ public class Stool : Chore
             if (act == Act.Lift)
             {
                 var eyes = eye.position;
-                Bend(Ease(0, 0.55f, t) * (1 - Ease(Tips, Tips + Lifts, t)));
+                Bend(Ease(0, 0.55f, t) * (1 - Ease(Both, Both + Lifts, t)));
                 grip?.Along(eye.position - eyes); // it stayed behind the rising body, and the hands came off it by 25 cm
-                float up = Ease(Grabs - 0.1f, Tips, t);
-                if (t < Tips) seat.SetPositionAndRotation(from.position + Vector3.up * (Clears * up), Quaternion.Slerp(from.rotation, to.rotation, up));
+                if (t < Both)
+                {
+                    // On the lower edge of its foot, which slides on the ground.
+                    var turn = Quaternion.Slerp(from.rotation, to.rotation, tipped);
+                    var at = Vector3.Lerp(from.position, to.position, tipped);
+                    float up = (turn * Vector3.up).y;
+                    if (lay) at.y = to.position.y + Wide * Mathf.Sqrt(Mathf.Max(0, 1 - up * up));
+                    seat.SetPositionAndRotation(at, turn);
+                }
                 // It turns between the palms: held as if it stood, the hands pointed at the ground there and both elbows stood up in the view.
                 palms.SetPositionAndRotation(seat.TransformPoint(Vector3.up * Mathf.Lerp(lay ? Tall / 2 : Held, Held, tipped)), Quaternion.Slerp(Quaternion.Slerp(sides, to.rotation, tipped), seat.rotation, lay ? Mathf.Lerp(0.35f, 1, tipped) : 1));
-                if (t < Tips) return;
-                if (t > Tips + Lifts) { Rise(); act = Act.Carry; }
+                if (t < Both) return;
+                if (t > Both + Lifts) { Rise(); act = Act.Carry; }
             }
             // The steeper one looks down on it, the closer to the body, or the arms would not reach it from shoulders out of the view.
             (grip ??= new Grip(seat, eye, Lifts)).Hold(dt, new Vector3(0, -0.4f - Tall / 2, Mathf.Lerp(0.46f, 0.38f, Mathf.InverseLerp(15, 50, walker.Pitch))), Quaternion.identity, 0.7f);

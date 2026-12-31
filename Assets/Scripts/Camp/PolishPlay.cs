@@ -196,7 +196,7 @@ public static partial class CampLifePlay
             Expect(stool.Busy, "F at the block takes a round");
             if (!stool.Busy) yield break;
             Log($"{Vector3.ProjectOnPlane(player.transform.position - heap, Vector3.up).magnitude:0.00} m from the pile, the hand that waits: {Of<int>(stool, "waits")}");
-            yield return Strip("lift", 0.5f, 0.75f, 0.98f, 1.1f, 1.3f, 1.8f);
+            yield return Strip("lift", 0.6f, 0.85f, 1.2f, 1.3f, 1.45f, 1.9f);
             yield return Until("Carry", 3);
             Expect(Doing() == "Carry" && !walker.Seated, "it is in the arms");
 

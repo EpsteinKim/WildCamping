@@ -32,7 +32,7 @@ public class Keepsake : Chore
         hung = System.Array.ConvertAll(All, a => a.rotation);
         hold = new HandHold(mine, new Vector3(0, -0.3f, 0), Vector3.up, new Vector3(0.3f, 0, -0.9f), 0.026f, 0.02f);
         finger = new GameObject("Touching hand").transform;
-        point = new HandHold(finger, Vector3.zero, Vector3.forward) { Closed = 0.7f };
+        point = new HandHold(finger, Vector3.zero, Vector3.forward) { Closed = 0.7f, Full = 0.7f };
         Show();
     }
 

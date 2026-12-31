@@ -394,7 +394,15 @@ public static class CampBuilder
                 box.Expand(new Vector3(size * 0.5f / Mathf.Abs(scale.x), size * 0.5f / Mathf.Abs(scale.y), size * 0.5f / Mathf.Abs(scale.z)));
                 if (box.Contains(thing.transform.InverseTransformPoint(at + Vector3.up * size * 0.3f))) return false;
             }
-            var kind = kinds[rng.Next(4)][size > 0.17f ? 0 : 1];
+            var (shape, own, whole) = Cobble(kinds[rng.Next(4)][size > 0.17f ? 0 : 1]);
+            float scaled = size / Mathf.Max(whole.size.x, whole.size.z), flat = scaled * R(0.65f, 0.85f); // water has worn them flat
+            laid.Add(new CombineInstance { mesh = shape, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.42f, 0.64f)) * flat, Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9)), new Vector3(scaled, flat, scaled)) * own });
+            spots.Add((at, size));
+            return true;
+        }
+        // One clad in a pebble of the picture, and what turns it upright.
+        (Mesh shape, Matrix4x4 own, Bounds whole) Cobble(MeshFilter kind)
+        {
             var own = Matrix4x4.TRS(Vector3.zero, kind.transform.rotation, kind.transform.lossyScale);
             var shape = Object.Instantiate(kind.sharedMesh);
             var points = shape.vertices.Select(own.MultiplyPoint3x4).ToArray();
@@ -402,10 +410,7 @@ public static class CampBuilder
             var (x, y, r) = Pebbles[rng.Next(Pebbles.Length)];
             shape.uv = points.Select(p => new Vector2(x + (p.x - whole.center.x) / whole.extents.x * r, 1024 - y + (p.z - whole.center.z) / whole.extents.z * r) / 1024).ToArray();
             shape.RecalculateTangents();
-            float scaled = size / Mathf.Max(whole.size.x, whole.size.z), flat = scaled * R(0.65f, 0.85f); // water has worn them flat
-            laid.Add(new CombineInstance { mesh = shape, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.42f, 0.64f)) * flat, Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9)), new Vector3(scaled, flat, scaled)) * own });
-            spots.Add((at, size));
-            return true;
+            return (shape, own, whole);
         }
         foreach (var (r, low, _) in things)
         {
@@ -451,6 +456,20 @@ public static class CampBuilder
             return r;
         }
         Renderer near = Put("strewn near", ShadowCastingMode.On), plain = Put("strewn far", ShadowCastingMode.Off);
+        // Four more for the corners of the tarpaulin over the wood (CampWeather), each standing on its own middle.
+        var camper = Object.FindAnyObjectByType<Camper>();
+        camper.cobbled = skin;
+        camper.cobbles = kinds.Select((k, i) =>
+        {
+            var (shape, own, whole) = Cobble(k[1]);
+            float scaled = (0.17f + 0.015f * i) / Mathf.Max(whole.size.x, whole.size.z);
+            var one = new Mesh();
+            one.CombineMeshes(new[] { new CombineInstance { mesh = shape, transform = Matrix4x4.Scale(new Vector3(scaled, scaled * 0.7f, scaled)) * Matrix4x4.Translate(new Vector3(-whole.center.x, -whole.min.y, -whole.center.z)) * own } }, true, true);
+            one.colors = Enumerable.Repeat(new Color(0.2f, 0, 0, 0), one.vertexCount).ToArray();
+            Object.DestroyImmediate(shape);
+            return Kept(one, $"tarp_stone_{i}");
+        }).ToArray();
+        EditorUtility.SetDirty(camper);
         group.SetLODs(new[] { new LOD(0.5f, new[] { near }), new LOD(0.1f, new[] { plain }) });
         group.RecalculateBounds();
         float At(float metres) => group.size / (2 * metres * Mathf.Tan(32.5f * Mathf.Deg2Rad));

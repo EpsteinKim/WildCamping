@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "log" => SeatLog(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -399,6 +399,135 @@ public static partial class CampLifePlay
                 yield return Wait(1.6f);
                 Expect(On<Walker>().enabled && !On<Walker>().Seated && On<Pouch>().Has(food), "picked " + food);
             }
+        }
+
+        // --- the weather at the camp: `weather` ends with a save that `weather2` goes on from, and that one with a save from before there was any of it for `weather3`
+
+        (string offer, string lesson) Said()
+        {
+            var hint = FindAnyObjectByType<Hint>();
+            return hint ? (Of<float>(hint, "offerAge") < 0.25f ? Of<string>(hint, "offer") : "", Of<float>(hint, "lessonAge") < Of<float>(hint, "lessonLife") ? Of<string>(hint, "lesson") : "") : ("", "");
+        }
+
+        /// So many pictures, so many seconds apart, as the clock of the game goes.
+        IEnumerator Film(string name, int shots, float each)
+        {
+            float begun = Time.time;
+            for (int i = 0; i < shots; i++) { while (Time.time - begun < i * each) yield return null; Log($"{name}{i}: {Time.time - begun:0.00} s"); yield return Shot(name + i); }
+        }
+
+        /// Before the pile, on the side where nothing stands, near enough to take a log.
+        IEnumerator ToPile(Vector3 pile)
+        {
+            var at = Enumerable.Range(0, 24).Select(i => On(pile + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * 1.25f))
+                .FirstOrDefault(p => !Physics.CheckCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 1.6f, 0.32f, ~0, QueryTriggerInteraction.Ignore));
+            yield return Go(at, pile + Vector3.up * 0.1f);
+        }
+
+        IEnumerator Blown()
+        {
+            var (day, w, camper, fire) = (FindAnyObjectByType<Day>(), On<CampWeather>(), On<Camper>(), FindAnyObjectByType<Campfire>());
+            var sheet = GameObject.Find("Tarpaulin over the wood").transform;
+            Vector3 pile = camper.woodpile.position, hearth = fire.transform.position, wind = Quaternion.Euler(0, -Wind.Heading, 0) * Vector3.right;
+            string Doing() => Of<object>(w, "act").ToString();
+            Expect(!Of<bool>(w, "off") && w.Wet == 0, "a new journey: the cover lies on the wood, which is dry");
+            yield return Go(pile - wind * 2.6f, pile + wind * 2 + Vector3.up * 0.4f);
+            day.Show(36.285); yield return Wait(1);
+            yield return Shot("weather-covered");
+            for (float s = 0; !Of<bool>(w, "off") && s < 20; s += Time.deltaTime) yield return null;
+            Expect(Of<bool>(w, "off"), $"the gust takes it at {Day.Clock:0.00}");
+            yield return Film("weather-fly", 10, 0.4f);
+            for (float s = 0; !Said().lesson.Contains("장작 덮개") && s < 20; s += Time.deltaTime) yield return null;
+            Expect(Said().lesson.Contains("장작 덮개"), "the notice: " + Said().lesson);
+            yield return Shot("weather-notice");
+            Log($"it lies {(sheet.position - pile).magnitude:0.0} m off");
+            yield return Walk(sheet.position, 1.3f);
+            Look(sheet.position); yield return Wait(0.4f);
+            Expect(Said().offer.Contains("덮개 집기"), $"offered {Vector3.ProjectOnPlane(sheet.position - player.transform.position, Vector3.up).magnitude:0.0} m from it: " + Said().offer);
+            down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
+            yield return Film("weather-take", 10, 0.2f);
+            yield return Wait(0.3f);
+            Expect(Doing() == "Carry", "E takes it up: " + Doing());
+            yield return Shot("weather-carry");
+            yield return Walk(pile, 1.7f);
+            yield return ToPile(pile); yield return Wait(0.2f);
+            Expect(Said().offer.Contains("덮기"), "offered at the pile: " + Said().offer);
+            down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
+            yield return Film("weather-lay", 10, 0.2f);
+            yield return Wait(0.4f);
+            Expect(Doing() == "None" && !Of<bool>(w, "off") && !On<Walker>().Seated, "E lays it over the wood");
+            yield return Shot("weather-laid");
+
+            // Off again, and it rains on the wood.
+            w.BlowOff(false);
+            var at = sheet.position;
+            day.Show(39); yield return Wait(3);
+            yield return Shot("weather-rain");
+            Expect(w.Wet > 0.5f, $"rain has wetted the open wood: {w.Wet:0.00}");
+            yield return ToPile(pile);
+            Expect(Said().offer.Contains("젖은 장작"), "offered: " + Said().offer);
+            yield return Press(Key.E); yield return Wait(2.2f);
+            day.Show(41.3); // it is over
+            yield return Go(hearth + new Vector3(-0.9f, 0, -0.9f), hearth + Vector3.up * 0.2f);
+            int logs = fire.Sim.Logs.Count;
+            yield return Press(Key.E); yield return Wait(1.2f);
+            Expect(fire.Sim.Logs.Count == logs + 1 && fire.Sim.Logs[^1].Wet > 0.5f, $"the wet log lies on the fire, {fire.Sim.Logs.Count} logs, wet {fire.Sim.Logs[^1].Wet:0.00}");
+            if (!fire.Sim.Lit) { yield return Press(Key.E); yield return Wait(4.6f); }
+            Expect(fire.Sim.Lit, "it is lit");
+            yield return Go(hearth + new Vector3(-2, 0, -2), hearth + Vector3.up * 0.6f); yield return Wait(6);
+            yield return Shot("weather-smoke");
+            Log(State(fire.Sim));
+            fire.Sim.Tick(100); yield return Wait(0.5f);
+            Expect(fire.Sim.Lit && fire.Sim.Logs[^1].Caught > 0.9f && fire.Sim.Logs[^1].Wet == 0, "a hundred seconds on the wet one burns: " + State(fire.Sim));
+            Expect(sheet.position == at, "nobody has moved the cover");
+            Save.Write();
+            Log($"left: off {Of<bool>(w, "off")} wet {w.Wet:0.000} at {sheet.position}");
+            File.WriteAllText(Path.Combine(folder, "weather-left.txt"), $"{w.Wet:0.00} {sheet.position}");
+        }
+
+        IEnumerator Release(Key key) { yield return Wait(0.08f); down.Remove(key); Send(); }
+
+        IEnumerator AfterRain()
+        {
+            var (day, w, camper, forage, pouch) = (FindAnyObjectByType<Day>(), On<CampWeather>(), On<Camper>(), On<Forage>(), On<Pouch>());
+            var sheet = GameObject.Find("Tarpaulin over the wood").transform;
+            var pile = camper.woodpile.position;
+            string left = File.ReadAllText(Path.Combine(folder, "weather-left.txt")), now = $"{w.Wet:0.00} {sheet.position}";
+            Expect(Of<bool>(w, "off") && left == now, $"as it was left: {left}, now {now}");
+            w.Lay();
+            yield return ToPile(pile);
+            yield return Shot("weather-before-log");
+            down.Add(Key.E); Send(); StartCoroutine(Release(Key.E));
+            yield return Film("weather-log", 8, 0.2f);
+            Expect(Of<bool>(w, "back") && !camper.HandsFree, "the cover is turned back and a log is in the hands");
+            yield return Wait(1); yield return Press(Key.E); yield return Wait(0.5f);
+            Look(player.transform.position * 2 - pile); yield return Go(pile + (player.transform.position - pile).normalized * 4, player.transform.position * 2 - pile); yield return Wait(0.5f);
+            Expect(!Of<bool>(w, "back") && camper.HandsFree, "with the back to it, it lies on the wood again");
+
+            day.Show(48 + 6.5); yield return Wait(2);
+            var worms = forage.Around.Where(f => f.food == Food.Worm && !f.lid).OrderBy(f => (f.at - pile).sqrMagnitude).ToList();
+            Expect(worms.Count > 0, $"the morning after: {worms.Count} worms");
+            for (int i = 0; i < worms.Count; i++) { yield return Go(worms[i].at + Vector3.back * 1.2f, worms[i].at); yield return Shot("weather-worm" + i); }
+            if (worms.Count > 0)
+            {
+                yield return Go(worms[0].at + Vector3.back * 1.2f, worms[0].at);
+                Expect(Said().offer.Contains("지렁이 줍기"), "offered: " + Said().offer);
+                int had = pouch.Count(Food.Worm);
+                yield return Press(Key.E); yield return Wait(1.9f); yield return Shot("weather-worm-hand"); yield return Wait(2);
+                Expect(pouch.Count(Food.Worm) == had + 1, $"worms in the pouch: {had}, then {pouch.Count(Food.Worm)}");
+            }
+            // The next one opens a save that knows nothing of it.
+            foreach (string field in new[] { "owners", "kept" }) ((IDictionary)typeof(Save).GetField(field, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Remove("camp weather");
+            w.BlowOff(false);
+            Save.Write();
+        }
+
+        IEnumerator OldCamp()
+        {
+            var w = On<CampWeather>();
+            Expect(!Of<bool>(w, "off") && w.Wet == 0, $"an older save: the cover on the wood {!Of<bool>(w, "off")}, wet {w.Wet:0.00}, at {Day.Clock:0.0}");
+            yield return ToPile(On<Camper>().woodpile.position);
+            yield return Shot("weather-old-save");
         }
 
         string State(FireSim s) => $"lit {s.Lit} flame {s.Flame:0.00} coals {s.Coals:0.00} kindling {s.Kindling:0.00} logs {string.Join(" ", s.Logs.Select(l => $"{l.Caught:0.00}/{l.Burnt:0.00}"))}";

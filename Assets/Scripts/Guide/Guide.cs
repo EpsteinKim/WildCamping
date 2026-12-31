@@ -677,7 +677,7 @@ public partial class Guide : MonoBehaviour
     {
         useful.Clear();
         foreach (var t in things) if (Stands(t)) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure or CampSpot.Kind.Rest or CampSpot.Kind.Dry or CampSpot.Kind.Bench or CampSpot.Kind.Smoke ? 5 : Wide);
-        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 || f.food == Food.Resin ? null : f.gone, Name(f.food), f.at, Wide);
+        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 || f.food == Food.Resin ? null : f.gone, f.food == Food.Worm && !f.lid ? "지렁이" : Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
             float far = (at - eye.position).magnitude, rank = round ? Rank(at) : far;

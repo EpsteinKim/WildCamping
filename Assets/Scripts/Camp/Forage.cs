@@ -69,12 +69,14 @@ public class Forage : Chore
         foreach (var c in cells.Values) Pot.Discard(c.root);
         cells.Clear();
         here = new(int.MinValue, 0);
+        asked = -1;
     });
 
     void Update()
     {
         if (Time.timeScale == 0 || !eye) return;
         Follow(2);
+        Crawl(Save.Clock());
         Startle(Time.deltaTime);
     }
 
@@ -136,8 +138,60 @@ public class Forage : Chore
             }
         here = now;
         old.Clear();
-        foreach (var key in cells.Keys) if (Mathf.Max(Mathf.Abs(key.x - now.x), Mathf.Abs(key.y - now.y)) > far + 1) old.Add(key);
+        foreach (var key in cells.Keys) if (key != Morning && Mathf.Max(Mathf.Abs(key.x - now.x), Mathf.Abs(key.y - now.y)) > far + 1) old.Add(key);
         foreach (var key in old) { Pot.Discard(cells[key].root); cells.Remove(key); }
+    }
+
+    static readonly Vector2Int Morning = new(int.MaxValue, 0); // no stretch of the map: the worms of one morning, all round the camp
+    const float Stretched = 1.9f; // 13 cm: one that crawls is twice as long as one on the hook
+    const float Trodden = 0.08f; // m by which a path's middle is drawn above the ground (PlacesBuilder)
+    double asked = -1;
+    bool untold;
+
+    /// On the morning after rain earthworms lie on the paths round the fire, for bait. New ones with each such morning.
+    public void Crawl(double clock)
+    {
+        if (picking == null && Math.Abs(clock - asked) > 0.05)
+        {
+            asked = clock;
+            bool wet = Showers.Worms(clock), lie = cells.TryGetValue(Morning, out var had);
+            // A whole day slept away in one frame brings the next morning's.
+            if (lie && (!wet || had.root.name != Name((int)(clock / 24)))) { Pot.Discard(had.root); cells.Remove(Morning); looked = null; lie = false; }
+            if (wet && !lie) { cells[Morning] = Worms((int)(clock / 24)); untold = true; }
+        }
+        if (!untold || !Hint.Clear || camper.Seated || !walker.enabled || !cells.TryGetValue(Morning, out var there) || Flat(transform.position, camper.fire.transform.position) > 18) return;
+        untold = false;
+        int left = 0;
+        foreach (var f in there.finds) if (f.food >= 0) { left++; Glow.Note("지렁이", f.at, 0.25f, 20, 0, 1); }
+        if (left > 0) Hint.Explain("비가 온 뒤라 지렁이가 맨땅으로 나왔습니다. 야영지 둘레의 흙길을 보고 E로 주우면 미끼로 씁니다");
+    }
+
+    static string Name(int day) => $"Worms of day {day}";
+
+    (GameObject, List<Find>) Worms(int day)
+    {
+        var root = new GameObject(Name(day));
+        var finds = new List<Find>();
+        var rng = new System.Random(day * 7919 + 3);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        // On the trodden earth of the paths that meet at the camp: in grass and between stones nobody saw them.
+        var fire = camper.fire.transform.position;
+        var path = !TryGetComponent<Guide>(out var guide) ? new() : guide.trails.SelectMany(t => t.at.Zip(t.at.Skip(1), (from, to) => (from, to)))
+            .Where(p => Flat(new(p.from.x, 0, p.from.y), fire) < 22 || Flat(new(p.to.x, 0, p.to.y), fire) < 22).ToList();
+        for (int i = 0; i < 200 && finds.Count < 5 && path.Count > 0; i++)
+        {
+            var (from, to) = path[rng.Next(path.Count)];
+            var on = Vector2.Lerp(from, to, R(0, 1)) + new Vector2(R(-0.12f, 0.12f), R(-0.12f, 0.12f));
+            var at = new Vector3(on.x, 0, on.y);
+            if (Flat(at, fire) is < 2 or > 18) continue;
+            at.y = Height(at);
+            if (at.y < WaterLevel.Still(at) + 0.35f || Up(at).y < 0.93f || finds.Exists(f => Flat(f.at, at) < 2) || Rain.Cover(at) > 0 || Physics.CheckSphere(at + Vector3.up * 0.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            var find = new Find { food = Food.Worm, key = 1L << 45 | (long)day << 8 | (long)finds.Count, at = at + Vector3.up * Trodden, wide = 0.22f };
+            find.body = Set(pouch.shapes[(int)Food.Worm], at, R(0, 360), Stretched, -Trodden, 1, root.transform);
+            find.gone = new[] { find.body };
+            finds.Add(Left(find));
+        }
+        return (root, finds);
     }
 
     (GameObject, List<Find>) Grow(Vector2Int key)
@@ -497,7 +551,7 @@ public class Forage : Chore
             return full;
         }
         refused = null;
-        return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", Food.Caddis => "E  돌 들춰 보기", Food.Worm => "E  나무토막 들춰 보기", Food.Hopper => "E  메뚜기 잡기", _ => "E  마른 가지 줍기" };
+        return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", Food.Caddis => "E  돌 들춰 보기", Food.Worm => looked.lid ? "E  나무토막 들춰 보기" : "E  지렁이 줍기", Food.Hopper => "E  메뚜기 잡기", _ => "E  마른 가지 줍기" };
     }
 
     public override void Use(CampSpot spot)
@@ -606,6 +660,7 @@ public class Forage : Chore
             else
             {
                 inHand = Instantiate(pouch.shapes[(int)picking.food], picking.at, Quaternion.Euler(0, yawTo, 0)).transform;
+                if (picking.food == Food.Worm && !picking.lid) inHand.localScale *= Stretched;
                 foreach (var g in picking.gone) g.gameObject.SetActive(false);
             }
             grip = new Grip(inHand, eye, 0.55f);

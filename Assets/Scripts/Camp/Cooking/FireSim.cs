@@ -10,6 +10,8 @@ public class FireSim
     {
         /// Caught: 0 not burning to 1 fully alight. Burnt: 0 fresh to 1 gone.
         public float Caught, Burnt;
+        /// Rain in the wood, 0 to 1: it smokes, hisses and catches slowly until the fire has dried it.
+        public float Wet;
     }
 
     public const int Most = 6;
@@ -47,13 +49,13 @@ public class FireSim
     /// All of it, for the save.
     [Serializable] public struct State { public List<Log> logs; public bool lit; public float flame, coals, kindling; public bool slab; public float slabHeat, slabWet; }
 
-    public State Keep() => new() { logs = Logs.Select(l => new Log { Caught = l.Caught, Burnt = l.Burnt }).ToList(), lit = Lit, flame = Flame, coals = Coals, kindling = Kindling, slab = Slab, slabHeat = SlabHeat, slabWet = SlabWet };
+    public State Keep() => new() { logs = Logs.Select(l => new Log { Caught = l.Caught, Burnt = l.Burnt, Wet = l.Wet }).ToList(), lit = Lit, flame = Flame, coals = Coals, kindling = Kindling, slab = Slab, slabHeat = SlabHeat, slabWet = SlabWet };
 
     public void Restore(State s)
     {
         static float Share(float x, float most = 1) => float.IsFinite(x) ? Mathf.Clamp(x, 0, most) : 0;
         Logs.Clear();
-        foreach (var l in (s.logs ?? new()).Take(Most)) if (l.Burnt < 1) Logs.Add(new Log { Caught = Share(l.Caught), Burnt = Share(l.Burnt) });
+        foreach (var l in (s.logs ?? new()).Take(Most)) if (l.Burnt < 1) Logs.Add(new Log { Caught = Share(l.Caught), Burnt = Share(l.Burnt), Wet = Share(l.Wet) });
         Age = 99;
         (Lit, Flame, Coals, Kindling, left) = (s.lit, Share(s.flame, 1.4f), Share(s.coals, 1.2f), Share(s.kindling), 0);
         // A save from before there was a stone has no heat for it.
@@ -97,7 +99,11 @@ public class FireSim
         for (int i = Logs.Count - 1; i >= 0; i--)
         {
             var log = Logs[i];
-            if (warmth > 0.1f) log.Caught = Mathf.Min(1, log.Caught + Step / 14 * Mathf.Min(1, warmth * 2) * (0.5f + 0.5f * dry));
+            if (warmth > 0.1f)
+            {
+                log.Caught = Mathf.Min(1, log.Caught + Step / 14 * Mathf.Min(1, warmth * 2) * (0.5f + 0.5f * dry) * (1 - 0.65f * log.Wet));
+                log.Wet = Mathf.Max(0, log.Wet - Step / 45 * Mathf.Min(1, warmth * 2));
+            }
             alight += log.Caught;
             log.Burnt += log.Caught * Step / LogSeconds;
             flame += log.Caught * (1 - Mathf.SmoothStep(0, 1, (log.Burnt - 0.6f) / 0.4f)) / 3;

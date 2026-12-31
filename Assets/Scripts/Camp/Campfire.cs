@@ -452,11 +452,13 @@ public class Campfire : MonoBehaviour
         // A fresh log and a dying flame smoke the most.
         float raw = 0;
         foreach (var w in woods) if (w.log.Caught is > 0.02f and < 0.9f) raw += 0.5f;
+        float wet = 0; // wood from an open pile: white smoke and a hiss, until it has dried
+        if (Sim.Lit) foreach (var w in woods) wet = Mathf.Max(wet, w.log.Wet);
         float steam = Sim.Lit ? Sim.Rain * Mathf.Clamp01(flames + coals) : 0;
-        Hiss = steam;
-        rate.rateOverTime = Sim.Lit ? 20 + 20 * (1 - grown) + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam : 0;
+        Hiss = Mathf.Max(steam, 0.4f * wet);
+        rate.rateOverTime = Sim.Lit ? 20 + 20 * (1 - grown) + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam + 25 * wet : 0;
         var look = smoke.main;
-        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam + 0.45f * (1 - grown));
+        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam + 0.28f * wet + 0.45f * (1 - grown));
         smoke.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.06f, new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f) + shift, grown);
         // A thread at first, white from the twigs on and soon torn.
         look.startLifetime = new ParticleSystem.MinMaxCurve(lasts.x * Mathf.Lerp(0.3f, 1, grown), lasts.y * Mathf.Lerp(0.3f, 1, grown));

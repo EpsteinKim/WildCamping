@@ -603,16 +603,16 @@ public class Drying : Chore
             var steady = new Material(look.sharedMaterial) { name = "smoker smoke" };
             steady.SetFloat("_Steady", 1);
             (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
-            // 0.25 m at the cloth's edge growing to 1.2 m over five seconds, 0.4 m/s up, alpha 0.45 at a tenth of its life falling evenly to nothing, 25 to 30 alive,
-            // born on the ring of the top edge. On paper (2026-12-30): seven of them overlap a ray half a metre over the top, each 0.375 x 1/3 (round squared) x 0.5 (noise) = 0.06, together 0.36 to 0.44.
+            // As films of green wood smouldering show it by day: a thin bluish haze, seen before dark firs and hardly before the sky, torn and gone within two metres.
+            // A third of a metre at the cloth's edge growing to one metre in three seconds, 0.4 m/s up, some 20 alive, born on the ring of the top edge. (Until 12-31: 48 of up to 2.2 m, a white cloud larger than the smoker.)
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (48, 1, new ParticleSystem.MinMaxCurve(4.6f, 5.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.8f, 0.86f, 1)));
+            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (24, 1, new ParticleSystem.MinMaxCurve(2.6f, 3.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.7f, 0.77f, 0.86f, 1)));
             var rate = fume.emission;
-            (rate.rateOverTime, rate.enabled) = (9.5f, false);
+            (rate.rateOverTime, rate.enabled) = (7, false);
             var mouth = fume.shape;
             (mouth.shapeType, mouth.radius, mouth.radiusThickness, mouth.rotation) = (ParticleSystemShapeType.Circle, 0.11f, 0, new Vector3(90, 0, 0)); // within the poles' crossing, where the cloth leaves its top open
             var grow = fume.sizeOverLifetime;
-            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(2.2f, new AnimationCurve(new Keyframe(0, 0.35f / 2.2f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
+            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.35f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
             var push = fume.forceOverLifetime;
             push.enabled = false;
             var up = fume.velocityOverLifetime;

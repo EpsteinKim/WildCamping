@@ -87,10 +87,11 @@ Shader "WildCamping/Smoke"
                 // particle's curve did the rest (SmokerCheck 04: nothing seen at 22 m). Noise at the particle's own scale, soft, every particle a share.
                 UNITY_BRANCH if (_Steady > 0)
                 {
-                    // The same scale every way (stretched upward it drew vertical streaks in the build), and never quite empty: one veil with thicker and thinner parts, not puffs with gaps.
-                    float3 w = (p - float3(0, _FireTime * 0.25, 0)) * 1.6;
+                    // The same scale every way (stretched upward it drew vertical streaks in the build). Whole where it leaves the cloth, eaten by the noise as it thins (its alpha falls with age): it breaks up instead of ending as one cloud.
+                    float3 w = (p - float3(0, _FireTime * 0.25, 0)) * 2.2;
                     float n = Grain(w) * 0.65 + Grain(w * 2.2 + 1.3) * 0.35;
-                    a = round * round * lerp(0.5, 1, smoothstep(0.25, 0.75, n));
+                    float aged = saturate(1 - i.colour.a / 0.3);
+                    a = round * round * smoothstep(0.3 * aged, 0.65 + 0.15 * aged, n);
                     steamy = 0;
                 }
                 a *= i.colour.a;

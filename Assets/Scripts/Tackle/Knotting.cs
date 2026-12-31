@@ -32,6 +32,7 @@ public class Knotting : Chore
         lure = new GameObject("Spare lure in hand").transform;
         lure.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         angler.LureCopy(lure);
+        Bounce.On(lure); // in the light of the hands
         // The spoon is held by its faces, the minnow by its flanks.
         var thumb = HandHold.ThumbSide(-1).normalized;
         lies = Quaternion.LookRotation(Nose, angler.Wooden ? Vector3.Cross(Nose, thumb) : -thumb);

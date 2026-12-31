@@ -80,6 +80,7 @@ public class Tying : Chore
             bobbin.localScale = new Vector3(0.012f, 0.008f, 0.012f);
             bobbin.GetComponent<Renderer>().sharedMaterial = feather;
         }
+        Bounce.On(bobbin);
         thread = new GameObject("Tying thread").AddComponent<LineRenderer>();
         thread.sharedMaterial = feather;
         (thread.positionCount, thread.widthMultiplier) = (2, 0.0006f);
@@ -105,6 +106,7 @@ public class Tying : Chore
             shown = Now;
             look = angler.FlyCopy(shown, hook, After is { } n ? FlyBook.Paint(n) : null);
             look.localScale = Vector3.one * k;
+            Bounce.On(look); // as the hands that hold it: by the raised sky of dusk its pale hackle glared
             look.localPosition = Vector3.forward * (0.0125f * k); // the bend between the fingertips
             if (angler.tackle) dressed = new Dressed(look, angler.tackle, shown.shade);
         }
@@ -135,6 +137,7 @@ public class Tying : Chore
                 var vane = Instantiate(pouch.shapes[(int)Food.Feather], plume).transform; // the one out of the pouch, the end of its quill at the hook
                 vane.localScale = Vector3.one * (Plume / 0.07f);
                 vane.SetLocalPositionAndRotation(Vector3.forward * (Plume * 0.034f / 0.07f), Quaternion.Euler(0, 0, 90)); // its flat side to the eye
+                Bounce.On(plume);
             }
             // The tip between the fingers, the quill towards the hook; what has been wound on is gone from it.
             var way = root - fingers.position;

@@ -179,6 +179,7 @@ public static partial class CampLifePlay
                 Expect(book.Body && book.Body.gameObject.activeInHierarchy, name + ": N opens the notebook");
                 yield return Big("old-" + name + "-page", 1);
                 Log($"{name}: {string.Join(" / ", OldTrout.Trails(Angler.Catches))}");
+                Expect(!Diary.Seen.Exists(s => s.what.StartsWith("old ") && !OldTrout.All.Exists(o => s.what == "old " + o.kind || s.what == "old " + o.kind + " on")), name + ": the diary knows no other old fish");
                 yield return Press(Key.N); yield return Wait(1);
             }
             IEnumerator Corner(string name, int n, string step)
@@ -211,6 +212,7 @@ public static partial class CampLifePlay
             day.Show(7 * 24 + 17.5); yield return Wait(1.5f);
             Expect(Of<string>(guide, "wish")?.Contains("큰 무지개송어") != true, "the day after it is let be: " + Of<string>(guide, "wish"));
             yield return Corner("again", 8, "손을 뗀다");
+            On<Angler>().TakeUp(Tackle.Lure, true); // with the float rod the corner sends one back for this
             yield return Go(bank, lie); yield return Wait(1.5f);
             Expect(Of<Goals.Goal>(guide, "goal").keys.Contains("손을 뗀다"), "the step stands beside how to cast: " + Of<Goals.Goal>(guide, "goal").keys);
             yield return Shot("old-again-there");

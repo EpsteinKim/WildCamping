@@ -24,21 +24,22 @@ public class ElderTests
         Assert.That(Wish(1, all), Is.Null, "nobody has seen it");
         Diary.Saw("old " + Kind, 24 + 18.5);
         var first = Wish(2, all).Value;
-        Assert.That(first.Words, Is.EqualTo("저녁에 쓰러진 전나무 끝에서 살며시 루어로 큰 무지개송어 노리기"));
-        Assert.That((first.Corner(2 * 24 + 18), first.Rig), Is.EqualTo(("쓰러진 전나무 끝에서 큰 무지개송어 노리기", "살며시 루어로")));
+        Assert.That(first.Words, Is.EqualTo("저녁에 쓰러진 전나무 끝에서 루어로 큰 무지개송어 노리기. 살며시 내려놓는다"));
+        Assert.That((first.Corner(2 * 24 + 18), first.Rig, first.Plan, Elders.Care(first.Step)), Is.EqualTo(("쓰러진 전나무 끝에서 큰 무지개송어 노리기", "루어로", "저녁에 쓰러진 전나무 끝에서 루어로 큰 무지개송어 노리기", (string)null)));
         Assert.That((Wish(3, all), Wish(4, all)), Is.EqualTo(((Wishes.Wish?)null, (Wishes.Wish?)null)), "not every day");
         Elders.Tried(Kind, Elders.Near, 4 * 24 + 18);
-        Assert.That(Wish(5, all)?.Rig, Is.EqualTo("열 걸음 떨어져 루어로"));
+        Assert.That(Wish(5, all)?.Step, Is.EqualTo("열 걸음 떨어져 던진다"));
 
         string Said(double clock) => Wishes.Next(Wishes.Of(5, all), clock)?.back ?? "";
         Assert.That(Said(5 * 24 + 17.9), Does.Contain("큰 "));
         Diary.Saw($"old {Kind} on", 5 * 24 + 18);
         Assert.That(Said(5 * 24 + 18.2), Does.Not.Contain("큰 "), "gone for today");
+        Assert.That((Elders.Over(Kind, 5 * 24 + 18.2), Elders.Over(Kind, 6 * 24 + 5)), Is.EqualTo(("오늘은 놓쳤다", (string)null)));
         Returns.Lost(Kind, Beats.Shore, "lure", "", 2.6f, Returns.How.Broke, all, 5 * 24 + 18.1);
         Assert.That(Returns.Open(all, 5 * 24 + 19), Is.Empty, "it has lines of its own");
         Assert.That(Elders.After(Kind, all, 5 * 24 + 19), Is.EqualTo("한 번 혼난 놈은 이틀은 나오지 않는다. 8일째 저녁에 다시 갈 것. 달아날 때는 감지 말 것."));
         Assert.That(Wish(6, all), Is.Null);
-        Assert.That(Wish(7, all)?.Rig, Is.EqualTo("달아나면 손을 떼며 루어로"));
+        Assert.That(Elders.Care(Wish(7, all)?.Step), Is.EqualTo("달아나면 손을 뗀다"));
         Assert.That((Wish(7, all) != null, Wishes.Next(Wishes.Of(7, all), 7 * 24 + 18.5)?.Old == true), Is.EqualTo((true, true)), "still the only one, and spoken of again");
 
         Diary.Saw($"old {Kind} on", 7 * 24 + 18);

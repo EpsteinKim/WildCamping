@@ -17,7 +17,10 @@ public static class Elders
     public static bool Is(string kind) => Array.Exists(all, o => o.kind == kind);
     public static string Place(string kind) => Array.Find(all, o => o.kind == kind).place;
     static string Tail(string kind) => $"큰 {kind} 노리기";
-    internal static bool Named(string kind, string back) => kind != null && back?.EndsWith(Tail(kind), StringComparison.Ordinal) == true;
+    internal static bool Named(string kind, string back) => kind != null && back?.Contains(Tail(kind), StringComparison.Ordinal) == true; // the step stands after it
+    const string Gentle = "살며시 내려놓는다", Far = "열 걸음 떨어져 던진다";
+    /// The step of a wish when a loss has taught it, else null: it stays before the eyes while one casts.
+    public static string Care(string step) => step is Gentle or Far ? null : step;
 
     static List<double> Times(string what) => Diary.Seen.Where(s => s.what == what).Select(s => s.hours).ToList();
     /// The catch that a strike of it came to, or none: it got away.
@@ -36,6 +39,8 @@ public static class Elders
 
     /// The same, by what happened today: nobody is sent there again. From an earlier day it is a wish only when it will be back in its hour.
     public static bool Gone(string kind, double clock) => Down(kind, clock) && Diary.Seen.Exists(s => (int)(s.hours / 24) == (int)(clock / 24) && s.hours <= clock && (s.what == $"old {kind} on" || s.what == $"{Try}{kind}|{Near}"));
+    /// What the page writes after the wish when it is over for now, else null.
+    public static string Over(string kind, double clock) => !Gone(kind, clock) ? null : Times($"old {kind} on").Exists(t => (int)(t / 24) == (int)(clock / 24)) ? "오늘은 놓쳤다" : "지금은 놀라 숨었다";
     /// It was hooked or frightened and does not feed yet.
     public static bool Down(string kind, double clock) => Diary.Seen.Exists(s => clock >= s.hours && (s.what == $"old {kind} on" && clock < s.hours + Wise.Learnt || s.what == $"{Try}{kind}|{Near}" && clock < s.hours + Wise.Down));
 
@@ -77,8 +82,8 @@ public static class Elders
             // Risen water at noon, once the bright hours have been tried in vain and the notebook says so.
             bool risen = brook && clock % 24 < 13 && Spate.At(day * 24 + 13) >= Wise.Spate && Diary.Seen.Exists(s => s.what == $"{Try}{kind}|{Hour}");
             if (!risen && (int)(t / 24) != day) continue;
-            string step = Last(kind, clock) switch { Near => "열 걸음 떨어져", "Near" => "발밑에서 서두르지 않고", "Broke" => "달아나면 손을 떼며", "Rocks" => "걸자마자 세게 감으며", "Threw" => "줄을 팽팽히 하며", _ => "살며시" };
-            due.Add(new(place, kind, way, risen ? "낮" : t % 24 < 12 ? "새벽" : "저녁", $"{step} {Beats.With(way)} {Tail(kind)}"));
+            string step = Last(kind, clock) switch { Near => Far, "Near" => "발밑에서 서두르지 않는다", "Broke" => "달아나면 손을 뗀다", "Rocks" => "걸자마자 세게 감는다", "Threw" => "줄을 늦추지 않는다", _ => Gentle };
+            due.Add(new(place, kind, way, risen ? "낮" : t % 24 < 12 ? "새벽" : "저녁", $"{Beats.With(way)} {Tail(kind)}. {step}"));
         }
         return due.Count == 0 ? null : due[day / Every % due.Count];
     }

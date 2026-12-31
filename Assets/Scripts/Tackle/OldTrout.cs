@@ -98,11 +98,11 @@ public class OldTrout : MonoBehaviour
     }
 
     /// For the first leaf of the notebook: when each old fish that is still there was seen, and what was learnt about it.
-    public static IEnumerable<string> Trails(List<Catch> all)
+    public static IEnumerable<string> Trails(List<Catch> all, string only = null)
     {
         foreach (var o in All)
         {
-            if (o.kept) continue;
+            if (o.kept || only != null && o.kind != only) continue;
             var clues = Clues(o.kind).ToList();
             // A journey from before the diary has the clues but not the days.
             if ((Diary.Trail(o.kind, o.place, all) ?? (clues.Count > 0 ? $"{o.place}의 큰 {o.kind}." : null)) is { } line) yield return line;

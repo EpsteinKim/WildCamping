@@ -155,7 +155,7 @@ public class Notebook : MonoBehaviour
     /// A count stays with its fish at the end of a line.
     static string Bound(string note) => Widow(note).Replace(" 마리", "\u00a0마리");
 
-    /// Left the last days and what they taught, right what comes and the old fish. A full left page loses its oldest days down to three, then the last of what is known, then more days.
+    /// Left the last days and what they taught, right what comes and the old fish (left on its own day). A full left page loses its oldest days down to three, then the last of what is known, then more days.
     void DrawDays(UnityEngine.UIElements.VisualElement left, UnityEngine.UIElements.VisualElement right)
     {
         var paper = GetComponent<LastPage>();
@@ -178,13 +178,18 @@ public class Notebook : MonoBehaviour
 
         var days = Days(Angler.Catches, now, 8);
         var known = Diary.Learnt(Angler.Catches, Hint.Told);
+        // An old fish that is today's or was just lost, when and how to try it again: under the past days, which make room for it, so that nothing of what comes falls off the other page.
+        var today = Wishes.Of((int)(now / 24), Angler.Catches);
+        var big = today.Find(w => w.wish.Old).wish.kind ?? OldTrout.All.Find(o => Elders.Down(o.kind, now))?.kind;
+        var trail = big == null ? new() : OldTrout.Trails(Angler.Catches, big).ToList();
         float Section(List<string> lines) => lines.Count == 0 ? 0 : headed + Tall(lines) + between;
-        while (70 + Section(days) + Section(known) - between > foot)
+        while (70 + Section(days) + Section(trail) + Section(known) - between > foot)
             if (days.Count > 3) days.RemoveAt(0);
             else if (known.Count > 1) known.RemoveAt(known.Count - 1);
             else if (days.Count > 1) days.RemoveAt(0);
             else break;
         float y = Write(left, 70, "지난 며칠", days.Count > 0 ? days : new() { "아직 적을 것이 없다. 물가에 오래 앉아 있어 볼 것." });
+        y = Write(left, y, "큰 놈", trail);
         Write(left, y, "물가에서 알게 된 것", known);
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
@@ -193,10 +198,10 @@ public class Notebook : MonoBehaviour
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         // What one would like to do today stands above all; done, it says so.
-        var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
+        var wishes = today.Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();
-        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
+        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = trail.Count > 0 ? new() : OldTrout.Trails(Angler.Catches).ToList();
         void Add(List<string> to, IEnumerable<string> some)
         {
             foreach (var line in some)
@@ -205,10 +210,8 @@ public class Notebook : MonoBehaviour
                 if (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
             }
         }
-        // An old fish that was lost, or is today's: when and how to try it again must not fall off the page.
-        bool big = trails.Count > 0 && (Wishes.Of((int)(now / 24), Angler.Catches).Exists(w => w.wish.Old) || OldTrout.All.Exists(o => Elders.Down(o.kind, now)));
-        Add(ahead, signs.Take(1)); if (big) Add(old, trails); Add(away, lost.Take(1)); if (!big) Add(old, trails.Take(1));
-        Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (!big && old.Count > 0) Add(old, trails.Skip(1));
+        Add(ahead, signs.Take(1)); Add(away, lost.Take(1)); Add(old, trails.Take(1));
+        Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (old.Count > 0) Add(old, trails.Skip(1));
         y = Write(right, 70, "오늘 해 볼 것", wishes);
         y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         y = Write(right, y, "다시 만날 놈", away);

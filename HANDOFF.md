@@ -31,6 +31,9 @@
 - **12-31 합침, 8803e1d41에 듦 (notebook f70a592a9):** 둘째 주의 해 볼 것(Quarry.Open, Wishes): 본 지 열흘이 넘은 놈을 하루 걸러 하나씩 다시 떠올리고, 노릴 것이 없는 날도 물고기나 때를 부름. 입질에는 닿지 않음(물 위 표시만 제때 다시 보일 수 있음). 남은 것: 새벽 일이 이름인 날은 8시 뒤 구석에 "한 마리"만 남음. 게임 안에서는 안 봄.
 - **12-31 합침, 8803e1d41에 듦 (map 29826da4e, notebook bed5554d8):** 장작 덮개를 손이 이끌어 네 번에 접고 폄(1.9초는 빨라 2.8초로 맡김), 큰 물고기를 덮은 천의 가장자리와 건너뛴 때의 접힌 천. 다음 빌드에서 weather 셋과 print를 다시.
 - **12-31 16:18 유니티 라이선스 만료(30일, 허브 로그아웃): 사용자가 Unity Hub에 로그인해야 빌드와 편집기가 됨.** 갱신되면 ~/Library/Unity/licenses/UnityEntitlementLicense.xml의 UpdateDate가 뒤로 감. compile.py와 이미 지은 빌드는 됨.
+- **12-31 합침, 유니티에서 못 봄 (review 8309dd933):** 첫 한 시간의 안내(상인 몫 남기기, 개울의 낚싯대, 폭포와 잠긴 나무가 할 일에, 둘째 날 아침 덜기, 작업대도 N과 F). 볼 것: Tools/unity.sh WalkCheck.FirstHour "WALKED". 그 전에는 플레이용으로 내보내지 않는다.
+- **12-31 합치지 않고 기다림:** method 2506ac72a(줄의 법선, 흰 점선; 낮과 해 질 녘에 볼 것), arms의 커밋 안 된 고침(팔꿈치, 던지기와 챔질, 물고기 받기, 바늘 빼기, 쥐는 힘; 목록 Tools/handoff/hands.md, 사본 ~/Library/Caches/WildCampingWork/hands/arms/unseen-1231.patch). 한 마리의 전 과정: check_polish.sh <이름> catch.
+- **12-31 합침, 유니티에서 못 봄 (fish 5ee25461a):** 300 g 아래의 작은 물고기는 마지막 3 m에서 맨 위로 올라와 누워 튐(Angler.beaten, Little; 그리기만). catch 단계에서 물보라가 잦지 않은지 볼 것.
 - **12-31 합침, 유니티에서 못 봄 (notebook fa9d4cdbe, arms c99b5e625):** 상인의 부탁(Fishing/Favours.cs, 저장 "favours", 점검 check_polish.sh <이름> favour favour2), 물고기를 버틸 때 오른 팔뚝(루어대로만 봄, 찌대와 옆으로 간 물고기는 못 봄). 빌드하면 afloat, trade, favour를 먼저 볼 것.
 - **12-31 16시 09분 플레이용 a61452025** (옛것 Builds/old/Play-ee76540e6.app; 원격도 여기까지): 읽히는 푯말, 물자리 그림과 갈피표, 낮의 종이, 찌로 이어지는 줄, 실 감기의 실패와 칼, 물살의 검은 줄, 장비 쪽(notebook 1b7052905), 큰 글씨(060c836c2). 빌드에서 봄: 다섯 곳 낮과 19.5시 59~60 fps(1280x720), tabs, waters, afloat, rings 통과, Exception 0. 안 봄: 새 푯말 셋을 빌드에서, 물살, 붕어 입질, 비 오는 날의 종이, 패드. 남음: 물자리 왼쪽 쪽의 맨 아래 줄 첫 글자가 엄지에 가림.
 - **12-31 a61452025에 듦 (map 7341a61c3):** 푯말 셋이 갈림길 사이로 옮겨 가고 판 1.47배, 글씨 17 cm. 오는 길 아홉에서 낮 5~9 m, 밤에 등불로 3.8 m에서 읽힘. 남음: 폭포 쪽에서 내려오면 "야영지" 판 끝이 돌탑과 겹침, 자갈밭 기둥 발치의 흙 자국.

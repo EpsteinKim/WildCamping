@@ -15,7 +15,7 @@ public static class Beds
     static void Forget() => All = new();
 
     /// How deep one sees through it: with the bare wood inside, and with the inside blacked.
-    public static float Sight(int level) => level switch { 0 => 0, 1 => 4, _ => 8 };
+    public static float Sight(int level) => level switch { 0 => 0, 1 => 3, _ => 8 };
 
     public static Look At(float x, float z) => All.Find(l => (l.x - x) * (l.x - x) + (l.z - z) * (l.z - z) < Apart * Apart);
 

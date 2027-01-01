@@ -19,9 +19,9 @@ public static partial class CampLifePlay
             Gear.Made(Gear.Thing.Window);
 
             float Deep(Vector3 p) => -Ground(p);
-            var grown = weeds.stands.Where(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y is < -1.5f and > -3.8f).Select(s => s.at).ToArray();
+            var grown = weeds.stands.Where(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y is < -1.5f and > -2.9f).Select(s => s.at).ToArray();
             var weed = grown[grown.Length / 2];
-            var lip = weeds.haunts.Where(h => h.kind == Shallows.Holds.Edge).Select(h => (h.from + h.to) / 2).Select(p => new Vector3(p.x, 0, p.y)).First(p => Deep(p) is > 1.5f and < 3.8f && Vector2.Distance(new(p.x, p.z), new(weed.x, weed.z)) > 12); // nearer is the same place in the book
+            var lip = weeds.haunts.Where(h => h.kind == Shallows.Holds.Edge).Select(h => (h.from + h.to) / 2).Select(p => new Vector3(p.x, 0, p.y)).First(p => Deep(p) is > 1.5f and < 3 && Vector2.Distance(new(p.x, p.z), new(weed.x, weed.z)) > 12); // nearer is the same place in the book
             // The most level bed of 8 m.
             var deep = Enumerable.Range(0, 60 * 90).Select(i => new Vector3(900 + i % 60 * 3, 0, 20 + i / 60 * 3)).Where(p => Mathf.Abs(Deep(p) - 7.9f) < 0.25f)
                 .OrderBy(p => new[] { Vector3.right, Vector3.left, Vector3.forward }.Sum(w => Mathf.Abs(Deep(p + w * 3) - Deep(p)))).First();
@@ -46,6 +46,7 @@ public static partial class CampLifePlay
                 Expect(Peering.Below == below && peering.Busy == below, below ? "the face is in the box" : "it stands in the boat again");
             }
 
+            var murk = boat.water.scatteringColor;
             boat.Crewed = true;
             boat.Lay(new Pose(new Vector3(weed.x, 0, weed.z) - Vector3.right * 0.97f, Quaternion.identity)); yield return Wait(5);
             Expect(rower.Aboard, "sits in the boat");
@@ -64,7 +65,7 @@ public static partial class CampLifePlay
             yield return Press(Key.E);
             for (int i = 0; i < 6; i++) { yield return Shot($"peer-away-{i}"); yield return Wait(0.25f); }
             yield return Until(false);
-            Expect(!boat.water.underWater && boat.water.absorptionDistanceMultiplier == 1, "the lake is as it was");
+            Expect(!boat.water.underWater && boat.water.absorptionDistanceMultiplier == 1 && boat.water.scatteringColor == murk, "the lake is as it was");
 
             yield return Over(lip);
             yield return Frames("over the lip, before", 3);

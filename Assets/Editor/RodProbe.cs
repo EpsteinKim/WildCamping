@@ -3151,7 +3151,7 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         foreach (var rig in new[] { Tackle.Float, Tackle.Lure })
-            foreach (float load in new[] { 0.05f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.6f })
+            foreach (float load in new[] { 0.05f, 0.3f, 0.6f, 0.9f, 1.05f, 1.15f, 1.25f, 1.35f, 1.45f, 1.5f, 1.55f, 1.6f }) // the keys of FishingSim.Loads, and between them where the curve is steep
             {
                 string row = "";
                 float sum = 0, along = 0, aside = 0, worst = 0;

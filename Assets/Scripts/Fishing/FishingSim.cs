@@ -57,11 +57,13 @@ public class FishingSim
     /// to the far edge of a pool of 4 to 10 m, as one lobs at a brook: the ring of Angler.Lands crossed it in half a second, and from 0.8 s on
     /// it climbed 6 m a tenth (notebook's first five minutes, 2026-12-25). The float rod lets go 2 m further out and higher, so it is given less.
     public static float Pace(float load, bool lure) => Keyed(lure ? LurePace : FloatPace, load);
-    static readonly float[] Loads = { 0, 0.05f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.6f },
-        LurePace = { 2.3f, 2.5f, 4, 5.72f, 7.4f, 8.3f, 10.85f, 14, 21.9f }, FloatPace = { 0.4f, 0.5f, 2.3f, 5.13f, 7, 7.63f, 10.36f, 13.53f, 19.16f }; // m/s; the spoon's lighter line lets it go faster
+    // Keys between the old ones at 1.05, 1.25, 1.45 and 1.55 (the speeds there as they were, on the straight between): where the throw's curve is
+    // steep, Angler's tables of where the rig comes down needed them (RodCastCurve, 2027-01-02).
+    static readonly float[] Loads = { 0f, 0.05f, 0.3f, 0.6f, 0.9f, 1.05f, 1.15f, 1.25f, 1.35f, 1.45f, 1.5f, 1.55f, 1.6f },
+        LurePace = { 2.3f, 2.5f, 4f, 5.72f, 7.4f, 7.94f, 8.3f, 9.575f, 10.85f, 12.95f, 14f, 17.95f, 21.9f }, FloatPace = { 0.4f, 0.5f, 2.3f, 5.13f, 7f, 7.378f, 7.63f, 8.995f, 10.36f, 12.4733f, 13.53f, 16.345f, 19.16f }; // m/s; the spoon's lighter line lets it go faster
         // Retuned for the softer, through-bending float and spinning rods (RodBeam.Taper, 2026-12-25), which let go a little later and lower:
         // the same throw then came down up to 4 % short (float, 1.35 s) or 3 % long (0.6 s) of what it did.
-    /// A value for a load, between the ones given at the loads of the throw's curve (0, 0.05, 0.3, 0.6, 0.9, 1.15, 1.35, 1.5, 1.6 s).
+    /// A value for a load, between the ones given at the loads of the throw's curve (FishingSim.Loads).
     public static float Keyed(float[] at, float load)
     {
         int k = 1;
@@ -72,7 +74,7 @@ public class FishingSim
     public static float LoadFor(float[] at, float want)
     {
         int k = 1;
-        while (k < Loads.Length - 1 && want > at[k]) k++;
+        while (k < Loads.Length - 1 && want >= at[k]) k++; // >=: past a flat start (the click's two equal reaches), or it stood at load 0
         return Mathf.Lerp(Loads[k - 1], Loads[k], Mathf.InverseLerp(at[k - 1], at[k], want));
     }
     /// The rig's drag in flight, per metre per second of speed (Resist while casting): for Angler.Lands, which draws where it would come down.

@@ -261,6 +261,7 @@ public static partial class CampLifePlay
             Right(true); yield return Wait(0.1f); Right(false); yield return Wait(1);
             Expect(!photos.InHand && !On<Walker>().HandsFull, "and again: put away");
             Worn(true, "still on");
+            yield return Press(Key.LeftShift); // back to the keys first: a pad gone while in use makes the game wait (Frame, lost)
             InputSystem.RemoveDevice(pad);
 
             lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); yield return Wait(0.3f);

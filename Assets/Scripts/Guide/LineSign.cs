@@ -8,7 +8,7 @@ public partial class Guide
     const float SnagLoad = 8; // newtons, from where on a snagged line reddens
     const int Learnt = 2; // fish landed, after which the float is left alone
     Bout.Act act; // what the reel should do now, in the first fights
-    float slack, limp, sign; // limp: seconds without a pull, whoever winds
+    float slack, sign;
     readonly List<Vector2> stroke = new();
 
     float bitten, sat; // seconds since the bite, and how high the float stood before it
@@ -20,7 +20,6 @@ public partial class Guide
         bool rod = sim != null && angler.isActiveAndEnabled, on = rod && sim.Fish == FishState.Hooked;
         // As the hook counts it itself (FishingSim): winding, the slack is being taken in.
         slack = !on || sim.Tension >= 0.2f ? 0 : angler.Reel ? slack : slack + dt;
-        limp = on && sim.Tension < 0.2f ? limp + dt : 0;
         sign = Mathf.MoveTowards(sign, on || rod && sim.Stuck && sim.Tension > SnagLoad ? 1 : 0, dt * 3);
         act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && sim.LineLength < 6, Angler.Catches.Count == 0, on ? sim.Worn : 0);
         // With the guide off too: these words are all there is then. The net has its own.
@@ -79,11 +78,11 @@ public partial class Guide
                 off *= (off.x > 0 ? -1 : 1) * high / 45 * Mathf.InverseLerp(16, 7, Vector2.Angle(way, along));
                 for (int i = 0; i < stroke.Count; i++) stroke[i] += off;
             }
-            bool loose = limp > 0.15f; // not in every small jerk
+            bool loose = slack > 0.5f; // not while it is wound in: white pieces at full strength after every strike looked like the line itself gone to dashes (m58e, catch-092)
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             // Hardly there while all is well: at its full width it was taken for a white stick on the rod's tip (Logs/walk/484). It grows as the line comes near to breaking or the hook to falling out.
             float warn = Mathf.Clamp01(danger * 2);
-            Ink.Stroke(stroke, high / Mathf.Lerp(600, 260, loose ? 1 : warn), Fade(Color.Lerp(Ink.White, Alarm, warn), sign * (loose ? 1 : Mathf.Lerp(0.12f, 0.8f, warn))), loose ? high / 60 : 0);
+            Ink.Stroke(stroke, high / Mathf.Lerp(600, 260, warn), Fade(Color.Lerp(Ink.White, Alarm, warn), sign * Mathf.Lerp(0.12f, loose ? 1 : 0.8f, warn)), loose ? high / 60 : 0);
             // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
             if ((act switch { Bout.Act.None => Angler.Catches.Count == 0 && angler.Reel && sim.Fish == FishState.Hooked ? "계속 감으세요" : null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "감지 말고 기다리세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
             {

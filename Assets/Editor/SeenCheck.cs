@@ -41,10 +41,12 @@ public static partial class HandsCheck
                 cam.transform.rotation = Quaternion.LookRotation(At() - cam.transform.position);
                 var v = angler.Veiled; var view = cam.WorldToViewportPoint(At());
                 Sky();
+                var shade = Shader.GetGlobalVector("_FishShade"); Shader.SetGlobalVector("_FishShade", Vector4.zero);
                 fish.Veil(v.rawHidden, v.murk, v.bottom, Mathf.Max(v.rawTop, v.flank)); Shot(null, null, 60); Crop(); full.Add(panels[^1]); panels.RemoveAt(panels.Count - 1);
+                Shader.SetGlobalVector("_FishShade", shade);
                 Sky();
                 fish.Veil(v.hidden, v.murk, v.bottom, v.flank > 0.02f ? v.flank : v.top); Shot(null, null, 60); Crop(); full.Add(panels[^1]); panels.RemoveAt(panels.Count - 1);
-                Debug.Log($"SEEN {kind} {kg} kg {far} m {light}: sun {Weather.Now.Sun:0.00}, sun up {Object.FindAnyObjectByType<Wildlife>().Sunward.y:0.00}, lamp {(lamp ? "on" : "off")}, view {view.x:0.00} {view.y:0.00}, {(At() - cam.transform.position).magnitude:0.0} m, under {Of<float>(angler, "waterAt") - At().y:0.00} m, hidden {v.rawHidden:0.00} -> {v.hidden:0.00}, gleam {Mathf.Max(v.rawTop, v.flank):0.00} -> {(v.flank > 0.02f ? v.flank : v.top):0.00}");
+                Debug.Log($"SEEN {kind} {kg} kg {far} m {light}: sun {Weather.Now.Sun:0.00}, sun up {Object.FindAnyObjectByType<Wildlife>().Sunward.y:0.00}, lamp {(lamp ? "on" : "off")}, view {view.x:0.00} {view.y:0.00}, {(At() - cam.transform.position).magnitude:0.0} m, under {Of<float>(angler, "waterAt") - At().y:0.00} m, hidden {v.rawHidden:0.00} -> {v.hidden:0.00}, shadow {Shader.GetGlobalVector("_FishShade")} along {Shader.GetGlobalVector("_FishShadeWay")}, gleam {Mathf.Max(v.rawTop, v.flank):0.00} -> {(v.flank > 0.02f ? v.flank : v.top):0.00}");
                 if (lamp) Call(lantern, "Light", false);
                 typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.None);
                 Step(0.2f);

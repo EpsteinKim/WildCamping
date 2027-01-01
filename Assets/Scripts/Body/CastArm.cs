@@ -6,7 +6,7 @@ using UnityEngine;
 public class CastArm
 {
     // Right, up, ahead. Back: by how far the rod is drawn, in quarters. Over: the same on the way forward, in which the hand stays high.
-    static readonly Vector3[] back = { default, new(0.07f, 0.04f, 0.02f), new(0.13f, 0.1f, 0), new(0.15f, 0.22f, -0.04f), new(0.13f, 0.33f, -0.1f) };
+    static readonly Vector3[] back = { default, new(0.08f, 0.04f, 0.02f), new(0.17f, 0.1f, 0), new(0.23f, 0.22f, -0.04f), new(0.25f, 0.31f, -0.1f) }; // well out to the right, as filmed (xbeaWxipvXg 23.9 to 24.4 s): over the middle the rod stood before the eyes like a mast
     // Through to the end of the throw the hand comes forward and down to the shoulder's height, reaching after the lure, the elbow under it in
     // front of the ribs: kept up at 0.33 (the capture's head height) the elbow stood over the hand and the sleeve lay across the corner of the
     // view for half a second (Logs/tackle-edit/04-rods-throw).

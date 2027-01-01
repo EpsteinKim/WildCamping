@@ -307,10 +307,12 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 그림: `WalkCheck.GlassesSold`. 키와 패드는 빌드에서 `Tools/check_polish.sh <이름> glasses`(PolishPlay `Polarised`): 아직 안 돌림.
 
 ## 창경 (2027-01-01, 편집기에서 봄)
-- 바닥에 유리를 댄 나무 통. `Gear.Thing.Window` 두 걸음: 배에서 열 마리 뒤(판유리, 못, 송진 둘, 노끈), 바닥 다섯 군데를 본 뒤(숯 둘, 기름, 가죽). 보이는 깊이 4 m, 5 m(`Beds.Sight`): 6 m는 그림에서 흐렸다. 판유리는 `Ware.Pane` 11푼, 등불 유리는 굽은 것이라 따로 둔다.
+- 바닥에 유리를 댄 나무 통. `Gear.Thing.Window` 두 걸음: 배에서 열 마리 뒤(판유리, 못, 송진 둘, 노끈), 바닥 다섯 군데를 본 뒤(숯 둘, 기름, 가죽). 보이는 깊이 4 m, 8 m(`Beds.Sight`), 물빛은 `Peering.Dive`의 0.8과 1.7. 둘은 함께 고치고 `WalkCheck.GlassDepths`(3, 4, 5, 6, 8 m, 두 걸음)로 본다. 물빛은 얼굴을 넣을 때 정해지니, 점검에서 들여다보는 채로 걸음을 올리면 옛 물빛이 찍힌다(2027-01-01에 그래서 5 m로 잘못 낮췄다). 판유리는 `Ware.Pane` 11푼, 등불 유리는 굽은 것이라 따로 둔다.
 - 모양은 강릉 창경(hdhy.co.kr 20912)과 미즈마키 박물관의 것: 물 쪽이 넓고 얼굴 쪽이 좁은 사다리꼴, 맨 널(`Taper`). 한국 것의 치수, 메운 재료, 안을 검게 하는지는 자료로 못 찾았다.
 - `Boat/Peering.cs`: 노를 거두고 줄을 다 감은 채 배 옆을 내려다보면 E. 통은 코드로 만든다(널은 배의 재질, 줄은 닻줄, 유리는 등불). 물속 그림은 HDRP의 `underWater`를 들여다보는 동안만 켠 것이라 평소 프레임에는 없다.
 - `Fishing/Beds.cs`: 2.2초 바라본 바닥의 깊이, 바닥, 본 물고기. 7 m 안은 한 자리. 저장 이름 "beds", 옛 저장은 빈 채로 열린다. 공책 그 물의 쪽에 작은 가위표와 깊이, 본 물고기는 속이 빈 것으로(`WaterPage`).
 - 입질, 나타나는 물고기, 힘은 그대로. 들여다보는 동안만 물고기가 풀 사이로 내려가 서고(`Holding.High`) 수면의 흐림이 없다(`Hidden`). 창틀에 가린 것은 세지 않는다(`InGlass`).
 - 점검 사진은 `Guide.Draw`를 늘 덧그려 통 속에도 표지가 보인다. 게임에서는 `Guide.Quiet`가 감춘다.
 - 그림: `WalkCheck.GlassBox`(만들기, 배 옆으로), `WalkCheck.GlassBeds`(바닥, 공책, 작업대). 메모리 때문에 둘로 나눔. 시험 `BedsTests`, `LadderTests`.
+- 서 있는 죽은 나무의 밑동이 까맣던 것은 물이 아니라 모형의 꼭짓점 색(산 전나무의 흔들림 무게, 밑동 0) 때문이었다. `Twigs.hlsl` 끝에서 줄기는 1로 두고 수면 아래는 반으로 어둡게 한다. 모형을 다시 만들지 않았다.
+- 빌드 단계 `peer peer2`(`Camp/PeerPlay.cs`): 키로 물풀, 패드로 턱, 둘째 걸음으로 8 m, 들여다보기 전과 동안의 프레임, 공책, 이어 열기.

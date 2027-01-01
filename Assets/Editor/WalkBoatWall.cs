@@ -524,7 +524,9 @@ public static partial class WalkCheck
     /// The box with the glass bottom (Peering): made by both hands, in the boat, on its way over the side every 0.3 s, then the bed through it over weed, wood, a great rock, a lip and the deep, before and after it is blacked; the page. In two runs, for the memory: Tools/unity.sh WalkCheck.GlassBox "WALKED", and WalkCheck.GlassBeds
     public static void GlassBox() => Box(false);
     public static void GlassBeds() => Box(true);
-    static void Box(bool beds)
+    /// Beds of 3, 4, 5, 6 and 8 m through both boxes, and the foot of a drowned fir.
+    public static void GlassDepths() => Box(true, true);
+    static void Box(bool beds, bool depths = false)
     {
         Ready(12, 2); (W, H) = (1280, 720);
         const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -559,9 +561,24 @@ public static partial class WalkCheck
         Fishes("down"); Play(2.6f); Fishes("looked"); if (beds) Shot("weed"); Is(Beds.All.Count == 1, $"noted {Beds.All.Count}: {Beds.All.FirstOrDefault()?.bed} {Beds.All.FirstOrDefault()?.deep:0.0} {Beds.All.FirstOrDefault()?.kind} {Beds.All.FirstOrDefault()?.many}");
         if (beds) { walker.Pitch = 40; Play(4); for (int i = 0; i < 12; i++) { Look(g.fish[1].at); Play(0.3f); } Shot("fish"); Fishes("raised"); Debug.Log($"WALK fish noted: {Beds.All.Last().kind} {Beds.All.Last().many}"); walker.Pitch = 75; }
         if (beds) foreach (var (name, p) in places.Skip(1)) { To(p); Play(2.8f); Shot(name); Debug.Log($"WALK {name}: {Deep(p):0.0} m, noted {Beds.All.Count} {Beds.All.LastOrDefault()?.bed} {Beds.All.LastOrDefault()?.deep:0.0}; says {told}"); }
+        void Again() { peering.Use(null); Play(2.2f); Gear.Made(Gear.Thing.Window); Aside(); Play(0.3f); peering.Use(null); Play(3); } // the water changes with the box as one puts the face in
+        if (depths)
+        {
+            foreach (int step in new[] { 1, 2 })
+            {
+                if (step == 2) { Again(); Beds.Restore(null); }
+                foreach (float d in new[] { 3f, 4, 5, 6, 8 })
+                {
+                    To(Enumerable.Range(0, 60 * 90).Select(i => new Vector2(900 + i % 60 * 3, 20 + i / 60 * 3)).Where(q => Mathf.Abs(Deep(q) - d) < 0.25f).OrderBy(q => Mathf.Abs(Deep(q + Vector2.right * 3) - d) + Mathf.Abs(Deep(q + Vector2.up * 3) - d) + Mathf.Abs(Deep(q - Vector2.right * 3) - d)).First());
+                    walker.Pitch = 82; int had = Beds.All.Count; Play(3.6f); Shot($"see-{d:0}-{step}"); Debug.Log($"WALK eight, step {step}, {d} m: {Beds.All.Count - had} noted, {Beds.All.LastOrDefault()?.deep:0.0} m");
+                }
+            }
+            To(places[3].at); Play(3); Shot("trunk");
+            return;
+        }
         var far = places[4].at; while (Deep(far) < 5.8f) far = Vector2.MoveTowards(far, new(1007, 251), 1);
         if (beds) { To(far); Play(3.5f); Shot("deep-1"); Debug.Log($"WALK eight metres (now six), first box: {told}");
-        Gear.Made(Gear.Thing.Window); Play(0.2f); To(places[4].at); Play(1); Shot("five-2"); To(far); Play(3); Shot("deep-2"); Debug.Log($"WALK eight metres, second: {told}"); }
+        Again(); To(places[4].at); Play(1); Shot("five-2"); To(far); Play(3); Shot("deep-2"); Debug.Log($"WALK eight metres, second: {told}"); }
         peering.Use(null); Play(1.9f); Shot("up"); Is(!Peering.Below && !peering.Busy && !boat.water.underWater, "up again");
         rower.boat.Sim.Still(); drive = 1; Play(2.5f); drive = 0; Is(rower.Busy, "and the oars are taken with W");
         if (beds)

@@ -28,5 +28,13 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
         }
     }
 #endif
+#ifdef ATTRIBUTES_NEED_COLOR
+    // The drowned firs' own (deadwood.mat): their trunks still carry how far the living fir swayed, nothing at the foot, and by it stood coal black in the water. Slimed brown under the lake's level, as sunken wood is.
+    if (abs(_Thickness - 1) < 0.01 && _BaseColor.r > 0.99)
+    {
+        if (input.uv1.x <= 0) input.color.r = 1;
+        input.color.r *= lerp(0.5, 1, smoothstep(-0.25, 0.1, GetAbsolutePositionWS(TransformObjectToWorld(input.positionOS)).y));
+    }
+#endif
     return input;
 }

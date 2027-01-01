@@ -64,7 +64,10 @@ Shader "WildCamping/Spray"
                     q += low * (1.6 + age);
                     float lace = (1 - abs(Noise(q) * 2 - 1)) * 0.45 + (1 - abs(Noise(q * 2.7) * 2 - 1)) * 0.3 + (grain = Noise(q * 8)) * 0.25;
                     float rim = saturate((1.25 - r2 - 1.5 * low) * lerp(2.5, 1.6, lies)) * saturate((1 - r2) * 5);
-                    float off = smoothstep(6, 14, length(i.world)); // far off threads finer than a pixel vanish: there a sheet is closed and white
+                    // Threads finer than a pixel vanish: there a sheet is closed and white. By how large the pattern is on the screen, not by distance alone: the low sheets of
+                    // a small fish's splash (Rings.Sheet), 20 px across at 6 m, averaged their threads away into a grey smudge (w0104). fwidth of c before the noise.
+                    float fine = length(fwidth(c)); // 2 / the card's width in pixels
+                    float off = max(smoothstep(6, 14, length(i.world)), smoothstep(0.03, 0.09, fine));
                     float churned = lies * saturate((1 - i.colour.r) * 4); // red 0.75: water beaten by oars and hull, thick with air, white for half its life
                     float gone = lerp(0.48 + 0.36 * age - 0.3 * off, lerp(0.47 + 0.4 * pow(age, 0.75), 0.42 + 0.45 * age * age, churned) + 0.25 * (1 - rim), lies);
                     a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.65 * smoothstep(0.4, 1, rim) * (1 - off), 0.75, lies); // a sheet is white only where it tears

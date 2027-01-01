@@ -37,10 +37,7 @@ public static partial class CampLifePlay
             yield return Go(stand, spot); Look(spot - side * 0.7f); yield return Wait(4); // the rod, held on the right, off the spot
             var throws = new (string name, System.Action throw_)[]
             {
-                ("now", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)))),
-                ("low40", () => { rings.Sheet(spot, 0.4f, 0.2f, 4, 8); rings.Drop(spot, 1.3f, 0.8f); }),
-                ("low50", () => { rings.Sheet(spot, 0.5f, 0.25f, 6, 10); rings.Drop(spot, 1.3f, 0.8f); }),
-                ("low30crown", () => { rings.Sheet(spot, 0.3f, 0.15f, 3, 6); rings.Spray(spot, 5, 0.85f); rings.Drop(spot, 1.3f, 0.8f); }),
+                ("game", () => angler.SplashNow(spot)),
             };
             before = null;
             foreach (var (name, throw_) in throws)

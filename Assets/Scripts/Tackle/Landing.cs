@@ -25,6 +25,7 @@ public partial class Angler
     public float Bowed { get; private set; }
 
     bool aboard; // drawn to the side of the boat, the angler leaning out over it as for letting go (Knees)
+    public bool Overboard => Rower.Under && (Kneeling || aboard && lift < 1); // leaning out over the gunwale, looking down
     float leansOut;
     Vector3 alongside; // that place in the boat's own space: she drifts
     bool ashore, fromNet, tailFirst, toKeep; // drawn to the feet; pressed before it was in the hands

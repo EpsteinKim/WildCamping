@@ -734,14 +734,20 @@ public class Hands : MonoBehaviour
             }
             // Tipped over, the thumb stays on the flank until the fish all but lies, and only then goes under the belly beside the palm: mixed all the way, it stood off for a fifth of a second.
             bool tips = angler.InArms && !angler.TailFirst && !angler.Kneeling && !angler.Keeping;
-            var (thumb0, thumb1, thumb2) = (photo.Bend[0, 0], photo.Bend[0, 1], photo.Bend[0, 2]);
+            float under = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.15f, Mathf.Abs(head.y)));
+            if (tips && under < 1)
+            {
+                // Nearer to the eye, so that the thumb lies on the flank one sees: behind the fish it was hidden and the hand seemed only to lean on it. The fingers open for that.
+                photo.Wrist += Vector3.ProjectOnPlane(eye.position - angler.Cradle, fish.forward).normalized * (0.55f * half * (1 - under));
+                for (int f = 1; f < 5; f++) photo.Bend[f, 0] -= 15 * (1 - under);
+            }
+            var (thumb, thumb0, thumb1, thumb2) = (photo.Thumb, photo.Bend[0, 0], photo.Bend[0, 1], photo.Bend[0, 2]);
             // Still turning into the grip it is not yet where the hold takes it to be.
             // Nor on one for both arms that still hangs from the line: laid on it then, if it happened to hang turned into the grip, the thumb stood up along its belly and the elbow came 10 cm in, the sleeve before the view (run 616).
             LayOn(bellyHold, photo, side, held, angler.Near ? 1 : Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)) * (angler.InArms && !angler.TailFirst ? on : 1), flat: true);
             if (tips)
             {
-                float under = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.15f, Mathf.Abs(head.y)));
-                photo.Thumb = Vector3.Slerp(new Vector3(0.72f, 0.08f, 0.69f), photo.Thumb, under); // on the near flank: as it lies under the belly it went 2 to 4 cm into one that still hangs
+                photo.Thumb = Vector3.Slerp(thumb, photo.Thumb, under);
                 (photo.Bend[0, 0], photo.Bend[0, 1], photo.Bend[0, 2]) = (Mathf.Lerp(thumb0, photo.Bend[0, 0], under), Mathf.Lerp(thumb1, photo.Bend[0, 1], under), Mathf.Lerp(thumb2, photo.Bend[0, 2], under));
             }
             Mix(to, photo, inAir);
@@ -1122,6 +1128,20 @@ public class Hands : MonoBehaviour
             p.z = Mathf.Min(p.z, Mathf.Max((-p.y - round * Mathf.Sqrt(1 + ty * ty)) / ty, (Mathf.Abs(p.x) - round * Mathf.Sqrt(1 + tx * tx)) / tx));
             pose.Shoulder = eye.TransformPoint(p);
             pose.Wrist = pose.Shoulder + Vector3.ClampMagnitude(pose.Wrist - pose.Shoulder, Arms);
+        }
+        if (angler.Overboard)
+        {
+            // Bent out over the water one looks straight down past the shoulders: lowered with the body (`bow`) they lay in the view, the cut ends of the sleeves like balloons.
+            // So they go out of it over its lower edge, as near to there as the arm still reaches the hand.
+            const float round = 0.1f;
+            float half = view.fieldOfView * Mathf.Deg2Rad / 2;
+            var out_ = eye.rotation * new Vector3(0, -Mathf.Cos(half), -Mathf.Sin(half));
+            float inside = round - Vector3.Dot(pose.Shoulder - eye.position, out_), far_ = round - Vector3.Dot(pose.Wrist - eye.position, out_);
+            if (inside > 0 && far_ < Arms)
+            {
+                var foot = pose.Wrist + out_ * far_;
+                pose.Shoulder = foot + Vector3.ClampMagnitude(pose.Shoulder + out_ * inside - foot, Mathf.Sqrt(Arms * Arms - far_ * far_));
+            }
         }
         pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint);
         // No elbow goes round faster than a person's: held off the lake bed it changed sides in one frame, 12 cm (Logs/hands/374).

@@ -208,7 +208,7 @@ public class Peering : Chore
         if (!boat.water) return;
         (boat.water.underWater, boat.water.volumeDepth, boat.water.volumeHeight) = (under, 60, 2);
         // Bare wood throws light onto the glass and veils what lies deeper; blacked, it does not.
-        boat.water.absorptionDistanceMultiplier = under ? built > 1 ? 5 : 0.8f : 1;
+        boat.water.absorptionDistanceMultiplier = under ? built > 1 ? 1.7f : 0.8f : 1; // by pictures of 3 to 8 m (WalkCheck.GlassDepths): these make the bed out to just what Beds.Sight says
         if (!under) return;
         boat.Bump(0.25f); // wood on the rail
     }

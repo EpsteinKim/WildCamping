@@ -108,8 +108,8 @@ public class Paring : Handwork
                 open = split > 0 ? Angler.ForkHalf * split * Mathf.Pow(Mathf.Max(0, 1 - far / (Angler.ForkDeep * split)), 0.8f) : 0;
             }
             bool flat = p.y > top || p.y < -low;
-            float side = i < green.Length / 2 ? -1 : 1, x = Mathf.Abs(p.x); // the two halves (Angler.Split)
-            at[i] = new Vector3(side * Mathf.Max(x, open), Mathf.Clamp(p.y, -low, top), p.z);
+            float side = i < green.Length / 2 ? -1 : 1, seam = green[i - i % Angler.StickRing].x; // the two halves (Angler.Split), and where they meet: the twig is not quite straight
+            at[i] = new Vector3(seam + side * Mathf.Max(side * (p.x - seam), open), Mathf.Clamp(p.y, -low, top), p.z);
             out_[i] = flat ? new Vector3(0, Mathf.Sign(p.y), 0) : greenOut[i];
         }
         wood.SetVertices(at);

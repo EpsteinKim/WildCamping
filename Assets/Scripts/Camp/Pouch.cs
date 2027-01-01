@@ -278,13 +278,14 @@ public class Pouch : Chore
         bool aside = handing.Busy && handing.Away; // or the cloth hides the pot
         held.Hold(dt, aside ? new Vector3(-0.2f, -0.33f, 0.4f) : new Vector3(0, -0.165f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
         if (All > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : All - 1)) % All;
+        Shine();
         for (int i = 0; i < lying.Count; i++)
         {
             var (turn, size, grows) = rest[i];
             bool small = i == chosen && grows > 1;
-            if (i == chosen) Glow.Show(lying[i], Glow.Bright, 0.3f); // a dark feather on dark linen: by night its place alone did not show it
+            if (i == chosen && !OnFly) Glow.Show(lying[i], Glow.Bright, 0.3f); // not round a fly: the line followed every hackle and hid it
             // What is small comes out over the near edge, towards the eyes, clear of all the rest and its side turned to them.
-            var at = small ? new Vector3(0, 0.1f, -0.165f) : Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
+            var at = small ? Out : Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
             if ((lying[i].localPosition - at).sqrMagnitude < 1e-9f) continue;
             float k = 1 - Mathf.Exp(-12 * dt);
             lying[i].SetLocalPositionAndRotation(Vector3.Lerp(lying[i].localPosition, at, k), Quaternion.Slerp(lying[i].localRotation, small ? Shown : turn, k));
@@ -563,6 +564,25 @@ public class Pouch : Chore
         }
     }
 
+    /// After sunset a little warm light falls on the small thing that is held out and on the linen round it, or its colour is not seen.
+    void Shine()
+    {
+        float dark = All > 0 && rest[chosen].grows > 1 ? Mathf.InverseLerp(0.12f, 0, Day.ToSun(Day.Clock).y) : 0;
+        if (!lamp && dark > 0)
+        {
+            lamp = new GameObject("Light on the picked one").AddComponent<Light>();
+            lamp.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>().affectsVolumetric = false;
+            lamp.transform.SetParent(cloth, false);
+            lamp.transform.localPosition = Out + new Vector3(0, 0.16f, -0.03f);
+            (lamp.type, lamp.range, lamp.color, lamp.shadows, lamp.lightUnit) = (LightType.Point, 0.4f, new Color(1, 0.84f, 0.66f), LightShadows.None, UnityEngine.Rendering.LightUnit.Candela);
+        }
+        if (!lamp) return;
+        lamp.intensity = Lamp * dark;
+        lamp.enabled = dark > 0;
+    }
+    Light lamp;
+    const float Lamp = 0.03f; // cd
+    static readonly Vector3 Out = new(0, 0.1f, -0.165f); // over the near edge
     static readonly Quaternion Shown = Quaternion.Euler(-35, 0, 0) * Quaternion.Euler(0, 65, 0);
     const float Seen = 0.11f; // m: as long as what is picked out should at least look
     void Lies(Transform t)

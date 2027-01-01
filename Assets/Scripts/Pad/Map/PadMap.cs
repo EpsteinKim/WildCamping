@@ -179,4 +179,14 @@ public static class PadMap
 
     /// Running after a click of the left stick, until the stick comes back to rest.
     public static bool Sprint(bool was, bool clicked, Vector2 stick) => (was || clicked) && stick.magnitude > 0.25f;
+
+    /// Where words too wide for one row are parted: the space nearest to the middle, rather after a sentence, or else a comma, not far from there.
+    public static int Middle(string text)
+    {
+        int best = 0;
+        float least = text.Length;
+        bool key = false; // never within the name of one
+        for (int i = 1; i < text.Length - 1; i++) if ((key = text[i] == Cap || key && text[i] != Uncap) is false && text[i] == ' ' && System.Math.Abs(i - text.Length / 2) - text.Length * (text[i - 1] == '.' ? 0.22f : text[i - 1] == ',' ? 0.1f : 0) is var far && far < least) (best, least) = (i, far);
+        return best;
+    }
 }

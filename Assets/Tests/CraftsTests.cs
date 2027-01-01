@@ -1,3 +1,4 @@
+using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -211,5 +212,21 @@ public class CraftsTests
         Assert.That(Crafts.Full(full), Does.Contain("잔가지는 모닥불에"));
         Assert.That(Crafts.Full(full.Take(7).ToList()), Does.Contain("작업대"));
         foreach (Food f in System.Enum.GetValues(typeof(Food))) Assert.That(Crafts.Full(new[] { f }).Length, Is.LessThan(62));
+    }
+
+    /// What is said when a thing is made (Making.Finish) parts into two rows, at a space, neither so long that it crosses the screen.
+    [Test]
+    public void ResultsPartInTwo()
+    {
+        Gear.Restore(null);
+        foreach (var step in Gear.Steps)
+        {
+            string text = $"{step.done}. {Gear.Gain(step.thing)}";
+            int cut = PadMap.Middle(text);
+            Assert.AreEqual(' ', text[cut], text);
+            Assert.LessOrEqual(Mathf.Max(cut, text.Length - cut - 1), 62, text);
+            Gear.Made(step.thing);
+        }
+        Gear.Restore(null);
     }
 }

@@ -1256,16 +1256,20 @@ public static partial class HandsCheck
     static void TraderNoon() => TraderSeen("noon", d => d.Cloud < 0.1f);
     static void TraderGrey() => TraderSeen("grey", d => d.Cloud > 0.8f);
     static void TraderNod() => TraderSeen("nod", d => d.Cloud < 0.1f);
-    static void TraderSeen(string name, Func<Weather.Sky, bool> sky) => Run(() =>
+    static void TraderDusk() => TraderSeen("dusk", d => d.Cloud < 0.1f, 19.5);
+    static void TraderLamp() => TraderSeen("lamp", d => d.Cloud < 0.1f, 23.5);
+    /// `TraderLevels`: where the levels change (LEVEL lines), the nearer and the farther one from there, as seen and larger.
+    static void TraderLevels() => TraderSeen("levels", d => d.Cloud < 0.1f);
+    static void TraderSeen(string name, Func<Weather.Sky, bool> sky, double hour = 12) => Run(() =>
     {
         bool nods = name == "nod";
-        (Wide, High, Columns) = nods ? (640, 480, 6) : (1280, 960, 3);
+        (Wide, High, Columns) = nods ? (640, 480, 6) : name == "levels" ? (960, 720, 4) : (1280, 960, 3);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         if (!player.TryGetComponent(out Trader trader)) { TraderBuilder.Add(player, ground); trader = player.GetComponent<Trader>(); } // the saved scene may be from before the trader
         camper.Begin();
         trader.Begin(camper);
         trader.boat.gameObject.SetActive(true);
-        Object.FindAnyObjectByType<Day>().Show(Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => Weather.At(c) is var w && sky(w) && w.Wet == 0));
+        Object.FindAnyObjectByType<Day>().Show(Enumerable.Range(2, 400).Select(d => d * 24 + hour).First(c => Weather.At(c) is var w && sky(w) && w.Wet == 0));
         var boat = trader.boat;
         Vector3 In(float x, float y, float z) => boat.TransformPoint(new Vector3(x, y, z));
         var eye = In(0.3f, 1.6f, 2.4f); // on the stones at the bow
@@ -1274,6 +1278,44 @@ public static partial class HandsCheck
         foreach (Transform t in cam.transform) t.gameObject.SetActive(false); // nothing in the hands before the lens
         for (int i = 0; i < 90; i++) Call(trader, "Look", i / 30f, 1 / 30f);
         Vector3 cuff = In(-0.28f, 0.5f, -1.2f), boots = In(0, 0.24f, -1.06f);
+        if (name == "lamp")
+        {
+            var lantern = player.GetComponent<Lantern>();
+            lantern.Begin(camper);
+            Call(lantern, "Drop", new Pose(In(-0.25f, 0.5f, 1.3f), boat.rotation)); // on the crates at the bow
+            Call(lantern, "Light", true);
+        }
+        if (name == "dusk" || name == "lamp") { cam.targetTexture = rt; Settle(cam, player); }
+        if (name == "levels")
+        {
+            var group = trader.head.GetComponentInParent<LODGroup>(true);
+            var levels = group.GetLODs();
+            var middle = group.transform.TransformPoint(group.localReferencePoint);
+            // A skinned level just switched on, or forced, is not drawn here without a frame of play: still copies stand in.
+            var copies = levels.Select(l =>
+            {
+                var from = (SkinnedMeshRenderer)l.renderers[0];
+                var copy = new GameObject(from.name, typeof(MeshFilter), typeof(MeshRenderer));
+                copy.transform.SetPositionAndRotation(from.transform.position, from.transform.rotation);
+                var mesh = new Mesh();
+                from.BakeMesh(mesh, true);
+                copy.GetComponent<MeshFilter>().sharedMesh = mesh;
+                copy.transform.localScale = from.transform.lossyScale;
+                copy.GetComponent<MeshRenderer>().sharedMaterial = from.sharedMaterial;
+                return copy;
+            }).ToArray();
+            group.gameObject.SetActive(false);
+            for (int i = 0; i < 2; i++)
+            {
+                float away = group.size * group.transform.lossyScale.y * QualitySettings.lodBias / (2 * Mathf.Tan(30 * Mathf.Deg2Rad) * levels[i].screenRelativeTransitionHeight);
+                var from = middle + Vector3.ProjectOnPlane(boat.forward, Vector3.up).normalized * away;
+                from.y = Mathf.Max(Ground(from), 0) + 1.6f;
+                Debug.Log($"LEVEL {i} to {i + 1} at {away:0.0} m, bias {QualitySettings.lodBias}, size {group.size:0.00}");
+                foreach (float lens in new[] { 60, Mathf.Min(40, 75 / away) }) for (int k = i; k < i + 2; k++) { for (int l = 0; l < 3; l++) copies[l].SetActive(l == k); Shot(from, middle, lens); }
+            }
+            Sheet("trader-levels");
+            return;
+        }
         if (nods) Set(trader, "nod", 0f);
         for (int i = 0; nods && i < 12; i++)
         {

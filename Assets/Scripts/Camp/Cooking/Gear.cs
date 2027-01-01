@@ -53,7 +53,7 @@ public static class Gear
         // Both belong to the seat one carries to the water (Stool).
         new(Thing.Seat, "통나무 자리에 깔 털 방석 만들기", "털 방석을 만들었다. 물가의 통나무에 깔고 앉으면 밤에도 몸이 천천히 식는다", "밤 물가에서 낚아 보면 통나무가 차고 딱딱할 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Feather, Food.Hair, Food.Hair),
         new(Thing.Seat, "털 방석에 깃털 더 채우기", "방석이 두툼해졌다. 밤 물가에서 몸이 더 천천히 식는다", "밤 물가에서 몇 번 더 낚아 보면 안다", all => all.Count(c => Openings.Night(c.hours)) >= 3, Food.Hair, Food.Hair, Food.Feather, Food.Feather),
-        new(Thing.Trap, "잔가지와 털로 통발 엮기", "버들 통발을 엮었다. 모닥불 곁에 두었으니 F로 들고 개울 굽이나 마지막 웅덩이에 저녁에 담그고 아침에 걷으세요", "이틀을 지내거나 개울에서 한 마리 낚아 보면 통발 생각이 날 것이다", all => all.Exists(c => c.hours >= 48 || c.where is "개울 여울" or "개울 굽이" or "개울 어귀"), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
+        new(Thing.Trap, "잔가지와 털로 통발 엮기", "버들 통발을 엮어 모닥불 곁에 두었다. F로 들고 가 개울 굽이나 마지막 웅덩이에 담그세요", "이틀을 지내거나 개울에서 한 마리 낚아 보면 통발 생각이 날 것이다", all => all.Exists(c => c.hours >= 48 || c.where is "개울 여울" or "개울 굽이" or "개울 어귀"), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
         // (나) 뒤에 Cord와 Coal: notebook's table; until then twigs and hair.
         new(Thing.Smoker, "생선 익힐 훈연대 세우기", "훈연대를 세웠다. 말리는 장대 곁에 있으니 작은 물고기를 E로 걸고, E를 길게 눌러 불씨와 생오리나무를 깔면 됩니다", "이틀쯤 지내며 여섯 마리를 낚아 보면 생선을 오래 두고 싶을 것이다", all => all.Count >= 6 && all.Exists(c => c.hours >= 48) || all.Exists(c => c.hours >= 120), Food.Twigs, Food.Twigs, Food.Twigs, Food.Cord, Food.Coal),
         new(Thing.Crook, "통나무 자리 곁에 세울 등불 걸이 만들기", "등불 걸이를 만들었다. 물가 자리 곁에 서 있으니, 등불을 들고 다가가 E로 거세요", "밤 물가에서 낚아 보면 낚싯대 끝이 어두울 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Hair),
@@ -69,11 +69,11 @@ public static class Gear
         new(Thing.Bowlamp, "뱃머리에 세울 등불 장대 만들기", "등불 장대를 만들어 뱃머리에 세웠다. 등불을 들고 배에 타면 장대에 걸립니다", "배에서 낚아 보고 밤 물가에도 서 보면 뱃머리가 어두울 것이다", all => all.Exists(Afloat) && all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Cord),
         new(Thing.Bowlamp, "등불 장대에 놋쇠 갓 달기", "장대의 등불 뒤에 놋쇠 갓을 달았다. 뱃머리 앞이 더 멀리까지 밝다", "사흘쯤 지내 보면 상인에게서 구할 것이 보일 것이다", all => all.Exists(Afloat) && all.Exists(c => c.hours >= 72), Food.Brass, Food.Nails),
         // To look through, over the side of the boat (Peering): for the third week, when the rest is made.
-        new(Thing.Window, "바닥에 유리를 댄 나무 통, 창경 짜기", "남은 널빤지에 못을 치고 바닥에 판유리를 대어 송진으로 메웠다. 배에서 옆의 물을 내려다보고 E를 누르면 물속이 보인다", "배에서 열 마리쯤 낚고 나면 배 밑에 무엇이 있는지 보고 싶을 것이다", all => all.Count(Afloat) >= 10, Food.Pane, Food.Nails, Food.Resin, Food.Resin, Food.Cord),
-        new(Thing.Window, "창경 안을 검게 칠하고 가죽 두르기", "안을 숯으로 검게 칠하고 얼굴 닿는 데에 가죽을 둘렀다. 유리에 번지던 빛이 없어져 더 깊은 바닥이 보인다", "창경으로 바닥을 다섯 군데쯤 보고 나면 안에서 번지는 빛이 거슬릴 것이다", _ => Beds.All.Count >= 5, Food.Coal, Food.Coal, Food.Oil, Food.Leather),
+        new(Thing.Window, "바닥에 유리를 댄 나무 통, 창경 짜기", "바닥에 판유리를 대고 송진으로 메웠다. 배에서 옆의 물을 내려다보고 E를 누르세요", "배에서 열 마리쯤 낚고 나면 배 밑에 무엇이 있는지 보고 싶을 것이다", all => all.Count(Afloat) >= 10, Food.Pane, Food.Nails, Food.Resin, Food.Resin, Food.Cord),
+        new(Thing.Window, "창경 안을 검게 칠하고 가죽 두르기", "안을 검게 칠하고 얼굴 닿는 데에 가죽을 둘렀다. 더 깊은 바닥이 보인다", "창경으로 바닥을 다섯 군데쯤 보고 나면 안에서 번지는 빛이 거슬릴 것이다", _ => Beds.All.Count >= 5, Food.Coal, Food.Coal, Food.Oil, Food.Leather),
         // Let down from the boat at rest (Sounding): for the fourth week, where the box sees no bed any more.
-        new(Thing.Disgorger, "끝이 갈라진 바늘빼기 깎기", "끝을 갈라 바늘빼기를 깎았다. 바늘을 깊이 삼킨 물고기를 놓아줄 때 손에 잡힌다", "미끼를 깊이 삼킨 물고기를 세 번쯤 놓아주어 보면 손끝이 닿지 않는 바늘이 아쉬울 것이다", all => all.Count(c => c.released && Swallowed.Deep(c)) >= 3, Food.Twigs, Food.Oil),
-        new(Thing.Plumb, "납을 부어 수심추 만들고 줄에 천 눈표 달기", "납을 녹여 수심추를 붓고 밑의 홈에 밀랍을 채웠다. 배 발치에 두었으니, 노를 거두고 추를 내려다보며 E로 내리세요", "검게 칠한 창경으로 일곱 군데쯤 보고 나면 더 깊은 바닥이 궁금할 것이다", _ => Level(Thing.Window) > 1 && Beds.All.Count >= 7, Food.Lead, Food.Thread, Food.Cord, Food.Cord),
+        new(Thing.Disgorger, "끝이 갈라진 바늘빼기 깎기", "바늘빼기를 깎았다. 바늘을 깊이 삼킨 물고기를 놓아줄 때 쓴다", "미끼를 깊이 삼킨 물고기를 세 번쯤 놓아주어 보면 손끝이 닿지 않는 바늘이 아쉬울 것이다", all => all.Count(c => c.released && Swallowed.Deep(c)) >= 3, Food.Twigs, Food.Oil),
+        new(Thing.Plumb, "납을 부어 수심추 만들고 줄에 천 눈표 달기", "납으로 수심추를 부었다. 배에서 노를 거두고, 발치의 추를 내려다보며 E로 내리세요", "검게 칠한 창경으로 일곱 군데쯤 보고 나면 더 깊은 바닥이 궁금할 것이다", _ => Level(Thing.Window) > 1 && Beds.All.Count >= 7, Food.Lead, Food.Thread, Food.Cord, Food.Cord),
         new(Thing.Plumb, "수심추 줄 잇고 가죽 눈표로 바꾸기", "줄을 두 배로 잇고 1 m마다 가죽 눈표를 달았다. 손끝으로 세니 밤에도 잴 수 있다", "추로 여섯 군데쯤 재어 보면 줄이 짧게 느껴질 것이다", _ => Beds.Sounded >= 6, Food.Thread, Food.Cord, Food.Cord, Food.Leather),
         // Stands behind the fire (ReflectorWall).
         new(Thing.Wall, "불 뒤에 통나무 벽 세우기", "모닥불 뒤에 통나무 벽을 세웠다. 불가에 앉으면 몸이 두 배로 빨리 녹는다", "이틀을 지내거나 밤에 두어 마리 낚아 보면 등 뒤로 새는 불기운이 아까울 것이다", all => all.Exists(c => c.hours >= 48) || all.Count(c => Openings.Night(c.hours)) >= 2, Food.Twigs, Food.Twigs, Food.Twigs, Food.Cord),

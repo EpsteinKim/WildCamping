@@ -175,16 +175,17 @@ public class Hint : MonoBehaviour
     public void Draw(float wide, float high)
     {
         if (Page) return;
-        Say_(note, news);
-        Say_(offer, key);
-        Say_(lesson, taught);
-        void Say_(string text, float alpha)
+        Say_(note, news, Broad);
+        Say_(offer, key, 0.94f);
+        Say_(lesson, taught, Broad);
+        void Say_(string text, float alpha, float most)
         {
             if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
             text = Controls.Signs(text);
             float size = high / 38;
-            int cut = Ink.LineWide(text, size) > wide * 0.94f ? Middle(text) : 0;
-            if (cut > 0) { Row(text[..cut], -0.75f); Row(text[(cut + 1)..], 0.75f); } else Row(text, 0);
+            int cut = Ink.LineWide(text, size) > wide * most ? PadMap.Middle(text) : 0;
+            float low = Journal.Reading ? 0 : 0.75f; // under the open page there is room above only
+            if (cut > 0) { Row(text[..cut], low - 1.5f); Row(text[(cut + 1)..], low); } else Row(text, 0);
             void Row(string words, float down)
             {
                 var at = new Vector2(wide / 2, high * Line + down * size);
@@ -194,12 +195,5 @@ public class Hint : MonoBehaviour
         }
     }
 
-    /// The space nearest to the middle, where words too wide for the screen are parted.
-    static int Middle(string text)
-    {
-        int best = 0;
-        bool key = false; // never within the name of one
-        for (int i = 1; i < text.Length - 1; i++) if ((key = text[i] == PadMap.Cap || key && text[i] != PadMap.Uncap) is false && text[i] == ' ' && Mathf.Abs(i - text.Length / 2) < Mathf.Abs(best - text.Length / 2)) best = i;
-        return best;
-    }
+    const float Broad = 0.56f; // of the screen: a sentence wider than that is read in two rows
 }

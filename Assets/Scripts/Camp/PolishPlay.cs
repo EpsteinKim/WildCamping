@@ -353,7 +353,10 @@ public static partial class CampLifePlay
                 }
             }
             StartCoroutine(Film());
-            angler.Hold = true; yield return Wait(1.0f); angler.Hold = false;
+            // By the throw's own count: the angler takes at most 0.1 s of a frame (Angler.Update), so after a hitch a second held was a weaker throw.
+            angler.Hold = true;
+            for (float t = 0; Of<float>(angler, "load") < 1 && t < 5; t += Time.deltaTime) yield return null;
+            angler.Hold = false;
             yield return Wait(5);
             typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, 0.5f);
             for (int tries = 0; tries < 3 && angler.Sim.Fish != FishState.Hooked; tries++)
@@ -377,7 +380,7 @@ public static partial class CampLifePlay
             for (float gone = 1; gone < Vector3.Distance(stand, into); gone++) yield return Go(Vector3.MoveTowards(stand, into, gone), water); // in steps: 3 m at once is a fall, which drops the fish (Angler.fell)
             yield return Go(into, water); yield return Wait(1);
             angler.Reel = true; yield return null; yield return null; angler.Reel = false; // let go
-            for (float t = 0; (angler.Kneeling || t < 1) && t < 12; t += Time.deltaTime) yield return null;
+            for (float t = 0; (angler.Kneeling || t < 1) && t < 25; t += Time.deltaTime) yield return null;
             yield return Wait(1.5f);
             filming = false;
             yield return Wait(0.3f);

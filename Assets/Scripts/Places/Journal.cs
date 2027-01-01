@@ -116,7 +116,7 @@ public class Journal : MonoBehaviour
     public bool Free()
     {
         bool free = !walker.HandsFull && !Fighting && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
-        if (!free && !walker.Gazing) Hint.Say(Fighting ? "걸린 물고기를 먼저 챙기거나 놓아주세요" : Crafts.First(camper ? camper.Down : null));
+        if (!free && !walker.Gazing) Hint.Say(Fighting ? "걸린 물고기를 먼저 챙기거나 놓아주세요" : TryGetComponent<Rower>(out var rower) && rower.Down != null ? "먼저 E로 노를 거두세요" : Crafts.First(camper ? camper.Down : null));
         return free;
     }
 

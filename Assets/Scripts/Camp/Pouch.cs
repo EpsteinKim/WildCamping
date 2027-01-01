@@ -22,6 +22,7 @@ public class Pouch : Chore
 
     readonly List<Food> things = new();
     readonly List<Transform> lying = new();
+    readonly List<(Quaternion turn, Vector3 size, float grows)> rest = new(); // how each lies, and how much larger than life it is held out while picked: a fly or a feather is small
     Grip held;
     bool open;
     /// Open, the wheel chooses in it and nothing else.
@@ -275,12 +276,19 @@ public class Pouch : Chore
             (tossing, tossed, tossTo, tossFrom, pinchFrom, tossOf) = (0, things[chosen], to, eye.position, lying[chosen].position, lying[chosen]);
         // Tilted a little towards the eyes, so that nothing hides behind the first row.
         bool aside = handing.Busy && handing.Away; // or the cloth hides the pot
-        held.Hold(dt, aside ? new Vector3(-0.2f, -0.33f, 0.4f) : new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
+        held.Hold(dt, aside ? new Vector3(-0.2f, -0.33f, 0.4f) : new Vector3(0, -0.165f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
         if (All > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : All - 1)) % All;
         for (int i = 0; i < lying.Count; i++)
         {
-            var at = Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
-            if ((lying[i].localPosition - at).sqrMagnitude > 1e-9f) lying[i].localPosition = Vector3.Lerp(lying[i].localPosition, at, 1 - Mathf.Exp(-12 * dt));
+            var (turn, size, grows) = rest[i];
+            bool small = i == chosen && grows > 1;
+            if (i == chosen) Glow.Show(lying[i], Glow.Bright, 0.3f); // a dark feather on dark linen: by night its place alone did not show it
+            // What is small comes out over the near edge, towards the eyes, clear of all the rest and its side turned to them.
+            var at = small ? new Vector3(0, 0.1f, -0.165f) : Place(i) + (i == chosen ? new Vector3(0, 0.032f, -0.006f) : Vector3.zero);
+            if ((lying[i].localPosition - at).sqrMagnitude < 1e-9f) continue;
+            float k = 1 - Mathf.Exp(-12 * dt);
+            lying[i].SetLocalPositionAndRotation(Vector3.Lerp(lying[i].localPosition, at, k), Quaternion.Slerp(lying[i].localRotation, small ? Shown : turn, k));
+            lying[i].localScale = Vector3.Lerp(lying[i].localScale, small ? size * grows : size, k);
         }
     }
 
@@ -534,6 +542,7 @@ public class Pouch : Chore
     {
         foreach (var t in lying) Pot.Discard(t.gameObject);
         lying.Clear();
+        rest.Clear();
         chosen = Mathf.Clamp(chosen, 0, Mathf.Max(0, All - 1));
         for (int i = 0; i < things.Count; i++)
         {
@@ -543,14 +552,24 @@ public class Pouch : Chore
             t.localRotation = things[i] == Food.Mushroom ? Quaternion.Euler(0, turn, 0) * Quaternion.Euler(84, 0, 0) : Quaternion.Euler(0, turn, 0);
             t.localScale = Vector3.one * (things[i] == Food.Mushroom ? 0.72f : 0.85f);
             t.localPosition = Place(i);
-            lying.Add(t);
+            Lies(t);
         }
         for (int i = 0; i < Flies; i++)
         {
             var t = angler.FlyCopy(FlyAt(i), cloth, angler.TiedTint(i));
             t.localScale *= 1.6f; // the cloth is seen from arm's length
             t.SetLocalPositionAndRotation(Place(things.Count + i), Quaternion.Euler(0, i * 137 + 20, 0));
-            lying.Add(t);
+            Lies(t);
         }
+    }
+
+    static readonly Quaternion Shown = Quaternion.Euler(-35, 0, 0) * Quaternion.Euler(0, 65, 0);
+    const float Seen = 0.11f; // m: as long as what is picked out should at least look
+    void Lies(Transform t)
+    {
+        lying.Add(t);
+        float longest = 0;
+        foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) longest = Mathf.Max(longest, Vector3.Scale(r.localBounds.size, r.transform.lossyScale).magnitude);
+        rest.Add((t.localRotation, t.localScale, Mathf.Clamp(Seen / Mathf.Max(0.01f, longest), 1, 4)));
     }
 }

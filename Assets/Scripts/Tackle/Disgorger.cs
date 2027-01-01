@@ -46,16 +46,17 @@ public partial class Angler
         return all;
     }
 
+    internal const float StickEnd = StickLong, ForkDeep = 0.011f, ForkHalf = 0.0032f;
     internal Material StickWood { get { var wood = Stained(Color.white, 0.22f); wood.SetTexture("_BaseColorMap", Grain()); return wood; } }
 
     /// Half of how thick the green twig is that it is cut from, without the bark.
-    internal const float Green = 0.0056f;
+    internal const float Green = 0.006f;
     /// Stick and fork of one piece: two halves that meet along the middle, and part from the cut on. Flat, widest towards its rounded end.
-    /// `green`: the round twig before the knife, so thick; vertex for vertex the same mesh (Making).
+    /// `green`: the round twig before the knife, so thick, one piece still (Paring).
     internal static Mesh Split(float green = 0)
     {
         const int rows = 44, round = 10, ring = round + 3;
-        const float cut = 0.011f;
+        const float cut = ForkDeep;
         var (at, out_, uv, tris) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<int>());
         foreach (int side in new[] { -1, 1 })
         {
@@ -63,7 +64,7 @@ public partial class Angler
             for (int i = 0; i <= rows; i++)
             {
                 float v = i / (float)rows, z = StickLong * Mathf.Pow(v, 1.5f), u = z / StickLong, tip = Mathf.Clamp01(z / cut); // closer together at the fork
-                float inner = green > 0 ? 0 : 0.0032f * Mathf.Pow(1 - tip, 0.8f);
+                float inner = green > 0 ? 0 : ForkHalf * Mathf.Pow(1 - tip, 0.8f);
                 float wide = Mathf.Lerp(0.0052f, 0.0045f, Mathf.SmoothStep(0, 1, z / 0.03f)) + 0.0014f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.6f, 0.95f, u)), thick = Mathf.Lerp(0.0007f, 0.0017f, Mathf.Sqrt(tip));
                 if (green > 0) wide = thick = green * (1 + 0.05f * Mathf.Sin(z * 60));
                 float end = Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(Mathf.InverseLerp(0.95f, 1, u), 2))) * Mathf.Sqrt(Mathf.Clamp01(z / 0.0015f)); // rounded off at both ends

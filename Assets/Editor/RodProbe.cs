@@ -407,6 +407,54 @@ public static partial class TackleCheck
         }
     });
 
+    /// The line just after the strike three ways, a row each: as it was (no normals), with normals (generateLightingData), and in an Unlit
+    /// colour of the same grey, at 0.1, 0.3, 0.5 and 0.8 s after the press, from the eye at noon. A 1 kg trout on at 0.2 s, as RodStrike.
+    public static void RodStrikeLook() => Run("rods-strikelook", 12, () =>
+    {
+        var shore = Shore();
+        var drawn = Of<LineRenderer>(angler, "line");
+        var lit = drawn.sharedMaterial;
+        var unlit = new Material(Shader.Find("HDRP/Unlit"));
+        unlit.SetColor("_UnlitColor", new Color(0.62f, 0.64f, 0.62f, 1));
+        const int w = 960, h = 540;
+        var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        for (int look = 0; look < 3; look++)
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(Tackle.Float, true);
+            (drawn.generateLightingData, drawn.sharedMaterial) = (look == 1, look == 2 ? unlit : lit);
+            for (int i = 0; i < 150; i++) Step();
+            angler.Hold = true;
+            for (float t = 0; t < 0.4f; t += 1 / 60f) Step();
+            angler.Hold = false;
+            for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+            for (int i = 0; i < 240; i++) Step();
+            angler.Hold = true; Step(); Step(); Step(); angler.Hold = false;
+            float since = 3 / 60f; int cell = 0;
+            foreach (float at in new[] { 0.1f, 0.3f, 0.5f, 0.8f })
+            {
+                for (; since < at; since += 1 / 60f)
+                {
+                    if (since < 0.2f && since + 1 / 60f >= 0.2f) Hooked("무지개송어", 1, angler.Sim.FloatPosition + Vector3.down * 0.8f);
+                    angler.Reel = since > 0.2f && angler.Sim.Tension < 7;
+                    Step();
+                }
+                cam.targetTexture = small; cam.fieldOfView = 65;
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), cell++ * w, (2 - look) * h);
+                cam.targetTexture = rt;
+            }
+            angler.Reel = false;
+            Debug.Log($"RODS strikelook {look}: {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0} N");
+            angler.Sim.Break(); for (int i = 0; i < 60; i++) Step();
+        }
+        RenderTexture.active = null;
+        (drawn.generateLightingData, drawn.sharedMaterial) = (false, lit);
+        System.IO.File.WriteAllBytes($"{folder}/strike-look.jpg", sheet.EncodeToJPG(90));
+    });
+
     /// The strike on the float rod, every 0.1 s: the float out and settled, the tap at the third cell, a 1 kg trout on at the fifth.
     public static void RodStrike() => Run("rods-strike", 12, () =>
     {

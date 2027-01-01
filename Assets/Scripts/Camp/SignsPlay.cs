@@ -14,8 +14,72 @@ public static partial class CampLifePlay
     {
         /// `splash` (clear noon), `splash2` (overcast): the white a shallow hooked fish throws as it turns hard, brought about at once (Angler.SplashNow) 3.5 and 6 m off,
         /// a picture every 0.05 s for 0.6 s, the whole view, a crop at full size and what moved.
-        IEnumerator Splashes(string light, bool overcast) { splashing = true; return Signs(light, 12, overcast, false); }
+        IEnumerator Splashes(string light, bool overcast)
+        {
+            // Four throws one after another at one spot 6 m off, 1.2 s apart, the rod to one side and nothing wound: as the game throws it now (the wild rise's
+            // numbers), a heavier heft, larger and longer sheets, and as the film has it (CF79Frposak 144 to 145 s: a low ragged sheet 30 to 50 cm wide and 15 to
+            // 25 cm high, drops back within half a second, lace for a second or two). Pictures at 0.05, 0.15, 0.3, 0.5 and 0.9 s after each.
+            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
+            day.Show(24 + 12); yield return Wait(0.5f);
+            var (stand, water) = Beach();
+            if (stand == Vector3.zero) yield break;
+            angler.bot = true;
+            int pick = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + 12) is var w && w.Rain <= 0 && (overcast ? w.Cloud > 0.8f : w.Cloud < 0.15f));
+            Expect(pick > 0, $"{(overcast ? "an overcast" : "a clear")} noon on day {pick}");
+            day.Show(pick * 24 + 12);
+            var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
+            var side = Vector3.Cross(way, Vector3.up);
+            // Over open water 6 m off, with nothing of the shore's rocks between (the overcast 3.5 m lay behind one in w0102).
+            var spot = Enumerable.Range(0, 11).Select(i => stand + way * 6 + side * ((i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 1f)).FirstOrDefault(q => Ground(q) < -0.5f && !Physics.Linecast(stand + Vector3.up * 1.6f, new Vector3(q.x, 0.1f, q.z)));
+            if (spot == Vector3.zero) spot = stand + way * 6;
+            var rings = FindAnyObjectByType<Wildlife>().Get<global::Rings>();
+            float level = Of<float>(angler, "waterAt"); spot.y = level;
+            yield return Go(stand, spot); Look(spot - side * 0.7f); yield return Wait(4); // the rod, held on the right, off the spot
+            var throws = new (string name, System.Action throw_)[]
+            {
+                ("now", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)))),
+                ("heavier", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), 1.1f)),
+                ("sheets", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)), 2, 2.5f)),
+                ("filmed", () => { rings.Spray(spot, 8, 0.8f, 2.8f, 2, 0.55f); rings.Drop(spot, 1.3f, 0.8f); }),
+            };
+            before = null;
+            foreach (var (name, throw_) in throws)
+            {
+                throw_();
+                float begun = Time.time;
+                foreach (float at in new[] { 0.05f, 0.15f, 0.3f, 0.5f, 0.9f })
+                {
+                    while (Time.time - begun < at) yield return null;
+                    yield return Capture($"splash-{light}-{name}-{at:0.00}s", spot);
+                }
+                while (Time.time - begun < 1.2f) yield return null;
+            }
+            Log($"      four throws 6 m off at {spot}, {Vector3.Distance(spot, stand):0.0} m from the stand, sun {Weather.Now.Sun:0.00}");
+        }
         bool splashing;
+        Color[] before;
+        // The whole view, a crop round the place at full size, and how much that crop changed since the picture before, four times as bright: motion is what is found.
+        IEnumerator Capture(string name, Vector3 place)
+        {
+            yield return new WaitForEndOfFrame();
+            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); image.Apply();
+            File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(88));
+            var p = Camera.main.WorldToScreenPoint(place);
+            int w = 400, h = 225, x = Mathf.Clamp((int)p.x - w / 2, 0, Screen.width - w), y = Mathf.Clamp((int)p.y - h / 2, 0, Screen.height - h);
+            var crop = image.GetPixels(x, y, w, h);
+            var c = new Texture2D(w, h, TextureFormat.RGB24, false); c.SetPixels(crop); c.Apply();
+            File.WriteAllBytes(Path.Combine(folder, name + "-crop.jpg"), c.EncodeToJPG(92));
+            if (before != null && before.Length == crop.Length)
+            {
+                var d = new Color[crop.Length];
+                for (int i = 0; i < d.Length; i++) { float v = Mathf.Clamp01(4 * ((Vector4)crop[i] - (Vector4)before[i]).magnitude); d[i] = new Color(v, v, v); }
+                c.SetPixels(d); c.Apply();
+                File.WriteAllBytes(Path.Combine(folder, name + "-moved.jpg"), c.EncodeToJPG(92));
+            }
+            before = crop;
+            Destroy(image); Destroy(c);
+        }
 
         IEnumerator Signs(string light, float hour, bool overcast, bool lantern)
         {
@@ -38,29 +102,6 @@ public static partial class CampLifePlay
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.sharedMaterial && r.sharedMaterial.shader.name.Contains("Swarm")))
                 Log($"      a swarm (Midges, Swarm.shader): {r.name} at {r.bounds.center}, {r.bounds.size} across, {Vector3.Distance(r.bounds.center, stand):0} m from the stand"); // the black dots in the sky of HandsCheck.Signs
             var notes = new System.Text.StringBuilder();
-            // The whole view, a crop round the place at full size, and how much that crop changed since the picture before, four times as bright: motion is what is found.
-            Color[] before = null;
-            IEnumerator Capture(string name, Vector3 place)
-            {
-                yield return new WaitForEndOfFrame();
-                var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
-                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); image.Apply();
-                File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(88));
-                var p = Camera.main.WorldToScreenPoint(place);
-                int w = 400, h = 225, x = Mathf.Clamp((int)p.x - w / 2, 0, Screen.width - w), y = Mathf.Clamp((int)p.y - h / 2, 0, Screen.height - h);
-                var crop = image.GetPixels(x, y, w, h);
-                var c = new Texture2D(w, h, TextureFormat.RGB24, false); c.SetPixels(crop); c.Apply();
-                File.WriteAllBytes(Path.Combine(folder, name + "-crop.jpg"), c.EncodeToJPG(92));
-                if (before != null && before.Length == crop.Length)
-                {
-                    var d = new Color[crop.Length];
-                    for (int i = 0; i < d.Length; i++) { float v = Mathf.Clamp01(4 * ((Vector4)crop[i] - (Vector4)before[i]).magnitude); d[i] = new Color(v, v, v); }
-                    c.SetPixels(d); c.Apply();
-                    File.WriteAllBytes(Path.Combine(folder, name + "-moved.jpg"), c.EncodeToJPG(92));
-                }
-                before = crop;
-                Destroy(image); Destroy(c);
-            }
             // (Rings are drawn in the build: the wild fish's stood plain by the lantern, s0101 signs4. No proof ring any more.)
             var flags = BindingFlags.NonPublic | BindingFlags.Instance;
             foreach (float far in splashing ? new[] { 3.5f, 6f } : new[] { 3.5f, 6f, 10f })

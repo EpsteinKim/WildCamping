@@ -125,7 +125,8 @@ public class Rings : Creature
     float judged;
 
     /// Drops thrown up from `at`, more and higher with `heft` (see Heft). From 4 drops on it is something breaking the surface: torn sheets thrown up for a moment and lace left on the water, and above heft 0.8 a crown of drops round it.
-    public void Spray(Vector3 at, int drops, float heft = 1)
+    /// `sheets` x `sheetLife` x `rise`: how large the torn sheets are, how long they last and how high they go, for the one as filmed (CF79Frposak) and the checks; 1 as before.
+    public void Spray(Vector3 at, int drops, float heft = 1, float sheetSize = 1, float sheetLife = 1, float rise = 1)
     {
         spray.transform.position = at;
         Light(at);
@@ -156,8 +157,8 @@ public class Rings : Creature
                 sheets.Emit(new ParticleSystem.EmitParams
                 {
                     position = at + along * Vector3.forward * (Random.Range(-0.2f, 0.2f) * lift * loose) + side * (0.04f * lift),
-                    velocity = side * (Random.Range(0.2f, 0.8f) * lift * loose) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift),
-                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift * more, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift * tall, startColor = Kind(false)
+                    velocity = side * (Random.Range(0.2f, 0.8f) * lift * loose) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift * rise),
+                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift * more * sheetSize, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift * tall * sheetLife, startColor = Kind(false)
                 }, 1);
             }
         if (heft < 0.8f) return;

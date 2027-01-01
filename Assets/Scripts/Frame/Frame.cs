@@ -433,7 +433,7 @@ public class Frame : MonoBehaviour
             Slide("음악", () => v.music, x => v.music = x, 0, 1, Percent),
             Slide("자연의 소리", () => v.ambience, x => v.ambience = x, 0, 1, Percent),
             Slide("효과음", () => v.effects, x => v.effects = x, 0, 1, Percent),
-            Choice("안내 (할 일, 갈 곳, 외곽선)", d => v.guide = (v.guide + d + 3) % 3, () => new[] { "끄기", "조금", "자세히" }[v.guide], true),
+            Choice("안내와 외곽선", d => v.guide = (v.guide + d + 3) % 3, () => new[] { "끄기", "조금", "자세히" }[v.guide], true),
             Choice("화질", d => v.quality = (v.quality + d + 3) % 3, () => new[] { "가볍게", "보통", "곱게" }[v.quality], true),
             Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 3) % 3], () => v.frameLimit.ToString()),
             Choice("화면", _ => Settings.FullScreen = full = !full, () => full ? "전체 화면" : "창"),

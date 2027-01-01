@@ -150,7 +150,7 @@ public class LastPage : MonoBehaviour
         if (on != null && left < 170)
             for (int i = 0; i < lines.Count; i++)
                 if (down + (i + 1) * size * 1.2f > ThumbFrom && down + i * size * 1.2f < ThumbTo) lines[i] = new string('\u00a0', Mathf.RoundToInt(65 / (0.3f * size))) + lines[i];
-        var label = new Label(string.Join("\n", lines));
+        var label = new Label("<line-height=1.2em>" + string.Join("\n", lines)); // as Height reckons; by itself the font stands 1.4 apart
         Box(parent, x, y, wide, high).Add(label);
         label.style.unityFontDefinition = FontDefinition.FromFont(hand);
         label.style.fontSize = size;

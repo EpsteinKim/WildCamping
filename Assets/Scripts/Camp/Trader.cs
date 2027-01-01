@@ -234,7 +234,7 @@ public class Trader : Chore
         Speak(f.thanks + "\n" + f.gift switch
         {
             Favours.Gift.Story => "들은 이야기는 수첩(N)의 물가 쪽에 적었습니다",
-            Favours.Gift.Ochre => "찌의 배를 황토빛으로 칠했습니다. 물에 잠기는 자리라 보는 법은 그대로입니다",
+            Favours.Gift.Ochre => "찌 밑동을 황토빛으로 칠했습니다. 물에 잠기는 자리라 보는 법은 그대로입니다",
             Favours.Gift.Seeds => "들깨를 챙겼습니다. 다음 국 세 그릇에 뿌립니다",
             _ => "실을 챙겼습니다. 작업대에서 낚싯대에 실 고리를 감을 때 씁니다",
         });
@@ -246,6 +246,9 @@ public class Trader : Chore
     public Page Talk(VisualElement root, string words)
     {
         (padded, redraw) = (Controls.PadLast, () => Speak(words));
+        // The first part is spoken, a sentence to a line, or it runs into the boat; what follows is told.
+        var parts = words.Split('\n', 2);
+        string said = $"“{parts[0].Replace(". ", ".\n")}”" + (parts.Length > 1 ? "\n\n" + parts[1] : "") + "\n";
         var lines = new List<Page.Line>();
         double clock = Save.Clock();
         if (Favours.Other(clock, Smoker) && !Favours.Ready(Has(gameObject), Angler.Catches))
@@ -255,7 +258,7 @@ public class Trader : Chore
         }
         else lines.Add(new() { name = "물건 보기", choose = () => Open(false) });
         lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
-        return new Page(root, "상인의 말", lines, Frame.Lift, "trade", Controls.Words(words.Replace(". ", ".\n") + "\nW S 고르기, Enter 정하기, Esc 덮기"));
+        return new Page(root, "상인의 말", lines, Frame.Lift, "trade", Controls.Words(said + "\nW S 고르기, Enter 정하기, Esc 덮기"));
     }
 
     System.Action redraw;

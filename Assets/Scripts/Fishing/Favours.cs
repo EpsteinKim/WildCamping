@@ -32,7 +32,7 @@ public static class Favours
             story = "상인은 어릴 적 잠긴 나무에서 낚시를 배웠다. 찌를 줄기에 걸어 잃을 때마다 하나씩 새로 깎았고, 지금 찌를 파는 것도 그 때문이라고 한다." },
         new() { key = "smelt", sort = Sort.Fresh, place = Beats.Isle, kind = "빙어", part = "아침", many = 2, gift = Gift.Ochre, want = "빙어 두 마리",
             asks = "섬을 지날 때마다 물속에서 은빛이 번쩍입니다. 빙어라던데, 두 마리만 구해 주시겠습니까.", heard = "아침에 섬 둘레 깊은 데서 떼로 돈다고 한다.",
-            thanks = "정말 오이 냄새가 나는군요. 이 황토 물감을 받으세요. 찌의 배에 칠하면 물에 오래 있어도 벗겨지지 않습니다." },
+            thanks = "정말 오이 냄새가 나는군요. 이 황토 물감을 받으세요. 찌 밑동에 칠하면 물에 오래 있어도 벗겨지지 않습니다." },
         new() { key = "journey", sort = Sort.Smoked, place = Beats.Pool, kind = "곤들매기", gift = Gift.Seeds, want = "훈제한 곤들매기 하나",
             asks = "산 너머까지 먼 길을 갑니다. 훈제한 곤들매기가 하나 있으면 든든하겠습니다.", heard = "폭포 밑 찬물에 산다고 한다.",
             thanks = "기름이 잘 배었군요. 길에서 아껴 먹겠습니다. 이 들깨를 받으세요. 국에 뿌리면 고소합니다." },
@@ -151,7 +151,7 @@ public static class Favours
     public static IEnumerable<Wishes.Wish> Wish(List<Catch> caught, double clock)
     {
         if (Open is not { } f || caught.Count(c => f.Of(c) && (f.sort is Sort.Print or Sort.Tale || !c.released && c.hours >= book.asked)) >= f.many || f.risen && Spate.At(clock) < Wise.Spate) yield break;
-        string back = Sought + (f.kind == null ? "한 마리 낚기" : f.kind + " 낚기");
+        string back = Sought + (f.kind == null ? "" : f.kind + " ") + "한 마리";
         if (f.kind != null && caught.FindLast(c => c.kind == f.kind && Beats.Of(c) != null) is { kind: not null } last) yield return new(Beats.Of(last), f.kind, null, Diary.PartOf(last.hours) is "한밤" ? "밤" : Diary.PartOf(last.hours), back);
         yield return new(f.place, f.kind, null, f.part, back);
         if (f.sort != Sort.Tale) yield return new(f.place, f.kind, null, null, back);
@@ -180,7 +180,7 @@ public static class Favours
     // ---- what one has of it
 
     static bool Got(Gift gift) => book.given.Exists(g => Named(g.key).gift == gift);
-    /// The belly of the float is painted with ochre: under the waterline, nothing of what is read off the tip changes.
+    /// The foot of the float is painted with ochre: under the waterline, nothing of what is read off the tip changes.
     public static bool Ochre => Got(Gift.Ochre);
     /// What the trader has told of a water, null for nothing.
     public static string Story(string reach) => book.given.Select(g => Named(g.key)).FirstOrDefault(f => f.gift == Gift.Story && About(f) == reach)?.story;

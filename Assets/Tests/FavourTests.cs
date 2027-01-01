@@ -62,7 +62,7 @@ public class FavourTests
     {
         var all = new List<Catch>();
         Favours.Ask(Third, true, all);
-        Assert.That(Wishes.Of(3, all).Single().wish.Words, Is.EqualTo("잠긴 나무에서 상인이 찾는 한 마리 낚기"));
+        Assert.That(Wishes.Of(3, all).Single().wish.Words, Is.EqualTo("잠긴 나무에서 상인이 찾는 한 마리"));
         Assert.That(Favours.Lines(new(), all, Third).Single(), Does.Contain("줄기 사이").And.Contain("상인이 와 있다"));
         all.Add(Fish("붕어", 0.4f, Third + 9, Beats.Wood));
         Assert.That(Wishes.Of(3, all).Single().done);

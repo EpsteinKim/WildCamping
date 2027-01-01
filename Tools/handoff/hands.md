@@ -61,6 +61,7 @@ The player: "아직 팔들은 좀 어색해". Cause: the wrists were held 0.56 t
 2. In cast and strike the hand hardly travels: the rod turns about it. Filmed, it goes out of the picture beside the ear, and up over the eyes in the strike. Not begun.
 3. The grip is the same at rest and under load. Not begun. The crank hand held the knob's very end and closed round nothing; it sits 5.5 mm further in, a small gain.
 - Tried and dropped: drawing the rod in along the line of sight (`Within`) until the elbow bends: the shoulder lies under that line, so the hand came to 17 cm from the eye.
+- Written while Unity had no licence (2026-12-31), compiled, seen by nobody, not committed: elbow out in a fight; cast and strike higher (numbers in reference-rods.md); looser fingers at rest; strike up on the side where the fight holds the rod (`strikeSide` set before the strike, so `leanSide` and `acrossTo` need not cross over); the fish on the line swings past the hand and back (Landing.cs), flaps as it is taken (`Fish.Struggle`); at the hook the forearm from the lower right (`Angler.Forearm`, `Shank`). One at a time: look, then commit. The strike: pull on the line with the same seeds, old against new.
 - Only the spinning rod was filmed; float rod, a fish to the left and to the right, and the winding hand's distance (was 42 cm at the nearest) not since.
 
 ## The new hand (2026-12-23)

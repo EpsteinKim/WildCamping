@@ -1486,7 +1486,9 @@ public partial class Angler : MonoBehaviour
     /// more than 75 degrees behind (at 50 a quick quarter turn dragged it round at 15 m/s). A slow turn it follows with no lag one would see. Not in a fly cast, whose loop is laid by the rod.
     void HeldYaw(float dt)
     {
-        float want = eye.eulerAngles.y;
+        // The fish in the free hand, the rod goes off to the right: sinking at ease in front it came down through hand and fish, the float on the knuckles (m0101, 1.9 to 2.4 s).
+        offHand = Mathf.MoveTowards(offHand, Sim != null && Sim.Fish == FishState.Landed && (InHand || lift > Taken * 0.8f) && !ashore && !netted ? 1 : 0, dt / 0.5f);
+        float want = eye.eulerAngles.y + 30 * Mathf.SmoothStep(0, 1, offHand);
         if (float.IsNaN(heldYaw) || Flying || dt <= 0) { (heldYaw, heldYawSpeed) = (want, 0); return; }
         // With a fish on, the rod is the player's hold on it: where the view turns, the pull, the hint which way to lean and the rod seen must
         // agree at once. Then it lags only a little, three times as quick and at most 20 degrees.
@@ -2312,7 +2314,7 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn, splashIn, skimIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn, splashIn, skimIn, offHand;
     bool floatDipped, waking, wasTurning;
 
     /// Where a fish goes through the surface.

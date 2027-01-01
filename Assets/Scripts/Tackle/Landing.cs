@@ -30,6 +30,7 @@ public partial class Angler
     Vector3 alongside; // that place in the boat's own space: she drifts
     bool ashore, fromNet, tailFirst, toKeep; // drawn to the feet; pressed before it was in the hands
     float reaching;
+    Vector3 landedAt; // where it was when landed: it comes in from there
     Vector3 toFeet; // what a fish drawn ashore still has to come
     Vector3 heldFrom; Quaternion lainFrom; // the point it is held by, and how it lay, when the hand closed
 
@@ -37,6 +38,7 @@ public partial class Angler
     void Brought()
     {
         (InHand, Grasped, toKeep, reaching, StillToCome) = (false, false, false, 0, Vector3.zero);
+        landedAt = Sim.FishPosition + Vector3.up * raised;
         // A fly rod lifts no fish for two hands: it stays in the water, led to the hand that goes down to it (hwX8vfjP_60, 15 to 38 s). Up on the line, the hand went past before it and came back from the side.
         aboard = Rower.Under && (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && Bank(out bank);
         ashore = aboard || (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
@@ -123,13 +125,20 @@ public partial class Angler
             // 0.3 s as the hop over it died away (RodLiftTip, second row).
             // Up first, then in: lifted out it rises to the height of the hands while still out over the water, and comes in at that height. Drawn
             // in and up together it was 0.9 m under the eye 1.4 m off, below the view for 0.3 s (RodLiftTip, second row).
-            Vector3 from = Sim.FishPosition, to = eye.TransformPoint(Hung);
+            // From where it was landed, not from the sim's fish, which the raised line throws up over two metres (m0101 landsmall: 2.61 m at 0.5 s).
+            Vector3 from = landedAt, to = eye.TransformPoint(Hung);
             var swung = Vector3.Lerp(from, to, up);
-            // A small one is drawn in over the surface and swung up to the free hand only at the end (as filmed: a roach skimming in, then lifted the last half metre);
-            // lifted first out over the water it hung a metre above it, far off, for half a second (w0107, a 0.3 kg crucian). A big one still comes up first.
-            if (!Rower.Under) swung.y = Big ? Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3)) : Mathf.Lerp(Mathf.Max(from.y, waterAt + 0.02f), to.y, Mathf.Pow(up, 2.5f));
-            // Skimming it cuts and skips over the top.
-            if (!Big && !Rower.Under && swung.y < waterAt + 0.08f && life && (skimIn -= dt) < 0) { skimIn = 0.14f; life.Get<global::Rings>().Drop(new Vector3(swung.x, waterAt, swung.z), 0.35f + fish.Length, 0.5f); }
+            if (!Rower.Under)
+            {
+                if (Big) swung.y = Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3));
+                else
+                {
+                    // A small one comes over the surface until some 1.5 m off, then up to the hand, never over it (as filmed: drawn in skimming, lifted the last of the way).
+                    float left = Vector2.Distance(new Vector2(swung.x, swung.z), new Vector2(to.x, to.z)), rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.25f, left));
+                    swung.y = Mathf.Min(to.y, Mathf.Lerp(Mathf.Max(from.y, waterAt + 0.02f), to.y, rise));
+                    if (swung.y < waterAt + 0.08f && life && (skimIn -= dt) < 0) { skimIn = 0.14f; life.Get<global::Rings>().Drop(new Vector3(swung.x, waterAt, swung.z), 0.35f + fish.Length, 0.5f); } // skimming it cuts and skips over the top
+                }
+            }
             else swung += Vector3.up * (0.6f * Mathf.Sin(up * Mathf.PI));
             // It hangs from the tip on the line: never up beside it or over it, where the line ran up from the tip to the mouth (RodLiftTip 0.55 s).
             if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.12f - 0.5f * fish.Length);

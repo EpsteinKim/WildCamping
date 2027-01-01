@@ -2072,7 +2072,7 @@ public partial class Angler : MonoBehaviour
     /// For the checks: the flank's glint under water on (the game) or off (a picture of before).
     public static bool Flashes = true;
     /// How bright the flank's glint under water is at its most, over its paint (Fish.Veil's gleam): chosen by the picture (HandsCheck.Flank).
-    public static float FlankGleam = 0.5f;
+    public static float FlankGleam = 0.7f; // at 0.5 the turn of a 0.4 kg crucian 6 m off at noon did not read at all; at 0.7 it is a paler speck for a tenth of a second (Logs/hands/17)
     /// What the drawn fish was last veiled with: how hidden, the murk, the bottom, the gleam at the top and the flank's glint.
     public (float hidden, float murk, float bottom, float top, float flank) Veiled { get; private set; }
     /// 1 for a fish of 100 g and less, 0 from 300 g: how much it is a small one, for how it is drawn.

@@ -8,13 +8,13 @@ public class Stool : Chore
 {
     public const float Tall = 0.34f, Wide = 0.105f; // as the round on the block (Chopper)
     public const float Long = 1.6f; // times the size of a rod rest
-    const float Grabs = 0.8f, Tips = 1.25f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
+    const float Grabs = 0.8f, Tips = 1.25f, Gives = 0.2f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
 
     [Serializable] struct State { public bool there; public Vector3 at; public float yaw; }
 
     enum Act { None, Lift, Carry, Lower }
     Act act;
-    float t, yaw, gaze, bent;
+    float t, yaw, gaze, bent, sunk;
     Vector3 low, lying; // from the standing eye to the stooping one; and to where it is over a log that lies
     Quaternion sides; // the way a lying log points, level: the hands come to its left and right
     bool lay;
@@ -212,7 +212,7 @@ public class Stool : Chore
         lay = axis.y < 0.7f;
         sides = lay ? Quaternion.LookRotation(Flat(axis)) : facing;
         foreach (var c in solid) c.enabled = false;
-        (act, t, grip) = (Act.Lift, 0, null);
+        (act, t, grip, sunk) = (Act.Lift, 0, null, 0);
         var middle = from.position + (lay ? axis * Tall / 2 : Vector3.up * Held);
         float left = lay ? Through(middle, -1) : 0, right = lay ? Through(middle, 1) : 0;
         waits = Mathf.Max(left, right) < 0.02f ? -1 : left > right ? 0 : 1;
@@ -302,9 +302,12 @@ public class Stool : Chore
             for (int i = 0; i < 2; i++) camper.Held[i] = onLog[i].Closed > 0 ? onLog[i] : null; // on its way from the hip no sooner than it goes
             if (act == Act.Lift)
             {
-                var eyes = eye.position;
-                Bend(Ease(0, 0.55f, t) * (1 - Ease(Both, Both + Lifts, t)));
+                var eyes = eye.position + Vector3.up * sunk;
+                Bend(Ease(0, 0.55f, t) * (1 - Ease(Both + Gives, Both + Gives + Lifts, t)));
                 grip?.Along(eye.position - eyes); // it stayed behind the rising body, and the hands came off it by 25 cm
+                // Its weight comes onto the arms: the knees give a little before they straighten.
+                sunk = 0.045f * Ease(Both - 0.05f, Both + Gives, t) * (1 - Ease(Both + Gives, Both + Gives + 0.45f, t));
+                eye.localPosition += Vector3.down * sunk;
                 if (t < Both)
                 {
                     // On the lower edge of its foot, which slides on the ground.
@@ -316,8 +319,8 @@ public class Stool : Chore
                 }
                 // It turns between the palms: held as if it stood, the hands pointed at the ground there and both elbows stood up in the view.
                 palms.SetPositionAndRotation(seat.TransformPoint(Vector3.up * Mathf.Lerp(lay ? Tall / 2 : Held, Held, tipped)), Quaternion.Slerp(Quaternion.Slerp(sides, to.rotation, tipped), seat.rotation, lay ? Mathf.Lerp(0.35f, 1, tipped) : 1));
-                if (t < Both) return;
-                if (t > Both + Lifts) { Rise(); act = Act.Carry; }
+                if (t < Both + Gives) return;
+                if (t > Both + Gives + Lifts) { Rise(); act = Act.Carry; }
             }
             // The steeper one looks down on it, the closer to the body, or the arms would not reach it from shoulders out of the view.
             (grip ??= new Grip(seat, eye, Lifts)).Hold(dt, new Vector3(0, -0.4f - Tall / 2, Mathf.Lerp(0.46f, 0.38f, Mathf.InverseLerp(15, 50, walker.Pitch))), Quaternion.identity, 0.7f);

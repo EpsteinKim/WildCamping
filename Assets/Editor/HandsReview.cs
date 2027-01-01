@@ -1040,6 +1040,7 @@ public static partial class HandsCheck
     static void ReceivesEel() => Receives(Tackle.Float, "-eel", (Species.Eel, 0.3f));
     /// `ReceivesBoat`, `ReceivesRock`: the fly rod again, seated in the boat on the open lake and standing 1 m over the water. APART: from the palm and the nearest fingertip to the fish's skin, mm.
     static void ReceivesBoat() => Receives(Tackle.Fly, "-boat", ("산천어", 0.2f), ("무지개송어", 1));
+    static void ReceivesBoatFloat() => Receives(Tackle.Float, "-boat", ("무지개송어", 1.6f));
     static void ReceivesRock() => Receives(Tackle.Fly, "-rock", ("산천어", 0.2f), ("무지개송어", 1));
     static void Aboard()
     {

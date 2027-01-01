@@ -1123,6 +1123,20 @@ public class Hands : MonoBehaviour
             pose.Shoulder = eye.TransformPoint(p);
             pose.Wrist = pose.Shoulder + Vector3.ClampMagnitude(pose.Wrist - pose.Shoulder, Arms);
         }
+        if (angler.Overboard)
+        {
+            // Bent out over the water one looks straight down past the shoulders: lowered with the body (`bow`) they lay in the view, the cut ends of the sleeves like balloons.
+            // So they go out of it over its lower edge, as near to there as the arm still reaches the hand.
+            const float round = 0.1f;
+            float half = view.fieldOfView * Mathf.Deg2Rad / 2;
+            var out_ = eye.rotation * new Vector3(0, -Mathf.Cos(half), -Mathf.Sin(half));
+            float inside = round - Vector3.Dot(pose.Shoulder - eye.position, out_), far_ = round - Vector3.Dot(pose.Wrist - eye.position, out_);
+            if (inside > 0 && far_ < Arms)
+            {
+                var foot = pose.Wrist + out_ * far_;
+                pose.Shoulder = foot + Vector3.ClampMagnitude(pose.Shoulder + out_ * inside - foot, Mathf.Sqrt(Arms * Arms - far_ * far_));
+            }
+        }
         pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint);
         // No elbow goes round faster than a person's: held off the lake bed it changed sides in one frame, 12 cm (Logs/hands/374).
         var line = (pose.Wrist - pose.Shoulder).normalized;

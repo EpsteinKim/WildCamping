@@ -447,3 +447,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - Stands with water 0.3 m deep within 2.5 m: 16201 m2 up to 0.5 m over it, 822 m2 (5 %) higher, where Landing.cs brings a big fish up on the line. By the middle height most lie 0.5 to 1.3 m up.
 - Of the 822, 754 have a lower stand within 10 m on foot, mostly 1 to 3 m off; 33 farther, 30 are cut-off tops or smaller than 1 m2.
 - The only place whose middle height is over 2 m: beside the fall (1082, -52), 2.3 m, 7.6 at most, half of it without a way down in 10 m. Others near the camp: (994, 104) 1.3 m, the bay and the brook at (1005..1082, -31..-52) 0.6 to 0.7. By boat: rocks about (624..660, -98..-129) 0.8 to 1.2 m, 3.5 at most.
+
+## Sleeves like balloons over the gunwale, mended 2027-01-01 (editor)
+- Seen in the build while letting go in the boat. Not the elbow: the cut shoulder ends of the sleeves. `Bowed` lowers the shoulders so that the hands reach the water, and the eye looks straight down on them. `Hands.Reach` now puts them out of the view over its lower edge while `angler.Overboard`, as near as the arm still reaches the hand; the hands stay where they were.
+- `ReceivesBoatFloat` (1.6 kg), `ReceivesBoat`: arms/landing-lamp/overboard-sleeves-before-after.jpg. The forearms come from below, not from the sides.

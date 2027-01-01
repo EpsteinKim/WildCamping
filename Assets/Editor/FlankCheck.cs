@@ -97,7 +97,7 @@ public static partial class HandsCheck
         foreach (var (kind, kg, strength) in fishes)
             foreach (var (tag, hour, cloud, far, lamp) in skies)
             {
-                if (kg > 1 && tag != "noon-6m") continue; // the big one at two lights only: memory holds twelve strips at most
+                if (kg > 1 && tag != "noon-6m" || kg < 1 && tag is not ("noon-3m" or "noon-6m" or "overcast-6m")) continue; // this round: is the glint seen by day, and less under cloud // the big one at two lights only: memory holds twelve strips at most
                 Sky(hour, cloud);
                 if (lamp) { lantern.lantern.position = player.transform.position + player.transform.forward * 1.2f + Vector3.up * 0.1f; Call(lantern, "Light", true); }
                 Pose(kind, kg, strength, far, 0.45f);

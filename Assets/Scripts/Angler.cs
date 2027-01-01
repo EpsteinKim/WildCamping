@@ -1746,7 +1746,7 @@ public partial class Angler : MonoBehaviour
                 // Under the water, as it turns, its scales throw the sky back for a moment: what an angler sees first of a fish in clear water. A short glint,
                 // not a lamp: by day, little under cloud, none by night but by a lamp; less through the water above it, none through murk or where it is hidden.
                 float light = Mathf.Max(Mathf.Clamp01(life.Sunward.y * 4) * Mathf.Lerp(0.25f, 1, Weather.Now.Sun), 0.5f * lamped);
-                float flank = Flashes ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, fish.Flash)) * FlankGleam * light * (1 - hidden) * Mathf.Exp(-Mathf.Max(0, under) / 1.2f) * (1 - murk) : 0;
+                float flank = Flashes ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.75f, fish.Flash)) * FlankGleam * light * (1 - hidden) * Mathf.Exp(-Mathf.Max(0, under) / 1.2f) * (1 - murk) : 0;
                 Veiled = (hidden, murk, Sim.Bottom, top, flank);
                 fish.Veil(hidden, murk, Sim.Bottom, Mathf.Max(top, flank));
             }

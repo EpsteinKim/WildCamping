@@ -333,4 +333,5 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - `Tackle/Disgorger.cs`(Angler의 한 부분): 맨손이면 물고기가 몸을 튼 뒤 손끝이 2.6초 더 더듬고(`Fumbling`), 그만큼 물 밖에 더 있는 것으로 친다(`Looks`). 바늘빼기가 있으면 오른손이 그것을 쥐고(`Hands.TakeHook`, `Wield`) 전과 같은 시간에 뺀다.
 - 깊이 삼킨 것을 세 번 놓아주면 열린다. 잔가지와 기름. 작업대에서는 "미끼와 루어" 묶음(낚시 도구는 열 줄이 다 찼다).
 - 모양은 Blaine 1858, 988쪽의 그림(위키미디어 공용). 길이 15 cm와 넷에 하나는 짐작이다.
-- 그림: `Logs/hands/what.txt`에 Disgorge, `HandsCheck.Some`. 빌드 단계는 아직 없다.
+- 그림: `Logs/hands/what.txt`에 Disgorge, `HandsCheck.Some`. 빌드 단계는 `disgorge`, `disgorge2`(`Camp/DisgorgePlay.cs`): 붕어를 `Meet`로 불러 낚고, 기록의 시각만 규칙이 깊다고 하는 다음 분으로 옮긴다. 아직 빌드에서 돌려 보지 않았다.
+- 막대와 갈라진 끝은 한 그물(`Split`), 나뭇결은 64x256 그림(`Grain`).

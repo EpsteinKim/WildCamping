@@ -6,7 +6,7 @@ using System.Linq;
 public static class Recipes
 {
     public enum Group { Tackle, Bait, Camp, Boat, Food, Stuff }
-    public static readonly string[] Groups = { "낚시 도구", "미끼와 루어", "야영지", "배", "음식", "재료" };
+    public static readonly string[] Groups = { "낚시", "미끼", "야영지", "배", "음식", "재료" };
     /// How it is begun: a step of the gear, a fly, a lure; or it is done elsewhere in the camp, at `where`.
     public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff, Print, Cloth, Band }
 

@@ -286,6 +286,19 @@ public class Trap : Chore
         }
         Show();
     }
+    /// Just woven (Making): up in both arms before the eyes for a moment, then it lies by the fire and is shown there. False once it does.
+    public bool Present(float dt, float since)
+    {
+        if (!look || s.where != 0) return false;
+        if (since > Woven + 0.4f) { grip = null; Show(); Glow.Show(look, Glow.Warm, 12); return false; }
+        if (since <= dt) { look.position = eye.TransformPoint(-0.2f, -0.7f, 0.4f); grip = null; }
+        Arms();
+        (grip ??= new Grip(look, eye, 0.6f)).Hold(dt, new Vector3(-0.33f, -0.42f - 0.5f * Mathf.SmoothStep(0, 1, (since - Woven) / 0.4f), 0.66f), Quaternion.Euler(0, 90, 0), 0.5f);
+        return true;
+    }
+    const float Woven = 2.8f; // s
+    public Vector3 At => look ? look.position : camper.fire.transform.position;
+
     void Lift()
     {
         (act, t, grip, sprayed, gathering) = (Act.Lift, 0, null, false, false);

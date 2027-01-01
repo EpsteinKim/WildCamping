@@ -1960,7 +1960,7 @@ public partial class Angler : MonoBehaviour
         // It lies a moment in the open hand and only plays its tail before it pushes off: on film a trout of a pound glides no more than its own length in the first 0.7 s. A minnow is gone at once.
         float wakes = Big ? 0.9f : Mathf.Lerp(0.12f, 0.75f, Mathf.InverseLerp(0.1f, 0.35f, fish.Length));
         float free = Swims, gone = free + (old ? 5.5f : Big ? 3 : 1.7f + wakes) + (Catches[^1].weak ? 2 : 0);
-        letting += dt * Fumbling;
+        letting += Fumbling(dt);
         if (Unhooking < 0.1f) PutStickAway();
         float before = sunk;
         sunk = letting < gone ? Mathf.SmoothStep(0, 1, letting / Down) : 1 - Mathf.SmoothStep(0, 1, (letting - gone) / Up);

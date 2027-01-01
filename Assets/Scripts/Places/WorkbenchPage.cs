@@ -63,7 +63,7 @@ public static class WorkbenchPage
     {
         paper.Write(left, Side, 50, Broad, title, 76);
         float x = Side;
-        int size = Fit(paper, string.Concat(names), 64, Broad + 20 - 26 * (names.Length - 1)); // as large as the list, where they all fit
+        int size = Fit(paper, string.Concat(names), 64, Broad + 20 - 60 * (names.Length - 1)); // as large as the list, where they all fit
         for (int g = 0; g < names.Length; g++)
         {
             string name = names[g];
@@ -73,7 +73,7 @@ public static class WorkbenchPage
             if (!here) tab.style.opacity = 0.85f;
             paper.Write(tab, 0, 0, 600, name, size);
             if (here) LastPage.Box(left, x, 244, wide, 6).style.backgroundColor = Ink;
-            x += wide + (names.Length > 4 ? 26 : 60);
+            x += wide + 60;
         }
     }
 

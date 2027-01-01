@@ -19,8 +19,8 @@ public partial class Angler
         return swallowed && !sticks ? Swallowed.Fumbles : 0;
     }
 
-    /// How fast the work at the hook goes on: after the fish has kicked the bare fingers are off the shank, and feel for it a good while.
-    float Fumbling => !swallowed || sticks || letting < Hookless - 0.57f || letting > Hookless - 0.53f ? 1 : 0.04f / Swallowed.Fumbles;
+    /// How far the work at the hook gets: after the fish has kicked the bare fingers are off the shank, and feel for it a good while.
+    float Fumbling(float dt) => !swallowed || sticks ? dt : Swallowed.Step(letting, Hookless - 0.57f, dt);
 
     /// From the hand that holds it (Hands.TakeHook): the place between the fingertips, and z towards the hook.
     public void Wield(Vector3 at, Quaternion turn)

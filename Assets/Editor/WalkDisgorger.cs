@@ -9,7 +9,7 @@ public static partial class WalkCheck
         Ready(12, 0); (W, H) = (960, 540);
         var making = Handy();
         making.Begin(Gear.Next(Gear.Thing.Disgorger).Value);
-        for (int i = 0; i < 28 && (bool)making.Busy; i++) { Play(0.45f); Shot($"whittled-{i:00}"); }
+        for (int i = 0; i < 60 && making.Busy; i++) { Play(i < 15 ? 0.45f : 0.15f); Shot($"whittled-{i:00}"); }
         Debug.Log($"WALK ok whittled, step {Gear.Level(Gear.Thing.Disgorger)}");
         Gear.Restore(null); Close();
     }

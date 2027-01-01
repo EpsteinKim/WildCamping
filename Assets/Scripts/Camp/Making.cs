@@ -326,8 +326,17 @@ public class Making : Chore
             thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
             grip.Again();
         }
+        if (done && step.gives == null && step.thing == Gear.Thing.Trap && printed == null && banded == null && TryGetComponent<Trap>(out var trap))
+        {
+            // What was in the hands was one of its rods.
+            if (thing.gameObject.activeSelf) { thing.gameObject.SetActive(false); fingers.gameObject.SetActive(false); }
+            if (!trap.Present(dt, t - Long)) End();
+            return;
+        }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
+        // What is made comes up a little, clear of the words.
+        var up = Vector3.up * (0.045f * Ease(Long, Long + 0.5f, t));
+        grip.Hold(dt, up + (hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f)), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
@@ -368,9 +377,9 @@ public class Making : Chore
             FloatBook.Paint(banded, Save.Clock());
             angler.ShowBands();
             foreach (var (from, to) in copies) if (from.name == Angler.BandsName) (to.enabled, to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (true, from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials);
-            Hint.Say("띠를 둘렀다. " + FloatBook.Line(banded).TrimEnd('.'));
+            Hint.Under("띠를 둘렀다. " + FloatBook.Line(banded).TrimEnd('.'));
         }
-        else if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); }
+        else if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Under(step.done); }
         else
         {
             string gain = Gear.Gain(step.thing);
@@ -378,7 +387,7 @@ public class Making : Chore
             Gear.Made(step.thing);
             if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock());
             foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials);
-            Hint.Say($"{step.done}. {gain}");
+            Hint.Under($"{step.done}. {gain}");
         }
         Ended?.Invoke();
         if (bark) bark.SetActive(false);

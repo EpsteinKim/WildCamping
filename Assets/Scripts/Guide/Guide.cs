@@ -285,7 +285,7 @@ public partial class Guide : MonoBehaviour
         Goals.Pot => Thing(CampSpot.Kind.Pot)?.transform.position,
         Goals.Bench => Thing(CampSpot.Kind.Bench)?.transform.position,
         Goals.Trader => Thing(CampSpot.Kind.Trade) is { isActiveAndEnabled: true } boat ? boat.transform.position : null,
-        Goals.Trap => trap ? trap.Set ? trap.State.at : trap.Busy ? Where(Beats.Bend) : Where(Goals.Fire) : null,
+        Goals.Trap => trap ? trap.Set ? trap.State.at : trap.Busy ? Where(Beats.Bend) : trap.At : null,
         Goals.Twigs => Nearest(Food.Twigs),
         Goals.Feather => Nearest(Food.Feather),
         Goals.Hair => Nearest(Food.Hair),

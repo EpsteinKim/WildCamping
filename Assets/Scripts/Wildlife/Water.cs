@@ -184,13 +184,16 @@ public class Rings : Creature
         {
             low = Object.Instantiate(sheets, sheets.transform.parent);
             low.name = "Low sheets";
-            var m = low.main; (m.maxParticles, m.startSize3D, m.gravityModifier) = (16, true, 1);
+            var m = low.main; (m.maxParticles, m.startSize3D, m.gravityModifier) = (32, true, 1); // a hooked fish and two wild ones at once, none taking the others' cards
             var look = low.GetComponent<ParticleSystemRenderer>(); look.renderMode = ParticleSystemRenderMode.Billboard; // wide and low, not drawn out along the flight
             var grow = low.sizeOverLifetime; grow.enabled = true; grow.separateAxes = true;
             (grow.x, grow.y) = (new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.7f, 1, 1.5f)), new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(0.35f, 1), new Keyframe(1, 0.6f))));
         }
         spray.transform.position = at;
         judged = 0; Light(at); // a new spot: asked once a second, it could still say shade from the last one
+        // Far off, as Spray's sheets: larger and a little longer, or past 15 m a splash is finer than a pixel (10 m 1, 24 m 3 times).
+        float tall = Mathf.Clamp(1 + (Flat(at, w.Feet) - 10) / 7, 1, 3), more = Mathf.Sqrt(tall);
+        (wide, high) = (wide * more, high * more);
         var along = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
         var aside = Vector3.Cross(along, Vector3.up);
         // Under it from the first moment a churned patch lying on the water, breaking up over one and a half to two seconds: what the eye finds (as filmed,
@@ -208,7 +211,7 @@ public class Rings : Creature
                 position = at + along * (u * wide * 0.35f) + aside * (out_ * 0.03f) + Vector3.up * (h * 0.4f),
                 velocity = aside * out_ + along * (u * 0.3f) + Vector3.up * (up * Random.Range(0.75f, 1.05f)),
                 startSize3D = new Vector3(w, h, 1),
-                startLifetime = Random.Range(0.3f, 0.4f), startColor = Kind(false),
+                startLifetime = Random.Range(0.3f, 0.4f) * Mathf.Min(tall, 1.8f), startColor = Kind(false),
             }, 1);
         }
         var e = new ParticleSystem.EmitParams();

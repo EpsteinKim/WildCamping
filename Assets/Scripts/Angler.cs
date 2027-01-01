@@ -2183,7 +2183,7 @@ public partial class Angler : MonoBehaviour
     void Splash(global::Rings rings, Vector3 over, float scale = 1)
     {
         float wide = Mathf.Lerp(0.5f, 1.1f, Mathf.InverseLerp(0.2f, 0.5f, fish ? fish.Length : 0.2f)) * scale;
-        rings.Sheet(over, wide, wide * 0.5f, 6, 10); rings.Drop(over, 1.3f + wide, 0.8f); // as filmed (CF79Frposak 144 s): one churned body round the fish, low torn sheets over it for a third of a second
+        rings.Sheet(over, wide, wide * 0.4f, 6, 10); rings.Drop(over, 1.3f + wide, 0.8f); // as filmed (CF79Frposak 144 s): one churned body round the fish, low torn sheets over it for a third of a second
     }
     public void SplashNow() { if (life) Splash(life.Get<global::Rings>(), new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z)); }
     public void SplashNow(Vector3 at, float scale = 1) { if (life) Splash(life.Get<global::Rings>(), at, scale); }

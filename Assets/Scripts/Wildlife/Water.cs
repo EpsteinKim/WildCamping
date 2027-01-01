@@ -197,7 +197,7 @@ public class Rings : Creature
         // the white is one body near a metre across round the fish); the sheets are its first third of a second.
         Lace(at, wide * 1.5f, Random.Range(1.5f, 2f) * lace, Vector3.zero, true);
         for (int i = 0; i < 2; i++) Lace(at + along * Random.Range(-0.35f, 0.35f) * wide, wide * Random.Range(0.5f, 0.8f), Random.Range(1.2f, 1.7f) * lace, Vector3.zero, true);
-        float up = Mathf.Sqrt(2 * 9.81f * high * 0.5f);
+        float up = Mathf.Sqrt(2 * 9.81f * high * 0.12f); // the card itself grows upward: thrown higher, its foot left the water and the white hung over its own foam like a small cloud (w0106)
         for (int i = 0; i < cards; i++)
         {
             // Close together and overlapping, one ragged body; each standing on the water, not half in it (at noon the waves before them hid five of six, w0105).

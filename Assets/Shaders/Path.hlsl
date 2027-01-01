@@ -7,6 +7,15 @@ SAMPLER(sampler_PebbleM); // the one picture that every pass reads
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 float4 _SunWay; // set by Campfire.cs
 
+// The shore's pebbles in the tone Ground.hlsl gives them (its looks[3] below the scree, number by number: change both). The path had kept their picture's own, four times as bright. `gaps`: how much of the shade between them there is, 0 where dust fills them.
+float3 Shingle(float3 c, float high, float y, float away, float gaps)
+{
+    float3 own = c * float3(0.86, 1, 1.24);
+    own = max(0, lerp(Grey(own).xxx, own, 1.5)) * pow(min(1, 0.17 / max(Grey(own), 0.01)), 0.55);
+    c = lerp(c, own, smoothstep(-0.3, 0.3, y)) * lerp(0.75, 0.5, saturate((y - 8) / 6)) * lerp(0.72, float3(0.58, 0.54, 0.48) * (1 - 0.3 * _Wetness), smoothstep(0.7, 1.6, y));
+    return c * (1 - gaps * 0.6 * (1 - 0.5 * _Wetness) * lerp(smoothstep(0.36, 0.1, high), 0.2, smoothstep(6, 20, away)));
+}
+
 // A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil, blue: snow, alpha: how much needles of firs fall on it.
 // Over gravel it is laid exactly as the ground lays its pebbles: the same stones run on under the path, their gaps filled with what feet ground small, the larger ones still sticking out.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -19,7 +28,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Look stones = Flat(_PebbleD, _PebbleN, _PebbleM, 3, min(max(0, 0.5 * log2(max(away, 1) / 14)), 1), bent, dx, dy); // as in Ground.hlsl
 
     float scree = saturate((p.y - 6) / 20);
-    stones.colour = lerp(stones.colour, Grey(stones.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
+    stones.colour = lerp(Shingle(stones.colour, stones.mask.b, p.y, away, 1), Grey(stones.colour) * float3(0.52, 0.5, 0.47) * 0.75, scree);
 
     float earth = Grey(surfaceData.baseColor), gravel = smoothstep(0.3, 0.7, input.color.g + (stones.mask.b - 0.5) * 0.4);
     float meadow = (1 - gravel) * (1 - input.color.a), blades = 0;
@@ -61,15 +70,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     soil = lerp(ByNight(soil) / lerp(lerp(0.85, 1, SkyShare()), 1, input.color.a * (1 - middle)), soil * float3(1.1, 1, 0.86), 0.7 * input.color.a * middle * (1 - SkyShare()));
     float foot = input.color.a * (1 - gravel) * (smoothstep(0.38, 0.55, trod) * smoothstep(0.8, 0.6, trod) - 0.5 * smoothstep(0.5, 0.3, trod)); // the rim's inner foot lies in its own shade, its crest catches the sky: so the hollow is seen under cloud too
     fir *= 1 - middle;
-    // Over gravel feet press the stones flat and bring up the fines, a paler, smoother, sandy strip; what is too large to tread in lies pushed aside along it, with shade between. As a darker strip it was hardly seen.
-    float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + lerp(0.7, 1, smoothstep(600, 800, p.y)) * trod));
+    // Over gravel feet press the stones flat and grind small ones between them; the larger look out of it, and lie pushed aside along it. On photographs of ways over shingle these are the same stones, finer, 1.1 to 1.3 times as bright and a little warmer: one sees them by their grain.
+    float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + lerp(lerp(0.47, 0.7, scree), 1, smoothstep(600, 800, p.y)) * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
+    float3 small = Shingle(grit.colour, grit.mask.b, p.y, away, 0);
     grit.colour = lerp(grit.colour, Grey(grit.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
     // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
     float height = smoothstep(600, 800, p.y);
     float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(0.7, 1.25, height), fill);
     float3 fines = Grey(grit.colour) * (0.5 + 0.9 * grit.mask.b) * lerp(float3(1.16, 1, 0.74), float3(1.06, 1, 0.9), _Wetness) * lerp(0.8, 1.9, smoothstep(0.35, 0.75, trod));
-    worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * 0.55, (1 - height) * (1 - fill) * smoothstep(0.62, 0.35, trod) * smoothstep(0.6, 0.25, stones.mask.b));
+    // Those are for the night, when nothing else is seen of the way. By day small stones of the shore's own colours, bedded in dust that is never as pale as its palest pebble.
+    float3 bedded = lerp(float3(0.106, 0.095, 0.079) * (1 - 0.3 * _Wetness) * lerp(1.3, 1, smoothstep(0.7, 1.6, p.y)), small, smoothstep(0.15, 0.4, grit.mask.b));
+    fines = lerp(fines, bedded, ByDay() * (1 - scree));
+    worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * lerp(0.8, 0.55, scree), (1 - height) * (1 - fill) * smoothstep(0.62, 0.35, trod) * smoothstep(0.6, 0.25, stones.mask.b));
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
     float3 dust = lerp(Grey(grit.colour), 0.1, 0.4) * (0.5 + 1.1 * grit.mask.b) * lerp(2.1, 2.7, Cloud(p.xz / 5.3).b) * lerp(1.5, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
     worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.95 * trod))), height); // only the largest stones look out of it: with all of them it was one more patch of rubble

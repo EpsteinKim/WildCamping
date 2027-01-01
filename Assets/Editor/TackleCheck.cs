@@ -616,7 +616,7 @@ public static partial class TackleCheck
         var heading = boat.Sim.Turn * Vector3.forward;
         Debug.Log($"ANCHOR depth {boat.Sim.Bow.y - stone.y:0.0}, rope {boat.Sim.Rope:0.0}, bow {new Vector2(boat.Sim.Bow.x - stone.x, boat.Sim.Bow.z - stone.z).magnitude:0.0} m from the stone, wind {boat.Sim.Wind}, heading {heading}, angle to the wind {Vector3.Angle(heading, -boat.Sim.Wind):0}, speed {boat.Sim.Velocity.magnitude:0.00}");
         var rope = Of<LineRenderer>(anchoring, "line"); var weight = Of<Transform>(anchoring, "weight");
-        Debug.Log($"ANCHOR rope active {rope && rope.gameObject.activeInHierarchy}, from {(rope ? rope.GetPosition(0) : default)} to {(rope ? rope.GetPosition(8) : default)}, stone {(weight ? weight.gameObject.activeInHierarchy + " " + weight.GetComponentInChildren<Renderer>()?.bounds.ToString() : "none")}");
+        Debug.Log($"ANCHOR rope active {rope && rope.gameObject.activeInHierarchy}, from {(rope ? rope.GetPosition(0) : default)} to {(rope ? rope.GetPosition(rope.positionCount - 1) : default)}, stone {(weight ? weight.gameObject.activeInHierarchy + " " + weight.GetComponentInChildren<Renderer>()?.bounds.ToString() : "none")}");
         angler.enabled = false;
         Call(angler, "Stow", false);
         // From a little above and to the side of the bow, looking down along the rope into the clear water.

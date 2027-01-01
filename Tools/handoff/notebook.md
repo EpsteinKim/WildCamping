@@ -295,6 +295,6 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 넷째 날(day 3)부터, 한 번 올 때 새 부탁은 하나까지. 기한은 없다. 다음에 왔을 때 "더 찾아보기"와 "다른 부탁 듣기"를 고르고, 미룬 것은 나머지를 다 지난 뒤 다시 나온다.
 - 마쳤는지는 잡은 기록, 가방, Drying.Kinds, FishPrint와 DayCloth에서 읽는다. 다 되면 상인의 목록 맨 위에 선다(같은 물고기를 실수로 팔지 않게).
 - 그날의 바람은 `Wishes`에 `Favours.Sought`로 시작하는 것으로 들어간다. 수첩 첫 장의 "상인의 부탁"은 `Favours.Lines`.
-- 준 것: 노란 실과 옥빛 실은 `Deeds`의 "gift lenok", "gift risen", 황토는 `Mended.ShowBands`, 들깨는 `Favours.Season`(국의 말만 달라짐), 이야기는 `WaterPage`.
+- 준 것: 노란 실과 옥빛 실은 `Deeds`의 "gift lenok", "gift risen", 황토는 `Mended.ShowBands`(찌 밑동에만, 찌톱과 흰 배는 그대로), 들깨는 `Favours.Season`(국의 말만 달라짐), 이야기는 `WaterPage`.
 - 왼쪽 쪽의 엄지: `LastPage.Write`가 ThumbFrom에서 ThumbTo 사이의 줄을 안으로 들인다. 쪽마다 따로 하지 않는다.
 - 사진 `WalkCheck.Favour`, 빌드 단계 `favour favour2`, 테스트 `FavourTests`.

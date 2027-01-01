@@ -297,6 +297,7 @@ public static partial class CampLifePlay
             // One lets a fish go standing in the water: a step in, as the words say, then the right button.
             var into = stand;
             for (float step = 0; step < 6 && Ground(into) > -0.15f; step += 0.2f) into = stand + (water - stand).normalized * step;
+            for (float gone = 1; gone < Vector3.Distance(stand, into); gone++) yield return Go(Vector3.MoveTowards(stand, into, gone), water); // in steps: 3 m at once is a fall, which drops the fish (Angler.fell)
             yield return Go(into, water); yield return Wait(1);
             angler.Reel = true; yield return null; yield return null; angler.Reel = false; // let go
             for (float t = 0; (angler.Kneeling || t < 1) && t < 12; t += Time.deltaTime) yield return null;

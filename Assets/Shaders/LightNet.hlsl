@@ -58,16 +58,17 @@ float Sparks(float2 at, float2 slope, float2 want, float wide)
 }
 
 // How much brighter the net makes a thing `deep` under water. Just under the surface real ripples are too long to gather much; it is drawn there as 30 cm down, or a hand held in clear water looked dry.
+float NetShare(float2 at, float deep, float away) { return _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away) * Hush(at); }
 float Netted(float2 at, float deep, float away)
 {
-    float net = _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
-    net *= Hush(at);
+    float net = NetShare(at, deep, away);
     UNITY_BRANCH if (net <= 0.01) return 1;
     float more = min(Net(at, max(deep, 0.3), away), 3) - 0.8;
     return 1 + net * more * (more < 0 ? 1.8 : 3.1);
 }
+// Ripples gather light, they add none: drawn this strong the net made the bed 1.54 times as bright on the whole at 30 cm, 1.22 at 2 m (counted over 15,000 places), and at noon sunken stones lay chalky beside the wet ones at the edge. Divided by that mean.
 // What still water does to the colour of a thing under it: a little darker and greener, and with the net on it. The water asks for it (WaterLighting.compute) for all it is looked through at: bed, pebbles, hand and fish.
-float3 NetLight(float2 at, float deep, float away) { return lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away); }
+float3 NetLight(float2 at, float deep, float away) { return lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away) / (1 + NetShare(at, deep, away) * max(0, 0.6 - 0.19 * deep)); }
 
 // How the same ripples, from 47 cm down, tilt the water at one's feet, where HDRP's own have none so fine. `wide`: metres a pixel covers. Gone 6 m off, where a float has to be found among them.
 float2 Rippled(float2 at, float wide, float away)

@@ -407,8 +407,8 @@ public static partial class CampLifePlay
                 }
             }
             StartCoroutine(Film());
-            angler.Hold = true; // until the angler's own load is 1.0 s (it counts at most 0.1 s a frame), not a second of the clock
-            for (float t0 = Time.realtimeSinceStartup; Of<float>(angler, "load") < 1.0f && Time.realtimeSinceStartup - t0 < 4; ) yield return null;
+            angler.Hold = true; // until the angler's own load is 1.35, some 13 m: at 1.0 it came down where it is too shallow for any bite (a0103)
+            for (float t0 = Time.realtimeSinceStartup; Of<float>(angler, "load") < 1.35f && Time.realtimeSinceStartup - t0 < 4; ) yield return null;
             angler.Hold = false;
             yield return Wait(5);
             typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, 0.5f);

@@ -149,6 +149,7 @@ public class Trap : Chore
             cord = new GameObject("Cord to the bank").AddComponent<LineRenderer>();
             (cord.positionCount, cord.widthMultiplier, cord.numCapVertices, cord.shadowCastingMode) = (Points, 0.009f, 0, UnityEngine.Rendering.ShadowCastingMode.Off);
             cord.sharedMaterial = TryGetComponent<Anchoring>(out var anchor) && anchor.rope ? Anchoring.InWater(anchor.rope) : dryWood; // pale hemp, seen at dusk
+            Anchoring.Twist(cord);
             var fork = GetComponent<Rests>() ? GetComponent<Rests>().fork : null;
             peg = fork ? Instantiate(fork).transform : new GameObject("Peg").transform;
             peg.name = "Peg of the trap's cord";

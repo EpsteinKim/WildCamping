@@ -56,6 +56,9 @@ public class Anchoring : Chore
         return soaked;
     }
 
+    /// The picture holds four strands along and two across: a strand lies as far along as the rope is thick. Drawn out over its whole length it was stripes, not a twist.
+    public static void Twist(LineRenderer r) => (r.textureMode, r.textureScale, r.generateLightingData) = (LineTextureMode.Tile, new Vector2(1 / (5 * r.widthMultiplier), 0.9f), true);
+
     /// Rope for half as much again as the depth and a little more.
     static float Rope(float depth) => depth * 1.5f + 2;
 
@@ -162,6 +165,7 @@ public class Anchoring : Chore
         {
             line = new GameObject("Anchor rope").AddComponent<LineRenderer>();
             (line.positionCount, line.widthMultiplier, line.sharedMaterial, line.shadowCastingMode) = (Points, 0.018f, InWater(rope), UnityEngine.Rendering.ShadowCastingMode.Off);
+            Twist(line);
             if (stone) weight = Instantiate(stone).transform;
         }
         line.gameObject.SetActive(down);

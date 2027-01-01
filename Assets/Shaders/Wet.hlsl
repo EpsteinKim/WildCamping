@@ -168,7 +168,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float3 place = GetAbsolutePositionWS(posInput.positionWS);
         float drunk = smoothstep(0.17, 0.07, place.y + 0.08 * (Grain(place * 6) - 0.5)) * (1 - _Wetness);
-        surfaceData.baseColor *= lerp(1, float3(0.3, 0.23, 0.15), drunk);
+        surfaceData.baseColor *= lerp(1, float3(0.19, 0.165, 0.135), drunk);
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.6, drunk);
     }
     // The boat is solid by its own shade and the lake's mark, not by being bright: with inside, transom and far side in one grey it looked like glass. Measures as in Tools/make_boat.py: y up from the waterline, z to the bow.

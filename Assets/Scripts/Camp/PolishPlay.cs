@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "catch" => Catch(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "catch" => Catch(), "slack" => Slack(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -223,7 +223,23 @@ public static partial class CampLifePlay
             foreach (float hour in new[] { 12.5f, 19.6f, 22.5f })
             {
                 day.Show(24 + hour); yield return Go(stand, water); yield return Wait(6); // the eye gets used to the leap
-                angler.Hold = true; yield return Wait(0.8f); angler.Hold = false;
+                // What the cast is made of, frame by frame: how long it loaded while ready, the frame times, the rig at the tip, and what it was thrown with.
+                var canThrow = typeof(Angler).GetProperty("CanThrow", BindingFlags.NonPublic | BindingFlags.Instance);
+                float held = 0, readyFor = 0, longest = 0; int frames = 0;
+                var rigAt = angler.Sim.FloatPosition - angler.Tip;
+                angler.Hold = true;
+                for (float t0 = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t0 < 0.8f; )
+                {
+                    yield return null;
+                    float dt = Mathf.Min(Time.deltaTime, 0.1f);
+                    (held, frames, longest) = (held + dt, frames + 1, Mathf.Max(longest, Time.deltaTime));
+                    if ((bool)canThrow.GetValue(angler)) readyFor += dt;
+                }
+                float load = Of<float>(angler, "load");
+                angler.Hold = false;
+                for (int i = 0; i < 60 && !Of<bool>(angler, "thrown"); i++) yield return null;
+                var at = Of<Vector3>(angler, "throwAt");
+                Log($"      {hour}: held {held:0.00} s of game time in {frames} frames (longest {longest * 1000:0} ms), ready for {readyFor:0.00} s, load {load:0.00} s; thrown {Of<bool>(angler, "thrown")} at {at.magnitude:0.0} m/s; rig {rigAt.magnitude:0.00} m from the tip before ({rigAt.x:+0.00;-0.00}, {rigAt.y:+0.00;-0.00}, {rigAt.z:+0.00;-0.00}); line {angler.Sim.LineLength:0.0} m; eye pitch {Eye.eulerAngles.x:0.0}");
                 yield return Wait(6);
                 var bobber = Of<Transform>(angler, "bobber");
                 Expect(angler.Sim.Fish != FishState.Landed && Mathf.Abs(bobber.position.y) < 0.4f && Vector3.Distance(bobber.position, stand) > 7, $"{hour}: the float lies {Vector3.Distance(bobber.position, stand):0.0} m off");
@@ -239,6 +255,9 @@ public static partial class CampLifePlay
         /// from the cast to the fish let go (catch-000.jpg on, 1280x720, and catch.txt with what each shows), struck as the float goes,
         /// drawn in while the line is under 7 N, let go from the hand. Unity's random seeded first, so the same fish comes every run; the
         /// wait for it is cut to half a second (as TacklePlay's bait does), its bite, strength and the strike window are the sim's own.
+        /// As Catch, but the fish once on is left 2.5 s on slack line without winding: does the line's sign go to red pieces (LineSign)?
+        IEnumerator Slack() { slacking = true; return Catch(); }
+        bool slacking;
         IEnumerator Catch()
         {
             var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
@@ -289,6 +308,7 @@ public static partial class CampLifePlay
                 yield return Wait(0.3f);
             }
             Expect(angler.Sim.Fish == FishState.Hooked, $"hooked: {Of<string>(angler, "kind")} {angler.Kilograms:0.00} kg");
+            if (slacking) { Log("      left on slack line, not wound, for 2.5 s"); angler.Reel = false; yield return Wait(2.5f); }
             float fought = Time.time;
             while (angler.Sim.Fish == FishState.Hooked && Time.time - fought < 70) { angler.Reel = angler.Sim.Tension < 7; yield return null; }
             angler.Reel = false;

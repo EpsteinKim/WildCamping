@@ -66,14 +66,17 @@ public static partial class CampLifePlay
                 for (float t = 0; !angler.Kneeling && t < 2; t += Time.deltaTime) yield return null;
                 Expect(angler.Kneeling, $"{name}: kneels to let it go");
                 float begun = Of<float>(angler, "clock"), off = 0, next = 0.8f;
+                bool why = false;
                 float Since() => Of<float>(angler, "clock") - begun; // the angler's own clock, which slow frames hold back
                 while (angler.Kneeling && Since() < 20)
                 {
                     if (off == 0 && Of<bool>(angler, "unhooked")) off = Since();
+                    if (off == 0 && Since() > 2.5f) why |= Of<float>(FindAnyObjectByType<Hint>(), "taught") > 0.9f && Of<string>(FindAnyObjectByType<Hint>(), "lesson").StartsWith("바늘이 깊이"); // to be read on the screen, not only told
                     if (Since() >= next && (off == 0 || Since() < off + 0.8f)) { next = Since() + 0.3f; yield return Shot($"disgorge-{name}-{Since():00.0}"); }
                     yield return null;
                 }
                 took.Add(off);
+                Expect(why == (name == "bare"), $"{name}: the words on the deep hook stand there while the fingers feel for it: {why}");
                 Expect(off > 0 && !angler.Kneeling, $"{name}: the hook is out after {off:0.0} s, up again after {Since():0.0} s, stick {angler.Stick:0.00} m");
                 yield return Wait(1);
                 angler.bot = false;
@@ -83,7 +86,7 @@ public static partial class CampLifePlay
             yield return Freed("bare");
             Expect(DeepLetGo == 3, $"{DeepLetGo} let go that had it deep");
 
-            Stuff.Put(Food.Twigs); Stuff.Put(Food.Oil);
+            On<Pouch>().Put(Food.Twigs); On<Pouch>().Put(Food.Oil); // twigs are carried, oil stands at the bench
             yield return Row(stand, round, "Disgorger", Recipes.Group.Bait);
             if (!bench.Open) yield break;
             yield return Wait(0.5f); yield return Shot("disgorge-row");

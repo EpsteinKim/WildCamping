@@ -98,7 +98,7 @@ public static class WorkbenchPage
         Keys(paper, left, Side + 110, 1300, "휠  고르기     F  갈래     I  덮기", 48);
         if (all.Picked is not { } one) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, one.key, 374, 340, 1);
-        paper.Write(right, Side, 390, Broad, one.name + (one.many == "" ? "" : "  " + one.many), LastPage.Long(one.name + one.many, 88) > 800 ? 64 : 88);
+        paper.Write(right, Side, 390, Broad, one.name + (one.many == "" ? "" : $" ({one.many})"), LastPage.Long(one.name + one.many, 88) > 800 ? 64 : 88);
         string says = Controls.Words(one.says);
         int size = 76;
         while (size > 48 && LastPage.Height(says, size, Broad) > 600) size -= 4;
@@ -243,6 +243,7 @@ public static class WorkbenchPage
         ["Pane"] = "l 14 18 82 10 88 80 20 90 14 18;l 20 24 77 17 82 75 25 84 20 24;l 34 62 58 30;l 42 68 70 32",
         ["Lead"] = "l 10 54 34 30 90 38 70 64 10 54;l 10 54 14 78 68 88 70 64;l 90 38 90 62 68 88;h 6 18 60 62 68 20 74 62 82",
         ["Rod"] = "l 4 94 40 54;l 9 98 45 59;s 40 54 66 26 96 4;o 46 66 9 9;o 46 66 3 3;l 52 72 60 80;o 62 82 3 3;o 60 37 3 3;o 76 22 2.5 2.5;o 88 12 2 2;s 50 60 62 42 78 26 96 4 97 50;l 4 94 9 98",
+        ["FlyRod"] = "l 4 92 34 64;l 10 98 40 70;s 34 64 64 32 97 4;o 22 88 12 12;o 22 88 7 7;o 22 88 2 2;l 22 88 30 94;o 50 52 2 2;o 64 36 2 2;o 80 19 2 2;s 97 4 99 28 80 42 62 60 76 78 96 74;l 96 74 90 69;l 96 74 91 80",
         ["Glasses"] = "o 28 52 20 17;o 72 52 20 17;s 47 48 50 44 53 48;s 8 48 4 38 14 30;s 92 48 96 38 86 30;h 5 18 42 34 42 14 58 30 62;h 5 62 42 78 42 58 58 74 62",
         ["Tea"] = "l 18 34 24 92;l 24 92 76 92;l 76 92 82 34;s 18 34 34 26 50 36 66 26 82 34;s 30 30 40 12 60 10 70 28;s 38 62 50 48 64 60 50 74 38 62;l 38 62 62 60",
         ["Salt"] = "s 34 28 14 56 18 88 50 94 82 88 86 56 66 28;s 34 28 50 34 66 28;s 34 28 26 10 42 16 50 6 60 16 74 10 66 28;s 30 30 50 38 70 30;o 42 62 1.5 1.5;o 56 58 1.5 1.5;o 50 72 1.5 1.5;o 62 74 1.5 1.5;o 36 76 1.5 1.5",

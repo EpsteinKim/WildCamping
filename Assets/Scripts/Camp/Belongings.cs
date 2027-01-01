@@ -83,8 +83,8 @@ public class Belongings : HeldPage
     {
         string[] names = { "찌낚싯대", "플라이 낚싯대", "루어 낚싯대" }, says = { "찌와 미끼를 띄우고 입질을 기다린다.", "가벼운 플라이를 물 위에 살며시 얹는다.", "루어를 던지고 감아서 물고기를 부른다." }; // as in Tackle
         int hand = (int)angler.Way;
-        yield return new() { key = "Rod", name = names[hand], many = "손에", says = says[hand] };
-        if (rods && rods.Slung >= 0) yield return new() { key = "Rod", name = names[rods.Slung], many = "등에", says = says[rods.Slung], does = "바꿔 들기", act = () => StartCoroutine(Change()) };
+        yield return new() { key = Drawing(hand), name = names[hand], many = "손에", says = says[hand] };
+        if (rods && rods.Slung >= 0) yield return new() { key = Drawing(rods.Slung), name = names[rods.Slung], many = "등에", says = says[rods.Slung], does = "바꿔 들기", act = () => StartCoroutine(Change()) };
         yield return new() { key = "Lure", name = "여벌 루어", many = $"{angler.Spares}", says = angler.Spares > 0 ? "루어를 잃으면 휠을 굴려 새로 단다." : "다 썼다. 야영지의 낚싯대 받침에서 채운다." };
         for (int i = 0; i < Carving.All.Count; i++)
             if (Carving.There(i)) yield return new() { key = "Lure", name = "깎은 루어", many = angler.Carved == i ? "줄에" : "", says = Carving.Line(i, Angler.Catches) };
@@ -105,6 +105,8 @@ public class Belongings : HeldPage
             if (good.ware is Ware.Tea or Ware.Salt or Ware.Blanket && Trade.Have(good.ware) is > 0 and var n) yield return new() { key = $"{good.ware}", name = good.Name, many = good.ware == Ware.Blanket ? "" : $"{n}번", says = Does(good.ware) };
         if (TryGetComponent<Flask>(out var flask) && flask.Left > 0) yield return new() { key = "Flask", name = "보온병", many = $"{flask.Left}잔", says = (flask.Soup ? "국이" : "차가") + " 들어 있다. T로 따라 마시면 몸이 녹는다." };
     }
+
+    static string Drawing(int rod) => rod == (int)Tackle.Fly ? "FlyRod" : "Rod";
 
     /// The rod comes back into the hand a moment after the sheet is away; before that Rods.Swap says that the line is out.
     IEnumerator Change()

@@ -456,3 +456,8 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - For 0.3 to 0.5 s after the grip the left hand seemed laid behind the fish: the thumb was hidden. Until the fish tips over, the hand now stands nearer to the eye by 0.55 of half the fish's height and the fingers open by 15 degrees; the thumb keeps the direction of `Grips.Under` and lies across the flank one sees. Turning the hand round the fish instead only brought the sleeve before the view.
 - `ReceivesKinds` (float rod, 0.55, 1.2 and 1.4 kg): arms/landing-lamp/thumb-before-after.jpg, first row before, the others after.
 - Left: as it closes the fingers behind the fish are 8 to 19 mm inside it at 1.2 kg (5 to 15 before) and 13 to 24 mm in the carp; not seen from the eye. Once it lies all is as before.
+
+## The glass-bottomed box taken up and set down, 2027-01-01 (editor)
+- Before, the fists were fixed on the loops with the forearm from above: held before the chest the elbows had to stand over the hands, and the sleeves filled the corners. On the boards the hands did not even reach the loops. Now the fist turns in the loop (`Turns`), and `Peering.Place` says where the elbow lies: over the box on the boards, out and down before the chest, level over the water. `Hands` passes `HandHold.Elbow` on to `Turn`; only the box sets both.
+- The body bends to the box (`Bends`), gives 3 cm as the weight comes on, and straightens with it. The box goes out over the rail first and then down (`sinks`): on the old way it went through the wood. 2.9 s down, 2.2 s back (2.4 and 1.7 before). The loops stand 5 cm off the board instead of 4, for the fingers.
+- `WalkCheck.GlassLift` and `GlassLay` (one way a run: both together pass 12 GB): every 0.1 s. Pictures: arms/glassbox/.

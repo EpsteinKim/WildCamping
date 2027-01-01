@@ -526,6 +526,44 @@ public static partial class WalkCheck
     public static void GlassBeds() => Box(true);
     /// Beds of 3, 4, 5, 6 and 8 m through both boxes, and the foot of a drowned fir.
     public static void GlassDepths() => Box(true, true);
+    /// The box taken up from the boards, over the side and back again, every 0.1 s, with where wrists, elbows and eye are in the boat's space: Tools/unity.sh WalkCheck.GlassLift "WALKED", and the way back WalkCheck.GlassLay
+    public static void GlassLift() => Lift(false);
+    public static void GlassLay() => Lift(true);
+    static void Lift(bool back)
+    {
+        Ready(12, 0); (W, H) = (960, 540);
+        rower = player.GetComponent<Rower>();
+        var (boat, peering) = (rower.boat, player.GetComponent<Peering>());
+        Call(boat, "Bind"); typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        Gear.Made(Gear.Thing.Window);
+        var at = boat.transform.position;
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16); Play(1);
+        boat.Sim.Put(new Vector3(964.4f, 0, 108.6f), boat.Sim.Yaw); Play(1); if (rower.Busy) rower.Use(null); Play(2);
+        angler.Reel = true; Play(3); angler.Reel = false; Look(boat.transform.TransformPoint(1.6f, 0, 0.1f)); Play(0.3f); Hint.Over();
+        if (!peering.Over()) { Debug.LogError("WALK the box is not offered"); Close(); return; }
+        var box = boat.transform.Find("Glass-bottomed box");
+        void Strip(string name, int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                Play(0.1f); if (Peering.Below || name != (back ? "up" : "down")) continue; Shot($"{name}-{i:00}"); // one way a run, for the memory
+                string Of(Vector3 p) => boat.transform.InverseTransformPoint(p).ToString("0.00");
+                string Bone(Arm h, string bone) => Of(h.GetComponentsInChildren<Transform>(true).First(t => t.name == bone).position);
+                Debug.Log($"LIFT {name} {i}: eye {Of(cam.transform.position)} pitch {walker.Pitch:0} box {Of(box.position)}" + string.Concat(hands.GetComponentsInChildren<Arm>().Select(h => $"; {(h.side < 0 ? "L" : "R")} wrist {Bone(h, "hand")} elbow {Bone(h, "fore")} shoulder {Bone(h, "upper")}")));
+                if (name != "down" || i is not (4 or 9)) continue;
+                // The hands in the loops, from before and above and from outside.
+                var (from, turn, wide) = (cam.transform.position, cam.transform.rotation, cam.fieldOfView); cam.fieldOfView = 30;
+                foreach (int side in new[] { -1, 1 }) foreach (var (view, off) in new[] { ("fore", new Vector3(side * 0.25f, 0.3f, 0.5f)), ("out", new Vector3(side * 0.6f, 0.05f, 0.15f)) })
+                {
+                    var loop = box.TransformPoint(side * 0.18f, Peering.High * 0.72f, 0); cam.transform.position = box.TransformPoint(new Vector3(side * 0.18f, Peering.High * 0.72f, 0) + off); cam.transform.LookAt(loop); Shot($"loop-{i}-{(side < 0 ? "L" : "R")}-{view}");
+                }
+                cam.transform.SetPositionAndRotation(from, turn); cam.fieldOfView = wide;
+            }
+        }
+        peering.Use(null); Strip("down", 26); Play(1); peering.Use(null); Strip("up", 24);
+        Gear.Restore(null); Beds.Restore(null); Close();
+    }
+
     static void Box(bool beds, bool depths = false)
     {
         Ready(12, 2); (W, H) = (1280, 720);
@@ -556,12 +594,12 @@ public static partial class WalkCheck
         var g = holding.Put(Species.Of("붕어"), Waters.Lake, new Vector3(w.x, 0, w.z) + boat.transform.right * 2.1f, 0, Vector3.left); foreach (float kg in new[] { 0.5f, 0.35f, 0.3f }) holding.Join(g, kg, 4);
         angler.Reel = true; Play(3); angler.Reel = false; Aside(); Play(0.3f); if (!beds) Shot("offer"); Is(peering.Over(), $"offered: aboard {rower.Aboard}, busy {rower.Busy}, loose {rower.Loose}, hands full {walker.HandsFull}, pitch {walker.Pitch:0}, line {angler.Sim.LineLength:0.0} {angler.Sim.Fish}, off {Mathf.DeltaAngle(boat.transform.eulerAngles.y, player.transform.eulerAngles.y):0}"); Hint.Over();
         peering.Use(null);
-        for (int i = 0; i < 9; i++) { Play(0.3f); if (!beds && i > 0) Shot("down-" + i); }
+        for (int i = 0; i < 11; i++) { Play(0.3f); if (!beds && i > 0) Shot("down-" + i); }
         void Fishes(string when) => Debug.Log($"WALK fish {when}: " + string.Join("; ", holding.groups.SelectMany(q => q.fish.Select(f => $"{q.who.name} {f.doing} {f.alarm:0.00} at {f.at} seen {f.Seen}, {(f.at - cam.transform.position).magnitude:0.0} m, {Vector3.Angle(f.at - cam.transform.position, cam.transform.forward):0} deg"))));
         Fishes("down"); Play(2.6f); Fishes("looked"); if (beds) Shot("weed"); Is(Beds.All.Count == 1, $"noted {Beds.All.Count}: {Beds.All.FirstOrDefault()?.bed} {Beds.All.FirstOrDefault()?.deep:0.0} {Beds.All.FirstOrDefault()?.kind} {Beds.All.FirstOrDefault()?.many}");
         if (beds) { walker.Pitch = 40; Play(4); for (int i = 0; i < 12; i++) { Look(g.fish[1].at); Play(0.3f); } Shot("fish"); Fishes("raised"); Debug.Log($"WALK fish noted: {Beds.All.Last().kind} {Beds.All.Last().many}"); walker.Pitch = 75; }
         if (beds) foreach (var (name, p) in places.Skip(1)) { To(p); Play(2.8f); Shot(name); Debug.Log($"WALK {name}: {Deep(p):0.0} m, noted {Beds.All.Count} {Beds.All.LastOrDefault()?.bed} {Beds.All.LastOrDefault()?.deep:0.0}; says {told}"); }
-        void Again() { peering.Use(null); Play(2.2f); Gear.Made(Gear.Thing.Window); Aside(); Play(0.3f); peering.Use(null); Play(3); } // the water changes with the box as one puts the face in
+        void Again() { peering.Use(null); Play(2.7f); Gear.Made(Gear.Thing.Window); Aside(); Play(0.3f); peering.Use(null); Play(3.5f); } // the water changes with the box as one puts the face in
         if (depths)
         {
             foreach (int step in new[] { 1, 2 })
@@ -579,7 +617,7 @@ public static partial class WalkCheck
         var far = places[4].at; while (Deep(far) < 5.8f) far = Vector2.MoveTowards(far, new(1007, 251), 1);
         if (beds) { To(far); Play(3.5f); Shot("deep-1"); Debug.Log($"WALK eight metres (now six), first box: {told}");
         Again(); To(places[4].at); Play(1); Shot("five-2"); To(far); Play(3); Shot("deep-2"); Debug.Log($"WALK eight metres, second: {told}"); }
-        peering.Use(null); Play(1.9f); Shot("up"); Is(!Peering.Below && !peering.Busy && !boat.water.underWater, "up again");
+        peering.Use(null); Play(2.4f); Shot("up"); Is(!Peering.Below && !peering.Busy && !boat.water.underWater, "up again");
         rower.boat.Sim.Still(); drive = 1; Play(2.5f); drive = 0; Is(rower.Busy, "and the oars are taken with W");
         if (beds)
         {

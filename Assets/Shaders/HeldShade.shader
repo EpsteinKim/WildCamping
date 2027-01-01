@@ -20,7 +20,9 @@ Shader "WildCamping/HeldShade"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
+            CBUFFER_START(UnityPerMaterial) // the material's own values, where the SRP Batcher looks for them
             float _Much;
+            CBUFFER_END
             struct Mid { float4 at : SV_POSITION; float dark : TEXCOORD0; };
 
             Mid Vert(float3 p : POSITION, float4 colour : COLOR)

@@ -15,6 +15,7 @@ public class Shelf : MonoBehaviour
     readonly List<GameObject> forks = new();
     int shown = -1;
 
+    public Vector3? Crook => Stands && crook && crook.activeSelf ? crook.transform.position : null;
     public bool Stands => shelf && shelf.activeSelf;
 
     Vector3 stood; // where it was first put up: x and z, and as y the degrees it is turned; zero before that. Else a stool or the player in the way moved it at the next start

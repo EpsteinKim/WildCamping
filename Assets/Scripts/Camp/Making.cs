@@ -73,7 +73,7 @@ public class Making : Chore
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : what.gives == null && what.thing == Gear.Thing.Disgorger && angler.carvedModels ? new Paring(this, camper) : what.gives == null && what.thing == Gear.Thing.Trap && Weaving.Can ? new Weaving(this, camper) : what.gives == null && what.thing == Gear.Thing.Smoker ? new Lashing(this, camper) : null;
+        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : what.gives == null && what.thing == Gear.Thing.Disgorger && angler.carvedModels ? new Paring(this, camper) : what.gives == null && what.thing == Gear.Thing.Trap && Weaving.Can ? new Weaving(this, camper) : what.gives == null && what.thing is Gear.Thing.Smoker or Gear.Thing.Wall ? new Lashing(this, camper, what.thing == Gear.Thing.Wall ? 2 : 3) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -83,12 +83,13 @@ public class Making : Chore
         bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
         bool gilt = what.gives == null && what.thing == Gear.Thing.Bowlamp && Gear.Level(what.thing) > 0; // the brass shade for the pole that stands already
-        bool twig = !gilt && what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;
+        bool twig = !gilt && what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;
+        belled = what.gives == null && what.thing == Gear.Thing.Bell;
         slim = what.gives == null && what.thing == Gear.Thing.Disgorger;
-        (held, rises) = what.thing switch { Gear.Thing.Cradle => (0.15f, Boat.CradleSize), Gear.Thing.Bowlamp => (0.2f, Boat.PoleSize), _ => (Held, Vector3.one) };
+        (held, rises) = what.thing switch { Gear.Thing.Cradle => (0.15f, Boat.CradleSize), Gear.Thing.Bowlamp => (0.2f, Boat.PoleSize), Gear.Thing.Crook => (0.3f, new Vector3(1.1f, Stool.Long, 1.1f)), _ => (Held, Vector3.one) };
         if (slim) Slim(look); else if (twig) Twig(look);
         if (hung) lantern.Aside(true);
-        var size = slim ? new Bounds(new Vector3(0, -Under, 0), Vector3.one * 0.0095f) : twig ? new Bounds(new Vector3(0, -held, 0), Vector3.one * 0.022f) : gilt ? Dish(look) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
+        var size = slim ? new Bounds(new Vector3(0, -Under, 0), Vector3.one * 0.0095f) : twig ? new Bounds(new Vector3(0, -held, 0), Vector3.one * 0.022f) : gilt ? Dish(look) : belled ? BellTwig(look) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Rings => angler.RingLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, Gear.Thing.Woodfish => GetComponent<Workbench>().Woodfish, Gear.Thing.Window => GetComponent<Peering>().Look(Gear.Level(what.thing) + 1), Gear.Thing.Plumb => GetComponent<Sounding>().Look(), _ => angler.SpoolLook,
         }, look);
@@ -97,7 +98,7 @@ public class Making : Chore
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
         boxed = what.gives == null && what.thing == Gear.Thing.Window;
-        rubbed = gilt || boxed || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
+        rubbed = gilt || belled || boxed || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
         var turn = gilt ? Quaternion.Euler(-20, 160, 0) : boxed ? Quaternion.Euler(-72, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon || fish || boxed)
         {
@@ -109,6 +110,7 @@ public class Making : Chore
         (wide, high) = (size.extents.x - along / 2, size.extents.y);
         // Where the rag goes: over the bowl of the spoon, over the lines in the cork, over the flank of the fish; from the middle, m.
         spot = new Vector3(spoon ? wide - 0.035f : 0.012f, fish ? 0.006f : 0, -(fish ? 0.012f : size.extents.z));
+        if (belled) spot = new Vector3(wide - 0.004f, 0.012f, -0.006f); // at the twig's end, where the bell is tied on
         if (boxed) spot = new Vector3(0.03f, -0.02f, -0.02f); // along the seam of the pane, inside
         // By its near edge between the fingertips, or hanging from them by its handle.
         if (banded != null)
@@ -124,7 +126,13 @@ public class Making : Chore
         if (boxed) { var rim = look.localPosition + look.localRotation * new Vector3(-(Peering.Wide / 2 - 0.008f) * Peering.Narrow, Peering.High - 0.014f, -0.03f); onThing = new HandHold(thing, rim, look.localRotation * Vector3.forward, look.localRotation * new Vector3(-1, 0.5f, 0), 0.012f); } // by its left board
         fingers = new GameObject("Stuff in the fingers").transform;
         var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Cord).Last();
-        if (hung || burnt || rubbed || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
+        if (belled)
+        {
+            var hangs = new Vector3[12];
+            for (int i = 0; i < hangs.Length; i++) { float k = i / 11f; hangs[i] = new Vector3(0.018f * Mathf.Sin(k * 2.2f), 0.01f * Mathf.Sin(k * 5) - 0.13f * k * k, -0.01f * k); }
+            Angler.Small("Loose cord", Tube.Along(hangs, _ => 0.0011f, 6), twine, fingers).transform.localRotation = Inside;
+        }
+        else if (hung || burnt || rubbed || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
         else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
         else
         {
@@ -188,7 +196,7 @@ public class Making : Chore
             var p = new Vector3(-round + turn.x + Mathf.Cos(a) * turn.x + turn.z, Mathf.Sin(a) * turn.x * 1.08f + turn.y * away, turn.w * (1 + away));
             return k > 0.96f ? p + new Vector3(0, -0.4f, 0) * (k - 0.96f) : p;
         }
-        if (!twine) (twine, twineDark) = (angler.Stained(new Color(0.56f, 0.45f, 0.32f), 0.05f), angler.Stained(new Color(0.36f, 0.27f, 0.18f), 0.05f));
+        Twines();
         var at = new Vector3[steps + 1];
         for (int ply = 0; ply < 2; ply++)
         {
@@ -270,9 +278,9 @@ public class Making : Chore
         Instantiate(rests.strip, strip);
         peeled.SetTriangles(barkSides, 0);
         look.localScale = rises;
-        if (rises == Vector3.one) return;
+        if (rises == Vector3.one || step.thing == Gear.Thing.Crook) return;
         // A hank round its stem, above the hand: for the rail of the boat.
-        if (!twine) (twine, twineDark) = (angler.Stained(new Color(0.56f, 0.45f, 0.32f), 0.05f), angler.Stained(new Color(0.36f, 0.27f, 0.18f), 0.05f));
+        Twines();
         var turns = new Vector3[120];
         for (int i = 0; i < turns.Length; i++) { float a = i / 119f * 14 * Mathf.PI; turns[i] = new Vector3(Mathf.Cos(a) * 0.0175f, i / 119f * 0.035f + 0.0015f * Mathf.Sin(a * 0.37f), Mathf.Sin(a) * 0.0175f); }
         lash = Angler.Small("Cord", Tube.Along(turns, _ => 0.0026f, 6), twine, look);
@@ -280,6 +288,36 @@ public class Making : Chore
         lash.transform.localScale = new Vector3(1 / rises.x, 1 / rises.y, 1 / rises.z); // the cord is as thick as ever
         lash.SetActive(false);
     }
+
+    bool belled;
+    Transform bell;
+    /// The bell for the rests, on the twig by which it is bound to them (Rests.Hang).
+    Bounds BellTwig(Transform look)
+    {
+        copies.Clear();
+        Twines();
+        bell = GetComponent<Rests>().Bell(look);
+        bell.parent.localPosition = Vector3.zero;
+        bell.parent.Find("Cord").gameObject.SetActive(false); // goes round the stick of the rest
+        return new Bounds(new Vector3(0.0485f, 0.005f, 0), new Vector3(0.073f, 0.034f, 0.0084f));
+    }
+
+    void Twines() { if (!twine) (twine, twineDark) = (angler.Stained(new Color(0.56f, 0.45f, 0.32f), 0.05f), angler.Stained(new Color(0.36f, 0.27f, 0.18f), 0.05f)); }
+
+    /// The camp's own lantern on the stick made for it, if it stands near by and is not burning: what the stick is for. For as long as it is looked at.
+    void HangLantern()
+    {
+        var lantern = GetComponent<Lantern>();
+        if (!lantern || lantern.Busy || lantern.flame.enabled || (lantern.lantern.position - transform.position).sqrMagnitude > 8 * 8) return;
+        var hangs = new GameObject("Lantern on the stick").transform;
+        hangs.SetParent(thing, false);
+        var size = Copy(lantern.lantern, hangs);
+        hangs.localRotation = Inside;
+        hangs.localPosition = Inside * new Vector3(wide, held * rises.y + 0.008f - size.max.y, 0);
+        lantern.Aside(hooked = true);
+        Bounce.On(hangs);
+    }
+    bool hooked;
 
     /// The shade for the lantern on the bow, its hollow to the eye.
     Bounds Dish(Transform look)
@@ -358,7 +396,7 @@ public class Making : Chore
         }
         // Turned a little after each stroke, so that it is rubbed all round.
         // What is made comes up a little, clear of the words.
-        var up = Vector3.up * (0.045f * Ease(Long, Long + 0.5f, t));
+        var up = Vector3.up * ((hooked ? -0.06f : 0.045f) * Ease(Long, Long + 0.5f, t)); // the lantern on its stick down into the view
         grip.Hold(dt, up + (hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, rises.y > 1 ? 0.62f : 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f)), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
@@ -379,6 +417,13 @@ public class Making : Chore
             if (!done) Peel(at);
             strip.localScale = new Vector3(1, much, 1);
             fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at * rises.y + held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
+        }
+        if (bell)
+        {
+            // The cord first; then the bell hangs from it, and swings out when the hand lets go.
+            float since = Mathf.Max(0, t - Long);
+            bell.gameObject.SetActive(n >= many / 2);
+            bell.rotation = Quaternion.LookRotation(view * Vector3.forward, Vector3.up) * Quaternion.Euler(0, 0, done ? 28 * Mathf.Exp(-1.3f * since) * Mathf.Sin(since * 17) : 6 * off);
         }
         camper.Held[0] = onThing;
         fingers.gameObject.SetActive(!done);
@@ -410,7 +455,8 @@ public class Making : Chore
             Gear.Made(step.thing);
             if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock());
             foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials);
-            Hint.Under($"{step.done}. {gain}");
+            Hint.Under(step.thing == Gear.Thing.Crook && TryGetComponent<Stool>(out var stool) && !stool.There ? "등불 걸이를 만들었다. 도끼 곁의 통나무를 F로 들어 물가에 놓으면 그 곁에 섭니다" : $"{step.done}. {gain}");
+            if (step.thing == Gear.Thing.Crook) HangLantern();
         }
         Ended?.Invoke();
         if (bark) bark.SetActive(false);
@@ -423,7 +469,8 @@ public class Making : Chore
         printed = null;
         banded = null;
         work?.Clear();
-        if (hung) GetComponent<Lantern>().Aside(false);
+        if (hung || hooked) GetComponent<Lantern>().Aside(hooked = false);
+        bell = null;
         Pot.Discard(thing.gameObject);
         Pot.Discard(fingers.gameObject);
         if (peeled) Pot.Discard(peeled);

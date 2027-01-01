@@ -1,16 +1,17 @@
 using System.Collections;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
-/// Stage `made`: the trap woven by the fire at night, taken up, laid in the brook and left there with the pad; then by day the smoker, the rod cradle, the lantern pole and its shade made, and where the guide leads to them. Pictures made-*.jpg.
+/// Stage `made`: the trap woven by the fire at night, taken up, laid in the brook and left there with the pad. Stage `sticks`: by day all that is made of sticks, and where the guide leads to it; the trader's bell rings between. Pictures made-*.jpg.
 public static partial class CampLifePlay
 {
     partial class Runner
     {
         IEnumerator MadeThings()
         {
-            var (camper, making, trap, guide) = (On<Camper>(), On<Making>(), On<Trap>(), On<Guide>());
+            var (camper, making, trap) = (On<Camper>(), On<Making>(), On<Trap>());
             var day = FindAnyObjectByType<Day>();
             var fire = camper.fire.transform.position;
             day.Show(5 * 24 + 22);
@@ -20,19 +21,7 @@ public static partial class CampLifePlay
             IEnumerator Push(GamepadButton button) { InputSystem.QueueStateEvent(pad, new GamepadState(button)); yield return Wait(0.1f); InputSystem.QueueStateEvent(pad, new GamepadState()); yield return Wait(0.3f); }
             yield return Push(GamepadButton.DpadLeft); Hint.Over();
 
-            IEnumerator Make(Gear.Thing thing, string name, params float[] at)
-            {
-                making.Begin(Gear.Next(thing).Value);
-                float t = 0, worst = 0; int frames = 0;
-                foreach (float s in at)
-                {
-                    for (; t < s && making.Busy; t += Time.deltaTime) { yield return null; worst = Mathf.Max(worst, Time.deltaTime); frames++; }
-                    yield return Shot($"made-{name}-{s:00.0}"); yield return null; yield return null;
-                }
-                for (float w = 0; making.Busy && w < 20; w += Time.deltaTime) yield return null;
-                Expect(!making.Busy && Gear.Level(thing) > 0, $"{name} made, {t / Mathf.Max(1, frames) * 1000:0.0} ms a frame, the longest {worst * 1000:0} ms");
-            }
-            yield return Make(Gear.Thing.Trap, "trap", 1.5f, 3, 5.5f, 9, 11.3f);
+            yield return Make(making, Gear.Thing.Trap, "trap", 1.5f, 3, 5.5f, 9, 11.3f);
             yield return Wait(0.5f); yield return Shot("made-trap-lies");
             yield return Go(On(trap.At + (fire - trap.At).normalized * -1.3f), trap.At); yield return Wait(1); yield return Shot("made-trap-near");
             yield return Push(GamepadButton.West); yield return Wait(1.5f);
@@ -53,21 +42,49 @@ public static partial class CampLifePlay
             Expect(trap.Set, $"A lays it: {trap.State.where}"); yield return Shot("made-trap-laid");
             yield return Press(Key.LeftShift); // as in BagPlay
             InputSystem.RemoveDevice(pad); yield return Wait(0.5f);
+        }
 
-            day.Show(6 * 24 + 7.5); // before the trader calls, or the guide leads to the trader
-            foreach (var (thing, name, times) in new[] { (Gear.Thing.Smoker, "smoker", new[] { 2.5f, 6, 11.2f }), (Gear.Thing.Cradle, "cradle", new[] { 5, 11f }), (Gear.Thing.Bowlamp, "pole", new[] { 5, 11f }), (Gear.Thing.Bowlamp, "shade", new[] { 3, 7.5f }) })
+        IEnumerator MadeOfSticks()
+        {
+            var (making, guide, rests, stool) = (On<Making>(), On<Guide>(), On<Rests>(), On<Stool>());
+            var fire = On<Camper>().fire.transform.position;
+            var day = FindAnyObjectByType<Day>();
+            day.Show(6 * 24 + 7.5); // the trader calls at eight
+            yield return Wait(2);
+            object Do(object on, string what, params object[] with) => on.GetType().GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(on, with);
+            rests.Plant(On(fire + new Vector3(3, 0, 4)), 30); // one of one's own for the bell, a seat for the crook
+            Do(stool, "Build"); Do(stool, "Set", On(fire + new Vector3(-4, 0, 4)), 0f);
+            foreach (var (thing, name, place, times) in new[]
+            {
+                (Gear.Thing.Smoker, "smoker", Goals.Smoker, new[] { 2.5f, 6, 11.2f }), (Gear.Thing.Wall, "wall", Goals.LogWall, new[] { 6, 11f }), (Gear.Thing.Crook, "crook", Goals.Crook, new[] { 5, 11f }), (Gear.Thing.Bell, "bell", Goals.Bell, new[] { 3, 8, 10.5f }),
+                (Gear.Thing.Cradle, "cradle", Goals.Cradle, new[] { 11f }), (Gear.Thing.Bowlamp, "pole", Goals.Pole, new[] { 11f }), (Gear.Thing.Bowlamp, "shade", Goals.Pole, new[] { 7.5f }),
+            })
             {
                 Hint.Over();
-                yield return Go(On(fire + Vector3.forward * 2), fire); yield return Wait(1);
-                yield return Make(thing, name, times);
+                yield return Go(On(fire + Vector3.forward * 2), fire); yield return Wait(0.5f);
+                yield return Make(making, thing, name, times);
                 yield return Wait(0.5f);
-                string place = Of<string>(guide, "called");
-                var at = guide.Where(place);
-                Expect(place is Goals.Smoker or Goals.Cradle or Goals.Pole && at != null, $"the guide leads to {place}");
-                if (at is not { } there) continue;
+                bool rings = thing == Gear.Thing.Smoker;
+                if (rings) { Hint.Over(); day.Show(6 * 24 + 8.05); yield return Wait(3); Expect(Of<string>(guide, "next") == Goals.Trader, $"the trader has to wait: {Of<string>(guide, "next")}"); }
+                Expect(Of<string>(guide, "called") == place && guide.Where(place) != null, $"the guide leads to {place}: {Of<string>(guide, "called")}");
+                if (guide.Where(place) is not { } there) continue;
                 Look(there); yield return Wait(1); yield return Shot($"made-{name}-far");
-                yield return Go(On(there + (place == Goals.Smoker ? (fire - there).normalized * 2.2f : Vector3.ProjectOnPlane(fire - there, Vector3.up).normalized * 2)), there); yield return Wait(1.2f); yield return Shot($"made-{name}-near");
+                yield return Go(On(there + Vector3.ProjectOnPlane(fire - there, Vector3.up).normalized * (place == Goals.LogWall ? -2.2f : 2)), there); yield return Wait(1.2f); yield return Shot($"made-{name}-near");
+                if (rings) { Expect(Of<string>(guide, "called") == Goals.Trader, $"and comes after it: {Of<string>(guide, "called")}"); typeof(Guide).GetField("calledAge", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(guide, 99f); }
             }
+        }
+
+        IEnumerator Make(Making making, Gear.Thing thing, string name, params float[] at)
+        {
+            making.Begin(Gear.Next(thing).Value);
+            float t = 0, worst = 0; int frames = 0;
+            foreach (float s in at)
+            {
+                for (; t < s && making.Busy; t += Time.deltaTime) { yield return null; worst = Mathf.Max(worst, Time.deltaTime); frames++; }
+                yield return Shot($"made-{name}-{s:00.0}"); yield return null; yield return null;
+            }
+            for (float w = 0; making.Busy && w < 20; w += Time.deltaTime) yield return null;
+            Expect(!making.Busy && Gear.Level(thing) > 0, $"{name} made, {t / Mathf.Max(1, frames) * 1000:0.0} ms a frame, the longest {worst * 1000:0} ms");
         }
     }
 }

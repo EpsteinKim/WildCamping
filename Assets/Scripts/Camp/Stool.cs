@@ -44,6 +44,7 @@ public class Stool : Chore
     /// It stands within so many metres of the feet.
     public bool Near(float within) => seat && act == Act.None && Flat(seat.position - transform.position).sqrMagnitude < within * within;
     public Vector3 At => seat.position;
+    public Vector3? Crook => crook && crook.gameObject.activeSelf ? crook.position : null;
 
     /// How the lantern hangs from the stick: `top` is its handle's height over its foot. Null while there is no stick, or it is out of the arm's reach.
     public Pose? Hook(float top, float within = 1.9f) =>

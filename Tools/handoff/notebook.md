@@ -357,5 +357,9 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 통발은 진짜 통발의 그물로 엮인다(`Camp/Weaving.cs`): 테에 살을 세 번에 나누어 꽂고, 겹가지 다섯 줄이 입에서 꼬리로 가며 살을 조이고, 끝을 묶는다. 면을 일의 차례로 한 번 늘어놓고 길이만 늘인다. 그래서 `trap.fbx`는 읽을 수 있어야 한다(isReadable). 그대로 `Trap.Present`로 이어진다.
 - 훈연대는 장대 셋을 왼손에 쥐고 끈을 아홉 번 감은 뒤 벌려 보인다(`Camp/Lashing.cs`). 낚싯대 걸이와 등불 장대는 배에 서는 그 크기로 깎이고(`Boat.CradleSize`, `PoleSize`), 다 되면 묶을 끈이 감긴다. 놋쇠 갓은 갓을 문질러 닦는다.
 - 안내가 훈연대, 낚싯대 걸이, 등불 장대로 이끌고 가까이서는 고리와 이름을 붙인다(`Goals.Smoker`, `Cradle`, `Pole`).
-- 그림: `WalkCheck.Woven`, `WovenAtNight`, `ResultsOfWood`, 빌드는 `made`(밤에 패드로 엮어 들고 가 담그기, 낮에 나머지 셋).
-- 아직 없는 것: 받침, 등불 걸이, 방울, 통나무 벽은 손에 갈라진 가지만 보인다.
+- 그림: `WalkCheck.Woven`, `WovenAtNight`, `ResultsOfWood`, 빌드는 `made`(밤에 패드로 엮어 들고 가 담그기).
+- 2027-01-02: 엮는 동안 왼손은 테를 쥐고, 어두운 안감은 손에 든 통발에서 뺐다(살 사이로 불이 보인다). 다 엮은 뒤에도 엮던 것을 그대로 들어 보이고(`Weaving.After`), 그동안 바닥의 진짜 통발은 숨긴다(`Trap.Aside`).
+- 끈은 두 가닥으로 꼰 갈색 털끈이고, 감는 손은 눈앞을 낮고 빠르게 지나 뒤로 천천히 돈다. 통나무 벽은 같은 손일로 말뚝 둘을 묶는다(`new Lashing(.., 2)`).
+- 등불 걸이는 다 되면 꺼진 등불이 8 m 안에 있을 때 그 등불을 걸어 보인다(`Making.HangLantern`). 물가 자리가 없으면 글이 통나무부터 옮기라고 한다. 방울은 받침에 달리는 바로 그 가지다(`Rests.Bell`).
+- 안내: 방금 만든 것(`Goals.Made`)이 먼저고, 그 사이 들은 곳은 `Guide.next`에 기다렸다가 가까이 가 보거나 25초가 지나면 나온다.
+- 그림: `WalkCheck.Sticks`, `CrookAndBell`; 빌드는 `made`(밤의 통발)와 `sticks`(나머지 일곱, 그 사이 상인의 종).

@@ -20,8 +20,8 @@ public class Weaving : Handwork
     readonly float[] order; // of a point of a rod, 0 to 1 as its rod comes; below 0 for all else
     readonly int first, rods, cord; // indices: what is there from the start, the rods, the cord of the tail
     readonly int[] band = new int[Kinds];
-    readonly float[] lined; // where each face of the dark lining ends, m from the mouth
     readonly float[] at = new float[Kinds]; // where the bands lie
+    readonly Trap trap;
     readonly float axis; // its middle over the ground
     float drawn = -1, came = -1;
 
@@ -80,40 +80,40 @@ public class Weaving : Handwork
             }
         for (int i = 0; i < whole.Length; i++) if (order[i] >= 0) outward[i] = rings[Ringed(i)].normalized;
 
-        var (body, lining) = (new List<(float key, int face)>(), new List<(float key, int face)>());
+        var body = new List<(float key, int face)>();
         for (int i = 0; i < faces.Length; i += 3)
         {
             var b = size[Root(faces[i])];
             var middle = (whole[faces[i]] + whole[faces[i + 1]] + whole[faces[i + 2]]) / 3;
             float round = Mathf.Repeat(Mathf.Atan2(middle.y - axis, middle.x) * Mathf.Rad2Deg + 70, 360) / 360;
             if (Rod(b)) { body.Add((1 + order[faces[i]], i)); rods++; }
-            else if (b.size.z > 0.5f) lining.Add((Mathf.Max(whole[faces[i]].z, whole[faces[i + 1]].z, whole[faces[i + 2]].z), i));
+            else if (b.size.z > 0.5f) continue; // the dark lining that stands for the gaps from afar: so near one looks through between the rods, by night at the fire
             else if (!Ring(b)) { body.Add((0, i)); first++; }
             else if (b.min.z > 0.64f) { body.Add((20 + middle.z * 10 + round * 0.01f, i)); cord++; }
             else { int k = Mathf.Clamp(Mathf.RoundToInt((b.center.z - at[0]) / (at[1] - at[0])), 0, Kinds - 1); body.Add((3 + 2 * k + round, i)); band[k]++; }
         }
-        body.Sort(); lining.Sort();
-        lined = lining.ConvertAll(l => l.key).ToArray();
+        body.Sort();
         (first, rods, cord) = (first * 3, rods * 3, cord * 3);
         for (int k = 0; k < Kinds; k++) band[k] *= 3;
-        int[] Sides(List<(float key, int face)> of) { var all = new int[of.Count * 3]; for (int i = 0; i < of.Count; i++) for (int k = 0; k < 3; k++) all[i * 3 + k] = faces[of[i].face + k]; return all; }
-        mesh.subMeshCount = 2;
-        mesh.SetTriangles(Sides(body), 0);
-        mesh.SetTriangles(Sides(lining), 1);
+        var sides = new int[body.Count * 3];
+        for (int i = 0; i < body.Count; i++) for (int k = 0; k < 3; k++) sides[i * 3 + k] = faces[body[i].face + k];
+        mesh.subMeshCount = 1;
+        mesh.SetTriangles(sides, 0);
         mesh.normals = System.Array.ConvertAll(mesh.normals, n => upright.MultiplyVector(n).normalized);
         mesh.vertices = whole;
         mesh.bounds = new Bounds(new Vector3(0, axis, 0.45f), new Vector3(0.7f, 0.7f, 1.3f));
 
-        var willow = making.GetComponent<Trap>().Willow;
+        trap = making.GetComponent<Trap>();
+        var willow = trap.Willow;
         frame = Part("Trap in the making", mesh, willow);
-        frame.GetComponent<MeshRenderer>().sharedMaterials = new[] { willow, willow };
         frame.position = eye.TransformPoint(-0.2f, -0.8f, 0.4f);
         withy = Part("Withy", Tube.Along(new[] { Vector3.back * 0.02f, Vector3.forward * 0.09f, new Vector3(0.012f, 0, 0.2f) }, k => 0.0027f - 0.0012f * k, 5), willow);
         fingers = new GameObject("Withy in the fingers").transform;
         fingers.SetParent(root, false);
         Bounce.On(root);
         grip = new Grip(frame, eye, 0.7f);
-        (onRim, onTail) = (new HandHold(frame, new Vector3(0, 0.008f, 0.14f), Vector3.left, true) { Tucked = true }, new HandHold(frame, new Vector3(0, 0.008f, 0.46f), Vector3.left, true) { Tucked = true });
+        // The left fist round the rim where it is nearest, its fingers in the mouth; at the end the right palm comes under the body before the tail.
+        (onRim, onTail) = (new HandHold(frame, new Vector3(axis, axis, 0.006f), Vector3.up, new Vector3(0.3f, 0, -1), 0.009f) { Tucked = true }, new HandHold(frame, new Vector3(0, 0.008f, 0.46f), Vector3.left, true) { Tucked = true });
         onStuff = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
         Reveal(0, 0, 0, 0);
     }
@@ -131,10 +131,9 @@ public class Weaving : Handwork
     {
         int count = first + Whole(rods * Mathf.Clamp01(rod));
         for (int k = 0; k < Kinds; k++) count += Whole(band[k] * Mathf.Clamp01(bands - k));
-        Count(0, count + Whole(cord * tied));
-        int inside = 0;
-        while (inside < lined.Length && lined[inside] <= bound) inside++;
-        Count(1, inside * 3);
+        count += Whole(cord * tied);
+        var part = mesh.GetSubMesh(0);
+        if (part.indexCount != count) { part.indexCount = count; mesh.SetSubMesh(0, part, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds); }
         if (bound == drawn && rod == came) return;
         (drawn, came) = (bound, rod);
         for (int i = 0; i < whole.Length; i++)
@@ -147,7 +146,6 @@ public class Weaving : Handwork
         mesh.SetVertices(now, 0, now.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
 
         static int Whole(float n) => (int)(n / 3) * 3;
-        void Count(int part, int n) { var s = mesh.GetSubMesh(part); if (s.indexCount == n) return; s.indexCount = n; mesh.SetSubMesh(part, s, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds); }
     }
 
     /// On the outside of the trap so far along, `turn` degrees up from before the eye, `off` clear of it.
@@ -196,6 +194,19 @@ public class Weaving : Handwork
         (camper.Held[0], camper.Held[1]) = (onRim, onStuff);
     }
 
-    /// Trap.Present goes on with the real one in the same place.
-    public override bool After(float dt, float t) => false;
+    /// Held up in both hands for a moment, still without its lining; then the real one lies by the fire (Trap.Present).
+    public override bool After(float dt, float t)
+    {
+        if (fingers.gameObject.activeSelf)
+        {
+            fingers.gameObject.SetActive(false); withy.gameObject.SetActive(false);
+            trap.Aside(true);
+            Reveal(2, Kinds, 1, Long + 0.1f);
+        }
+        grip.Hold(dt, Before + Vector3.down * (0.5f * Ease(Trap.Woven, Trap.Woven + 0.4f, t)), Across, 0.5f);
+        (camper.Held[0], camper.Held[1]) = (onRim, onTail);
+        return t <= Trap.Woven + 0.4f;
+    }
+
+    public override void Clear() { trap.Aside(false); base.Clear(); }
 }

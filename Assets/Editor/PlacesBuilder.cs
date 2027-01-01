@@ -44,6 +44,7 @@ public static class PlacesBuilder
             skin.SetFloat("_EmissiveExposureWeight", 0);
             HDMaterial.ValidateMaterial(skin);
             skin.EnableKeyword("_EMISSIVE_COLOR_MAP");
+            Outdoors(skin); // last: ValidateMaterial knows only HDRP's own
             var sheet = Model("page", (_, _) => skin);
             sheet.name = "Page " + (i + 1);
             sheets[i] = sheet.GetComponentInChildren<Renderer>();
@@ -579,6 +580,9 @@ public static class PlacesBuilder
         var q = land.transform.InverseTransformPoint(new Vector3(at.x, 0, at.y)) / land.terrainData.size.x;
         return Quaternion.FromToRotation(Vector3.up, land.terrainData.GetInterpolatedNormal(q.x, q.z));
     }
+
+    /// Paper that lies out takes no more of the raised evening sky than the bedding (Wet.hlsl: 7): it was the brightest thing in the camp.
+    internal static void Outdoors(Material paper) { paper.shader = Shader.Find("WildCamping/Wet"); paper.SetFloat("_Thickness", 7); }
 
     static Material Skin(string name, string colour, string normal, float smoothness)
     {

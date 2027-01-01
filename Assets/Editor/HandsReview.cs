@@ -955,6 +955,31 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Receives`: a small crucian and a trout up on the line of the float rod into the hand, every 0.1 s, then the hook out, every 0.25 s. RECEIVE: when the hand closed, and how far palm and fish were apart on the way.
+    static void Receives()
+    {
+        foreach (var (kind, kg) in new[] { ("붕어", 0.082f), ("산천어", 0.3f), ("무지개송어", 1.2f) }) Run(() =>
+        {
+            FilmSize(); Columns = 10;
+            UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Float);
+            Call(angler, "Be", Species.Of(kind), kg); foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            var at = player.transform.position + new Vector3(-6, 0, 0.5f); at.y = Of<float>(angler, "waterAt") - 0.5f; angler.Sim.Hook(at, kg, 10 * kg);
+            var tired = typeof(FishingSim).GetProperty("Stamina");
+            for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7; Step(Dt); }
+            angler.Reel = false; float closed = -1; var line = new System.Text.StringBuilder();
+            var palm = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1");
+            for (int f = 0; f < 30; f++)
+            {
+                for (int i = 0; i < 6; i++) { Step(Dt); if (closed < 0 && angler.InHand) closed = f * 0.1f + (i + 1) * Dt; }
+                Seen(Eyes); var q = cam.transform.InverseTransformPoint(angler.Cradle); line.Append($" {q.x * 100:0}/{q.y * 100:0}/{q.z * 100:0} {Vector3.Distance(palm.position, angler.Cradle) * 100:0}");
+            }
+            Debug.Log($"RECEIVE {kind} {kg}: {angler.Sim.Fish}, in the hand at {closed:0.00} s; belly in the view and from the palm, cm:{line}");
+            Step(0.5f); angler.Reel = true; Step(Dt); angler.Reel = false;
+            for (int f = 0; f < 20; f++) { Step(0.2f); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes); }
+            Sheet($"receive-{kg * 1000:0}"); Columns = 5;
+        });
+    }
+
     /// `StruckSides`: strike and hold with the fish to the left, ahead and to the right, a row each, every 0.2 s from the moment before; then the same wound. NEAREST: the winding hand from the eye.
     static void StruckSides() { StruckSides(Tackle.Float); StruckSides(Tackle.Lure); }
     static void StruckSides(Tackle way) => Run(() =>

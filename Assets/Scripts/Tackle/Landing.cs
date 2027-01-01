@@ -47,6 +47,7 @@ public partial class Angler
         {
             InHand = TailFirst ? Carried >= 1 : Grasped || reaching > 1.2f;
             reaching += dt;
+            if (InHand && !Eel) fish.Struggle();
             (heldFrom, lainFrom) = (hold, body.rotation);
         }
         else lift = Mathf.Min(1, lift + dt * (1 - Taken) / (InArms ? 0.8f : 0.55f));
@@ -99,7 +100,14 @@ public partial class Angler
             else swung += Vector3.up * (0.6f * Mathf.Sin(up * Mathf.PI));
             // It hangs from the tip on the line: never up beside it or over it, where the line ran up from the tip to the mouth (RodLiftTip 0.55 s).
             if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.12f - 0.5f * fish.Length);
-            fish.Hang(swung, eye.position, dt, Who.nature.wriggle, Eel, OneHand, lift >= Taken * 0.7f); // in the boat over the rail; still when the hand is on its way
+            // On its line it swings in past the hand and back, a little across, and dies away while the hand closes. Second: from three quarters of the way up, as it comes over.
+            float late = (lift - 0.75f * Taken) * (Big ? 1.9f : 1.33f) + reaching;
+            if (late > 0 && !Rower.Under)
+            {
+                Vector3 comes = Vector3.ProjectOnPlane(to - from, Vector3.up).normalized, across = new(comes.z, 0, -comes.x);
+                swung += Mathf.Exp(-2.2f * late) * (0.11f * Mathf.Sin(6 * late) * comes + 0.05f * Mathf.Sin(5 * late) * across);
+            }
+            fish.Hang(swung, eye.position, dt, Who.nature.wriggle, Eel, OneHand, reaching > 0.1f); // in the boat over the rail; still only as the hand closes
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
         // Where its belly will be once it hangs plumb before the hand; the last of the way the hand goes to the fish itself, which swings.

@@ -28,6 +28,7 @@ Shader "WildCamping/Spray"
             float4 _SunLight;
             float4 _SunWay;
             float4 _Hearth, _HearthTint; // the fire's place and candela, its colour (Campfire)
+            float4 _Lantern, _LanternFlame; // Lantern.cs: its beam's place and candela, its flame
             float _SprayLit; // Rings.Light: 0 in the shade of the mountain or the wood
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
@@ -67,7 +68,7 @@ Shader "WildCamping/Spray"
                     // Threads finer than a pixel vanish: there a sheet is closed and white. By how large the pattern is on the screen, not by distance alone: the low sheets of
                     // a small fish's splash (Rings.Sheet), 20 px across at 6 m, averaged their threads away into a grey smudge (w0104). fwidth of c before the noise.
                     float fine = length(fwidth(c)); // 2 / the card's width in pixels
-                    float off = max(smoothstep(6, 14, length(i.world)), smoothstep(0.03, 0.09, fine));
+                    float off = 0.75 * max(smoothstep(6, 14, length(i.world)), smoothstep(0.03, 0.09, fine)); // never quite closed: fully it was a flat pale blob with no inner form at dusk (m0101)
                     float churned = lies * saturate((1 - i.colour.r) * 4); // red 0.75: water beaten by oars and hull, thick with air, white for half its life
                     float gone = lerp(0.48 + 0.36 * age - 0.3 * off, lerp(0.47 + 0.4 * pow(age, 0.75), 0.42 + 0.45 * age * age, churned) + 0.25 * (1 - rim), lies);
                     a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.65 * smoothstep(0.4, 1, rim) * (1 - off), 0.75, lies); // a sheet is white only where it tears
@@ -84,7 +85,12 @@ Shader "WildCamping/Spray"
                 float dim = clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); // Day.cs raises the sky's light by night (Swarm.shader)
                 // Foam is grey-white and scatters the sun all ways, less of it when the sun is low. The probe comes without Day's raise, which the lake and its own foam get:
                 // left out, foam was darker than the water at dusk and by night; with all of it as bright as the foam on the shore, so by night it gets the root of SkyShare.
-                if (_Foam > 0) return float4((0.45 + 0.25 * grain) * (sky * _IndirectDiffuseLightingMultiplier * sqrt(dim) + _SunLight.rgb * _SprayLit * (0.25 + 0.5 * saturate(_SunWay.y) + 0.3 * pow(ahead, 4))) * GetCurrentExposureMultiplier() * (a + 0.4 * veil * (1 - a)), max(a, veil));
+                // And the light round it: the fire's and the lantern's, warm, as the stones beside it take it (by the lantern at 22.5 it stayed grey while they were warm, m0101).
+                float3 toFire = i.world - GetCameraRelativePositionWS(_Hearth.xyz), toLamp = i.world - GetCameraRelativePositionWS(_Lantern.xyz), toFlame = i.world - GetCameraRelativePositionWS(_LanternFlame.xyz);
+                float3 near = _HearthTint.rgb * _Hearth.w / (dot(toFire, toFire) + 0.5) * 0.05
+                    + float3(1, 0.62, 0.32) * (_Lantern.w > 0 ? (_Lantern.w / max(dot(toLamp, toLamp), 0.3) + 2.3 * _LanternFlame.w / max(dot(toFlame, toFlame), 0.3)) * 0.02 : 0);
+                // dim to the power 0.75, not the root: at dusk it was brighter than anything round it, pebbles included (m0101).
+                if (_Foam > 0) return float4((0.45 + 0.25 * grain) * (sky * _IndirectDiffuseLightingMultiplier * pow(dim, 0.75) + _SunLight.rgb * _SprayLit * (0.25 + 0.5 * saturate(_SunWay.y) + 0.3 * pow(ahead, 4)) + near) * GetCurrentExposureMultiplier() * (a + 0.4 * veil * (1 - a)), max(a, veil));
                 // A clear drop lets most of the sun through and flashes when it lies between eye and sun.
                 float3 sun = _SunLight.rgb * _SprayLit * (0.12 + 1.4 * pow(ahead, 8));
                 float3 body = float3(0.75, 0.82, 0.85);

@@ -5,6 +5,7 @@ using UnityEngine;
 
 public static partial class HandsCheck
 {
+    static bool ProbeOnly = true; // the probe alone while it is not yet known why the fish is not seen from the bank
     /// `Flank`: a hooked fish under the water turning, from the player's eye, aimed at its drawn body. First one probe frame at clear noon, 3 m off and 0.3 m down.
     /// Then strips of 0.1 s round one turn, each frame drawn three ways: without the flank's glint, at 0.5 and at 0.7 (Angler.FlankGleam): the player's full view,
     /// and a crop round the fish. Clear noon at 3 m and 6 m, overcast, dusk, night by the lantern; a 0.4 kg crucian and a 2 kg trout. -> Logs/hands/<n>/flank-*.jpg.
@@ -50,7 +51,15 @@ public static partial class HandsCheck
         // And from a metre over it, looking down: is it drawn at all?
         Near(At(), null, 40); var look = cam.transform.rotation; var from = cam.transform.position;
         Shot(At() + Vector3.up * 1.2f + Vector3.back * 0.3f, At(), 40); Crop();
-        panels.AddRange(crops); crops.Clear(); Columns = 3; Sheet("flank-probe"); Columns = 4;
+        // The same from the bank with the lake's surface left out, and with the fish a plain red: is it there, under the water, and what hides it?
+        var lakes = Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsSortMode.None).Where(w => w.enabled).ToArray();
+        Debug.Log($"FLANK probe water surfaces: {string.Join(", ", lakes.Select(w => w.name + " absorb " + w.absorptionDistance.ToString("0.0") + " m, refraction " + w.maxRefractionDistance.ToString("0.00") + " m"))}; fish skins: {string.Join(", ", fish.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Where(m => m).Select(m => m.shader.name + " q" + m.renderQueue).Distinct())}");
+        Aim(); Seen(); Crop();
+        foreach (var r in lakes) r.enabled = false;
+        Aim(); Seen(); Crop();
+        foreach (var r in lakes) r.enabled = true;
+        panels.AddRange(crops); crops.Clear(); Columns = 5; Sheet("flank-probe"); Columns = 4;
+        if (ProbeOnly) { (Wide, High, Columns) = was; return; }
         Free();
 
         var fishes = new[] { ("붕어", 0.4f, 5f), ("무지개송어", 2f, 14f) };

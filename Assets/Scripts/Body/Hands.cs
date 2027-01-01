@@ -166,13 +166,13 @@ public class Hands : MonoBehaviour
         hauled = Mathf.Lerp(hauled, Mathf.InverseLerp(0.5f, 8, angler.Sim.Tension), 1 - Mathf.Exp(-dt / 0.25f)); // 8 N: the drag
         fought = Mathf.MoveTowards(fought, angler.Sim.Fish == FishState.Hooked && angler.Way != Tackle.Fly ? 1 : 0, dt / 0.5f);
         var turned = rod.InverseTransformPoint(angler.Knob.position);
-        idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || job == Job.Butt || job == Job.Crank && crossed < 1 || angler.Sim.Fish == FishState.Hooked ? 0 : idle + dt;
+        idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || job == Job.Butt || job == Job.Crank && crossed < 1 || angler.Sim.Fish == FishState.Hooked || angler.LineOut ? 0 : idle + dt; // with the line out it waits on the handle, as filmed (xbeaWxipvXg 45.4 s): from below the view it came half a second after the strike, an open claw in the air
         knobAt = turned;
         // An angler who only holds the fish takes the hand off the handle; to wind, and while the rod goes up, it is on it.
         rises = Mathf.Lerp(rises, dt > 0 ? (rod.forward.y - pitch) / dt : 0, 1 - Mathf.Exp(-dt / 0.1f));
         pitch = rod.forward.y;
-        unwound = angler.Reel || rises > 0.12f || job != Job.Crank || crossed < 1 ? 0 : unwound + dt;
-        parted = Mathf.MoveTowards(parted, unwound > 0.6f && angler.Way != Tackle.Fly ? 1 : 0, dt / (unwound > 0 ? 0.55f : 0.22f));
+        unwound = angler.Reel || rises > 0.12f || job != Job.Crank || crossed < 1 || angler.Sim.Fish != FishState.Hooked ? 0 : unwound + dt;
+        parted = Mathf.MoveTowards(parted, unwound > 2.5f && angler.Way != Tackle.Fly ? 1 : 0, dt / (unwound > 0 ? 0.55f : 0.22f));
         var other = camper ? camper.Held[0] : null; // the anchor, with the rod in the right hand
         var want = other != null ? Job.Held : angler.Lowered > 0 || angler.Exchanging || angler.Kneeling && angler.Opened > 0.9f && !angler.Lingers ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.LeftToFish) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.LeftToFish ? Job.Water : angler.Loading || job == Job.Butt && angler.Followed < angler.Reaches ? Job.Butt : angler.Way == Tackle.Fly && (angler.Sim.Fish != FishState.Hooked || angler.Gripping > 0.5f) ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
         // Both casts in the motion capture (CMU 79_35) agree: both hands stay on the rod while it swings through, stops and sinks, a second and more; then one goes to wind.

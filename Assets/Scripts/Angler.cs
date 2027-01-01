@@ -2093,12 +2093,31 @@ public partial class Angler : MonoBehaviour
             shakeIn = 0.22f;
             rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
         }
-        // Under the sky's mirror a turn near the top stirs the surface: a swirl of rings over it, a little larger than life.
-        if (under is > 0.02f and < 0.7f && fish.Flash > 0.55f && (swirlIn -= dt) < 0)
+        // What the surface shows of a hooked fish, where the sky's mirror helps instead of hiding it (from the bank a fish 6 m off is seen by these alone):
+        // a little larger than life, and larger further off, where rings of their true size are finer than a pixel. Only the existing rings and V, no new draw.
+        float farther = Mathf.Clamp01((Flat(Sim.FishPosition - eye.position).magnitude - 3) / 7);
+        // A turn near the top stirs it: a swirl of rings over it.
+        if (under is > 0.02f and < 0.8f && fish.Flash > 0.35f && (swirlIn -= dt) < 0)
         {
-            swirlIn = Random.Range(0.5f, 1.1f);
-            rings.Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 0.35f + fish.Length, Mathf.Lerp(0.6f, 0.25f, under / 0.7f));
+            swirlIn = Random.Range(0.45f, 0.9f);
+            rings.Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), (0.45f + fish.Length) * (1 + 0.8f * farther), Mathf.Lerp(0.7f, 0.3f, under / 0.8f));
         }
+        // The float drawn along and under: rings where it goes, one each time it dips under or bobs back.
+        var drawn = Sim.FloatPosition; var dragged = drawn - floatWas; dragged.y = 0;
+        bool dipped = drawn.y < waterAt - 0.03f;
+        if (Way == Tackle.Float && (dragged.magnitude / dt > 0.15f || dipped != floatDipped) && (floatIn -= dt) < 0)
+        {
+            floatIn = Random.Range(0.25f, 0.45f);
+            rings.Drop(new Vector3(drawn.x, waterAt, drawn.z), (0.3f + (dipped != floatDipped ? 0.3f : 0)) * (1 + 0.8f * farther), dipped != floatDipped ? 0.6f : 0.3f);
+        }
+        (floatWas, floatDipped) = (drawn, dipped);
+        // Running shallow it pushes up a bulge and a V behind it, as a wild one passing does (Signs).
+        if (under < 0.35f && fast > 0.3f)
+        {
+            rings.Wake(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), swim / fast, (0.5f + fish.Length) * (1 + 0.5f * farther), 0.025f * Mathf.Clamp01(fast) * (1 - Mathf.Max(0, under) / 0.35f));
+            waking = true;
+        }
+        else if (waking) { rings.Wake(default, Vector3.forward, 1, 0); waking = false; }
         bool top = AtTop > 0.9f;
         if (top && (slapIn -= dt) < 0)
         {
@@ -2141,7 +2160,11 @@ public partial class Angler : MonoBehaviour
         Shader.SetGlobalVector(ShadeWayId, new Vector4(way.x, way.y, 0.35f * fish.Length + 0.03f, 0));
         shading = true;
     }
-    void Unshade() { if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false; }
+    void Unshade()
+    {
+        if (waking && life) { life.Get<global::Rings>().Wake(default, Vector3.forward, 1, 0); waking = false; }
+        if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false;
+    }
     /// How dark the shadow is at most (a clear noon, just under the surface).
     public static float ShadeStrength = 0.7f; // with 0.6 and the fish's own size it was found in a crop, not in the whole view (Logs/hands/20)
 
@@ -2248,7 +2271,9 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn;
+    Vector3 floatWas;
+    bool floatDipped, waking;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

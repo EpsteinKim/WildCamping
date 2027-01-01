@@ -5,6 +5,20 @@ public static partial class WalkCheck
     /// Things made at the bench: the work at three moments, the thing held up, and where one looks right after. Tools/unity.sh WalkCheck.Results "WALKED"
     public static void Results() => Results(12, Gear.Thing.Trap, Gear.Thing.Window, Gear.Thing.Plumb, Gear.Thing.Lantern, Gear.Thing.Reel, Gear.Thing.Bowlamp, Gear.Thing.Bowlamp, Gear.Thing.Cradle, Gear.Thing.Smoker);
     public static void ResultsOfWood() => Results(12, Gear.Thing.Bowlamp, Gear.Thing.Bowlamp, Gear.Thing.Cradle, Gear.Thing.Smoker);
+    /// The smoker lashed turn by turn, then the rest, the crook, the bell and the wall. Tools/unity.sh WalkCheck.Sticks "WALKED"
+    public static void Sticks()
+    {
+        Ready(12, 2); (W, H) = (960, 540);
+        var making = Handy();
+        foreach (var thing in new[] { Gear.Thing.Smoker, Gear.Thing.Wall, Gear.Thing.Rest, Gear.Thing.Crook, Gear.Thing.Bell })
+        {
+            Begun(making, thing, out _);
+            Play(1.5f);
+            for (int i = 0; i < (thing == Gear.Thing.Smoker ? 10 : 3); i++) { Play(thing == Gear.Thing.Smoker ? 0.15f : 2.1f); Shot($"{thing}-work-{i:00}"); }
+            Ended(making, $"{thing}");
+        }
+        Gear.Restore(null); Close();
+    }
     static void Results(float hour, params Gear.Thing[] things)
     {
         Ready(hour, 2); (W, H) = (1280, 720);
@@ -31,7 +45,7 @@ public static partial class WalkCheck
         for (int i = 0; i < 100 && making.Busy; i++) Play(0.1f);
         Play(1); Shot($"{name}-4");
         Debug.Log($"WALK made {name}: {line}");
-        foreach (var place in new[] { Goals.Smoker, Goals.Cradle, Goals.Pole })
+        foreach (var place in new[] { Goals.Smoker, Goals.Cradle, Goals.Pole, Goals.Crook, Goals.LogWall, Goals.Bell })
             if (Of(guide, "called") as string == place && guide.Where(place) is { } at) { Look(at); Play(1); Shot($"{name}-5"); Debug.Log($"WALK {place} {(at - player.transform.position).magnitude:0.0} m off"); }
         Play(6);
     }
@@ -39,6 +53,8 @@ public static partial class WalkCheck
     /// The trap woven, a picture every 0.45 s. Tools/unity.sh WalkCheck.Woven "WALKED"
     public static void Woven() => Woven(12);
     public static void WovenAtNight() => Woven(22);
+    /// Only how the lantern hangs from its stick, and the bell.
+    public static void CrookAndBell() => Results(12, Gear.Thing.Crook, Gear.Thing.Bell);
     static void Woven(float hour)
     {
         Ready(hour, 2); (W, H) = (960, 540);

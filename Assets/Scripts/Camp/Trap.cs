@@ -312,7 +312,9 @@ public class Trap : Chore
     {
         foreach (var r in look.GetComponentsInChildren<MeshRenderer>(true)) if (r.name.Contains("LOD")) if (held) Bounce.On(r); else Bounce.Off(r);
     }
-    const float Woven = 2.2f; // s
+    public const float Woven = 2.2f; // s
+    /// While its like is still in the hands (Weaving).
+    public void Aside(bool held) { if (look && s.where == 0) look.gameObject.SetActive(!held && Gear.Level(Gear.Thing.Trap) > 0); }
     public Vector3 At => look ? look.position : camper.fire.transform.position;
 
     void Lift()

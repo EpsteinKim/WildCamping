@@ -105,26 +105,37 @@ public class Rests : Chore
         foreach (var p in planted)
         {
             if (bells.Exists(b => b.rest == p)) continue;
-            var arm = new GameObject("Bell twig").transform;
-            arm.SetParent(p, false);
-            arm.localPosition = new Vector3(0, -0.1f, 0);
-            var angler = GetComponent<Angler>();
-            if (!brass) { (brass, wood, cord) = (angler.Stained(new Color(0.78f, 0.57f, 0.24f), 0.72f), angler.Stained(new Color(0.36f, 0.26f, 0.17f), 0.15f), angler.Stained(new Color(0.55f, 0.46f, 0.33f), 0.1f)); brass.SetFloat("_Metallic", 1); }
-            Angler.Small("Twig", Tube.Along(new[] { new Vector3(0.012f, -0.012f, 0), new Vector3(0.04f, 0.008f, 0.004f), new Vector3(0.085f, 0.022f, 0) }, _ => 0.0042f, 7), wood, arm);
-            Angler.Small("Cord", Tube.Along(new[] { new Vector3(0, -0.012f, 0), new Vector3(0, -0.002f, 0), new Vector3(0, 0.008f, 0) }, k => k is > 0.4f and < 0.6f ? 0.0145f : 0.0135f, 10), cord, arm);
-            var bell = new GameObject("Bell").transform;
-            bell.SetParent(arm, false);
-            bell.localPosition = new Vector3(0.082f, 0.018f, 0);
-            Angler.Small("Loop", Tube.Along(new[] { Vector3.zero, new Vector3(0, -0.012f, 0) }, _ => 0.0008f, 5), brass, bell);
-            float[] at = { 0, 0.05f, 0.25f, 0.55f, 0.8f, 1 }, wide = { 0.003f, 0.0065f, 0.0082f, 0.009f, 0.0108f, 0.0135f }; // the outline of a small cast bell, from its crown down
-            Angler.Small("Brass", Tube.Along(System.Array.ConvertAll(at, a => new Vector3(0, -0.012f - 0.022f * a, 0)), k => { int i = Mathf.Min((int)(k * 5), 4); return Mathf.Lerp(wide[i], wide[i + 1], k * 5 - i); }, 14), brass, bell);
-            Angler.Small("Clapper", Tube.Along(new[] { new Vector3(0, -0.033f, 0), new Vector3(0, -0.039f, 0) }, _ => 0.003f, 7), brass, bell);
-            bells.Add((p, bell));
+            bells.Add((p, Bell(p)));
         }
         swing = Mathf.MoveTowards(swing, Rings > 1 ? 32 : Rings > 0 ? 12 : 0, dt * 40);
         since += dt;
         foreach (var (rest, bell) in bells) bell.rotation = Quaternion.Euler(0, rest.eulerAngles.y, rest == Used ? swing * Mathf.Sin(since * 17) : 0); // it hangs plumb from a stick that leans
     }
+
+    /// The twig with its bell, as it is bound to a rest; also in the hands that make it (Making). Returns the bell.
+    public Transform Bell(Transform on)
+    {
+        var arm = new GameObject("Bell twig").transform;
+        arm.SetParent(on, false);
+        arm.localPosition = new Vector3(0, -0.1f, 0);
+        var angler = GetComponent<Angler>();
+        if (!brass) { (brass, wood, cord) = (angler.Stained(new Color(0.78f, 0.57f, 0.24f), 0.72f), angler.Stained(new Color(0.36f, 0.26f, 0.17f), 0.15f), angler.Stained(new Color(0.55f, 0.46f, 0.33f), 0.1f)); brass.SetFloat("_Metallic", 1); }
+        Angler.Small("Twig", Tube.Along(System.Array.ConvertAll(new[] { 0, 0.12f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1 }, k => new Vector3(Mathf.Lerp(0.012f, 0.085f, k), -0.012f + 0.034f * Mathf.Sin(k * 1.5f), 0.003f * Mathf.Sin(k * 5))), k => 0.0046f - 0.0014f * k + 0.0005f * Mathf.Sin(k * 19), 8), wood, arm);
+        var bound = new Vector3[33]; // four turns of cord over the twig, from which the bell hangs
+        for (int i = 0; i < bound.Length; i++) { float a = i * Mathf.PI / 4; bound[i] = new Vector3(0.0785f + 0.0002f * i, 0.0215f + 0.0042f * Mathf.Cos(a), 0.0042f * Mathf.Sin(a)); }
+        Angler.Small("Binding", Tube.Along(bound, _ => 0.0008f, 5), cord, arm);
+        Angler.Small("Cord", Tube.Along(new[] { new Vector3(0, -0.012f, 0), new Vector3(0, -0.002f, 0), new Vector3(0, 0.008f, 0) }, k => k is > 0.4f and < 0.6f ? 0.0145f : 0.0135f, 10), cord, arm);
+        var bell = new GameObject("Bell").transform;
+        bell.SetParent(arm, false);
+        bell.localPosition = new Vector3(0.082f, 0.018f, 0);
+        Angler.Small("Loop", Tube.Along(new[] { Vector3.zero, new Vector3(0, -0.012f, 0) }, _ => 0.0008f, 5), brass, bell);
+        float[] at = { 0, 0.05f, 0.25f, 0.55f, 0.8f, 1 }, wide = { 0.003f, 0.0065f, 0.0082f, 0.009f, 0.0108f, 0.0135f }; // the outline of a small cast bell, from its crown down
+        Angler.Small("Brass", Tube.Along(System.Array.ConvertAll(at, a => new Vector3(0, -0.012f - 0.022f * a, 0)), k => { int i = Mathf.Min((int)(k * 5), 4); return Mathf.Lerp(wide[i], wide[i + 1], k * 5 - i); }, 14), brass, bell);
+        Angler.Small("Clapper", Tube.Along(new[] { new Vector3(0, -0.033f, 0), new Vector3(0, -0.039f, 0) }, _ => 0.003f, 7), brass, bell);
+        return bell;
+    }
+    /// The nearest one of one's own that stands, for the guide to lead to its bell.
+    public Vector3? Standing(Vector3 from) => planted.Count == 0 ? null : planted.OrderBy(p => (p.position - from).sqrMagnitude).First().position;
 
     public override void Tick(float dt, Press press)
     {

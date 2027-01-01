@@ -558,13 +558,13 @@ public partial class Angler : MonoBehaviour
         Stooping(dt);
         if (Sim.Fish == FishState.Landed && !Kneeling)
         {
-            bool near = lift > 0.7f && Bank(out bank);
+            bool near = lift > 0.7f && !(aboard && lift < 1) && Bank(out bank);
             bool spared = Who.spared;
             if (lift > 0.5f) Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 오른쪽 버튼으로 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && (letGo || spared && pressed)) Kneel();
             if (spared) pressed = false;
             // Kept before the hands have it, it waits for them: taken at once it came by itself, out of the net through the mesh.
-            if (toKeep |= pressed) pressed = lift >= Clear;
+            if (toKeep |= pressed) pressed = lift >= (aboard ? 1 : Clear); // from over the side the body comes back first
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && CameDown && Sim.Fish == FishState.None) thrown = splashed = deep = cameDown = false;

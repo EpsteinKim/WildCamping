@@ -204,6 +204,13 @@ public class Bounce : MonoBehaviour
         var level = Vector3.Slerp(from, (Vector3.ProjectOnPlane(from, Vector3.up).normalized + Vector3.down * 0.15f).normalized, reds);
         warm.AddAmbientLight(thrown * Mathf.Lerp(0.05f, 0.015f, reds));
         warm.AddDirectionalLight(level, thrown * Mathf.Lerp(0.1f, 0.11f, reds), 0.5f);
+        // Pebbles by a lantern that stands throw back a quarter of what falls on them. Skin is pale enough with the little above; the dark cloth, turned from the lamp, was a black shape.
+        var clothes = warm;
+        if (!hearth && lamp == Color.black)
+        {
+            clothes.AddAmbientLight(thrown * 0.06f);
+            clothes.AddDirectionalLight(level, thrown * 0.25f, 0.5f);
+        }
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         // The picture keeps a thing's own colour in 8 bits. Turned down to 0.04 skin had so few steps left that it came out in yellow patches: before the hearth it keeps 0.15, and lets as much less of the fire through.
         // What of the fire falls on the backs from above is more by as much, and what comes back from the player half.
@@ -240,7 +247,7 @@ public class Bounce : MonoBehaviour
             own += moonback * (here * (r.name == "skin" ? 0.5f : 1));
             if (r.name == "skin") { keeps *= wan; own *= wan; keeps *= sunken; }
             if (arm || Within(r)) own = Hearthlit(own, hearthside * here) + firelit * here; // not the fish and flies far off
-            own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
+            own = (own + near + (cloth.Contains(r) ? clothes : warm) * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets, arm || fish ? 0 : hearthside);
         }

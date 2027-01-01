@@ -1,47 +1,92 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using UnityEngine;
 
 public static partial class HandsCheck
 {
-    /// `Flank`: a hooked fish under the water turning, from the player's eye: each frame drawn with the flank's glint (Angler.Flashes) and without it, as a strip
-    /// of 0.1 s round one turn. Clear noon at 3 m and at 6 m, overcast noon, dusk; a 0.4 kg crucian and a 2 kg trout. HANDS Flank -> Logs/hands/<n>/flank-*.jpg.
+    /// `Flank`: a hooked fish under the water turning, from the player's eye, aimed at its drawn body. First one probe frame at clear noon, 3 m off and 0.3 m down.
+    /// Then strips of 0.1 s round one turn, each frame drawn three ways: without the flank's glint, at 0.5 and at 0.7 (Angler.FlankGleam): the player's full view,
+    /// and a crop round the fish. Clear noon at 3 m and 6 m, overcast, dusk, night by the lantern; a 0.4 kg crucian and a 2 kg trout. -> Logs/hands/<n>/flank-*.jpg.
     static void Flank() => Run(() =>
     {
         var was = (Wide, High, Columns);
-        (Wide, High, Columns) = (480, 300, 6);
+        (Wide, High, Columns) = (480, 300, 4);
+        var lantern = player.GetComponent<Lantern>();
+        Renderer Body(Fish f) => f.GetComponentsInChildren<Renderer>(true).Where(r => r is SkinnedMeshRenderer or MeshRenderer).OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
+        Fish fish = null;
+        Vector3 At() => Body(fish) is { } r ? r.bounds.center : fish.transform.position;
+        void Aim() => cam.transform.rotation = Quaternion.LookRotation(At() - cam.transform.position);
+        void Sky(double hour, float cloud)
+        {
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            Weather.Now = new Weather.Sky { Cloud = cloud, Wind = 1 }; // after Day.Show, which sets the weather of the hour
+        }
+        string Told() { var r = Body(fish); var v = angler.Veiled; return $"sun {Weather.Now.Sun:0.00}, sun up {Object.FindAnyObjectByType<Wildlife>().Sunward.y:0.00}, body {(r ? r.name : "none")} on {(r && r.enabled && r.gameObject.activeInHierarchy)} {(r ? (r.bounds.center - cam.transform.position).magnitude : 0):0.0} m, flash {fish.Flash:0.00}, hidden {v.hidden:0.00}, glint {v.flank:0.00}"; }
+        // A crop round the fish, twice as large, out of the last panel.
+        var crops = new List<Texture2D>();
+        void Crop()
+        {
+            var full = panels[^1];
+            (cam.targetTexture, cam.fieldOfView) = (rt, 60);
+            var p = cam.WorldToScreenPoint(At()); cam.targetTexture = null;
+            int w = 160, h = 100, x = Mathf.Clamp((int)p.x - w / 2, 0, Wide - w), y = Mathf.Clamp((int)p.y - h / 2, 0, High - h);
+            var c = new Texture2D(Wide, High, TextureFormat.RGB24, false) { hideFlags = HideFlags.HideAndDontSave };
+            var src = full.GetPixels(x, y, w, h); var dst = new Color[Wide * High];
+            for (int j = 0; j < High; j++) for (int i = 0; i < Wide; i++) dst[j * Wide + i] = src[Mathf.Min(h - 1, j * h / High) * w + Mathf.Min(w - 1, i * w / Wide)];
+            c.SetPixels(dst); c.Apply(); crops.Add(c);
+        }
+        void Pose(string kind, float kg, float strength, float far, float deep)
+        {
+            Hooked(kg, far, 0.8f, strength, kind);
+            fish = Of<Fish>(angler, "fish");
+            var at = angler.Sim.FishPosition; at.y = Of<float>(angler, "waterAt") - deep; typeof(FishingSim).GetProperty("FishPosition").SetValue(angler.Sim, at);
+        }
+        void Free() { typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.None); Step(0.2f); }
+
+        // The probe: one frame, aimed.
+        Sky(12, 0); Pose("붕어", 0.4f, 5, 3, 0.3f); Step(0.3f); Aim(); Seen(); Crop();
+        Debug.Log($"FLANK probe noon 3 m 0.3 m deep: {Told()}");
+        panels.AddRange(crops); crops.Clear(); Columns = 2; Sheet("flank-probe"); Columns = 4;
+        Free();
+
         var fishes = new[] { ("붕어", 0.4f, 5f), ("무지개송어", 2f, 14f) };
-        var skies = new[] { ("noon-3m", 12.0, 0f, 3f), ("noon-6m", 12.0, 0f, 6f), ("overcast-6m", 12.0, 1f, 6f), ("dusk-6m", 20.2, 0f, 6f) };
+        var skies = new[] { ("noon-3m", 12.0, 0f, 3f, false), ("noon-6m", 12.0, 0f, 6f, false), ("overcast-6m", 12.0, 1f, 6f, false), ("dusk-6m", 20.2, 0f, 6f, false), ("night-lamp-4m", 23.5, 0f, 4f, true) };
         foreach (var (kind, kg, strength) in fishes)
-            foreach (var (tag, hour, cloud, far) in skies)
+            foreach (var (tag, hour, cloud, far, lamp) in skies)
             {
-                Weather.Now = new Weather.Sky { Cloud = cloud, Wind = 1 };
-                Object.FindAnyObjectByType<Day>().Show(hour);
-                Hooked(kg, far, 0.8f, strength, kind);
-                var fish = Of<Fish>(angler, "fish");
-                void Aim() { var d = fish.transform.position - cam.transform.position; cam.transform.rotation = Quaternion.LookRotation(d); }
-                // Until it begins to turn: its flash rising past 0.3, within six seconds.
-                float waited = 0, most = 0;
+                Sky(hour, cloud);
+                if (lamp) { lantern.lantern.position = player.transform.position + player.transform.forward * 1.2f + Vector3.up * 0.1f; Call(lantern, "Light", true); }
+                Pose(kind, kg, strength, far, 0.45f);
+                float waited = 0;
                 for (; waited < 6 && fish.Flash < 0.3f; waited += Dt) Step(Dt);
-                var before = new List<Texture2D>();
+                var settled = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave }; panels.Add(settled); // so that Shot renders 6 frames, not the 20 of a first picture
+                var rows = new List<Texture2D>[3] { new(), new(), new() };
+                var cropRows = new List<Texture2D>[3] { new(), new(), new() };
                 string row = "";
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 4; i++)
                 {
                     Aim();
                     var v = angler.Veiled;
-                    Angler.Flashes = true; fish.Veil(v.hidden, v.murk, v.bottom, Mathf.Max(v.top, v.flank)); Shot(null, null, 60);
-                    fish.Veil(v.hidden, v.murk, v.bottom, v.top); Shot(null, null, 60);
-                    before.Add(panels[^1]); panels.RemoveAt(panels.Count - 1);
-                    row += $" [{i * 0.1f:0.0}s flash {fish.Flash:0.00} hidden {v.hidden:0.00} top {v.top:0.00} glint {v.flank:0.00} under {Of<float>(angler, "waterAt") - fish.transform.position.y:0.00} m]";
-                    most = Mathf.Max(most, v.flank);
-                    for (float t = 0; t < 0.1f - 1e-4f; t += Dt) Step(Dt);
+                    float glint = v.flank / Mathf.Max(Angler.FlankGleam, 1e-3f); // the same turn at another strength
+                    float[] strengths = { 0, 0.5f, 0.7f };
+                    for (int k = 0; k < 3; k++)
+                    {
+                        fish.Veil(v.hidden, v.murk, v.bottom, Mathf.Max(v.top, glint * strengths[k])); Shot(null, null, 60); Crop();
+                        rows[k].Add(panels[^1]); panels.RemoveAt(panels.Count - 1); cropRows[k].Add(crops[^1]); crops.RemoveAt(crops.Count - 1);
+                    }
+                    row += $" [{i * 0.1f:0.0}s {Told()}]";
+                    for (float t = 0; t < 0.1f - 1e-4f; t += Dt) { Step(Dt); if (cloud > 0) Weather.Now = new Weather.Sky { Cloud = cloud, Wind = 1 }; }
                 }
-                panels.AddRange(before); // the upper row with the glint, the lower without
-                Debug.Log($"FLANK {kind} {kg} kg {tag}: waited {waited:0.0} s for a turn, largest glint {most:0.00}:{row}");
-                Sheet($"flank-{(kg < 1 ? "small" : "big")}-{tag}");
-                typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.None); // off the hook, for the next
-                Step(0.2f);
+                Debug.Log($"FLANK {kind} {kg} kg {tag}: waited {waited:0.0} s:{row}");
+                panels.Remove(settled); Object.DestroyImmediate(settled);
+                foreach (var r in rows) panels.AddRange(r);
+                Sheet($"flank-{(kg < 1 ? "small" : "big")}-{tag}"); // rows: none, 0.5, 0.7
+                foreach (var r in cropRows) panels.AddRange(r);
+                Sheet($"flank-{(kg < 1 ? "small" : "big")}-{tag}-close");
+                if (lamp) Call(lantern, "Light", false);
+                Free();
             }
-        Angler.Flashes = true;
         (Wide, High, Columns) = was;
     });
 }

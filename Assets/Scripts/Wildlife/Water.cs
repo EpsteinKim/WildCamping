@@ -125,7 +125,8 @@ public class Rings : Creature
     float judged;
 
     /// Drops thrown up from `at`, more and higher with `heft` (see Heft). From 4 drops on it is something breaking the surface: torn sheets thrown up for a moment and lace left on the water, and above heft 0.8 a crown of drops round it.
-    public void Spray(Vector3 at, int drops, float heft = 1)
+    /// `sheets` x `sheetLife` x `rise`: how large the torn sheets are, how long they last and how high they go, for the one as filmed (CF79Frposak) and the checks; 1 as before.
+    public void Spray(Vector3 at, int drops, float heft = 1, float sheetSize = 1, float sheetLife = 1, float rise = 1)
     {
         spray.transform.position = at;
         Light(at);
@@ -156,8 +157,8 @@ public class Rings : Creature
                 sheets.Emit(new ParticleSystem.EmitParams
                 {
                     position = at + along * Vector3.forward * (Random.Range(-0.2f, 0.2f) * lift * loose) + side * (0.04f * lift),
-                    velocity = side * (Random.Range(0.2f, 0.8f) * lift * loose) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift),
-                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift * more, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift * tall, startColor = Kind(false)
+                    velocity = side * (Random.Range(0.2f, 0.8f) * lift * loose) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift * rise),
+                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift * more * sheetSize, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift * tall * sheetLife, startColor = Kind(false)
                 }, 1);
             }
         if (heft < 0.8f) return;
@@ -168,6 +169,57 @@ public class Rings : Creature
             var out_ = Quaternion.Euler(0, 360f * i / ring + Random.Range(-8f, 8f), 0) * Vector3.forward;
             e.position = at + out_ * 0.08f * heft;
             e.velocity = out_ * Random.Range(0.6f, 1.1f) * lift + Vector3.up * Random.Range(1.3f, 2.1f) * lift;
+            spray.Emit(e, 1);
+        }
+    }
+
+    ParticleSystem low;
+    /// The white a small fish throws turning hard at the top, as filmed (CF79Frposak 144 to 145 s): not a tall puff but a few narrow torn sheets along the body's line,
+    /// each wider than high, thrown low and out to both sides, falling back by gravity within a third of a second; single drops beyond their edge; lace left
+    /// lying. `wide` and `high` the whole, in metres, at its highest. One system more beside Sheets (same material, 16 cards at most), made at the first.
+    public void Sheet(Vector3 at, float wide, float high, int cards, int drops, float lace = 1)
+    {
+        if (!sheets) return;
+        if (!low)
+        {
+            low = Object.Instantiate(sheets, sheets.transform.parent);
+            low.name = "Low sheets";
+            var m = low.main; (m.maxParticles, m.startSize3D, m.gravityModifier) = (32, true, 1); // a hooked fish and two wild ones at once, none taking the others' cards
+            var look = low.GetComponent<ParticleSystemRenderer>(); look.renderMode = ParticleSystemRenderMode.Billboard; // wide and low, not drawn out along the flight
+            var grow = low.sizeOverLifetime; grow.enabled = true; grow.separateAxes = true;
+            (grow.x, grow.y) = (new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.7f, 1, 1.5f)), new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(0.35f, 1), new Keyframe(1, 0.6f))));
+        }
+        spray.transform.position = at;
+        judged = 0; Light(at); // a new spot: asked once a second, it could still say shade from the last one
+        // Far off, as Spray's sheets: larger and a little longer, or past 15 m a splash is finer than a pixel (10 m 1, 24 m 3 times).
+        float tall = Mathf.Clamp(1 + (Flat(at, w.Feet) - 10) / 7, 1, 3);
+        (wide, high) = (wide * Mathf.Pow(tall, 0.75f), high * tall); // the height most: from low down a flat white 30 m off was a thread (r0101), and it is what tells where to cast
+        var along = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
+        var aside = Vector3.Cross(along, Vector3.up);
+        // Under it from the first moment a churned patch lying on the water, breaking up over one and a half to two seconds: what the eye finds (as filmed,
+        // the white is one body near a metre across round the fish); the sheets are its first third of a second.
+        Lace(at, wide * 1.5f, Random.Range(1.5f, 2f) * lace, Vector3.zero, true);
+        for (int i = 0; i < 2; i++) Lace(at + along * Random.Range(-0.35f, 0.35f) * wide, wide * Random.Range(0.5f, 0.8f), Random.Range(1.2f, 1.7f) * lace, Vector3.zero, true);
+        float up = Mathf.Sqrt(2 * 9.81f * high * 0.12f); // the card itself grows upward: thrown higher, its foot left the water and the white hung over its own foam like a small cloud (w0106)
+        for (int i = 0; i < cards; i++)
+        {
+            // Close together and overlapping, one ragged body; each standing on the water, not half in it (at noon the waves before them hid five of six, w0105).
+            float u = cards > 1 ? i / (cards - 1f) - 0.5f : 0, out_ = (i % 2 == 0 ? 1 : -1) * Random.Range(0.15f, 0.4f);
+            float h = high * Random.Range(0.55f, 0.75f), w = wide / Mathf.Max(1, cards * 0.4f) * Random.Range(0.9f, 1.2f);
+            low.Emit(new ParticleSystem.EmitParams
+            {
+                position = at + along * (u * wide * 0.35f) + aside * (out_ * 0.03f) + Vector3.up * (h * 0.4f),
+                velocity = aside * out_ + along * (u * 0.3f) + Vector3.up * (up * Random.Range(0.75f, 1.05f)),
+                startSize3D = new Vector3(w, h, 1),
+                startLifetime = Random.Range(0.3f, 0.4f) * Mathf.Min(tall, 1.8f), startColor = Kind(false),
+            }, 1);
+        }
+        var e = new ParticleSystem.EmitParams();
+        for (int i = 0; i < drops; i++)
+        {
+            var out_ = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
+            e.position = at + out_ * wide * 0.45f + Vector3.up * 0.03f;
+            e.velocity = out_ * Random.Range(0.6f, 1.2f) + Vector3.up * Random.Range(1.3f, 2f);
             spray.Emit(e, 1);
         }
     }
@@ -201,16 +253,18 @@ public class Rings : Creature
         if (Random.value < 0.3f * size) Lace(at, Random.Range(0.06f, 0.14f) * Mathf.Max(size, 1), Random.Range(0.8f, 1.6f), way * (speed * 0.1f)); // left lying behind as a trail
     }
 
-    WaterDecal vee;
+    readonly WaterDecal[] vees = new WaterDecal[2]; // 0 a wild fish passing (Signs), 1 the hooked one (Angler): neither takes the other's
+    Texture2D veeShape;
     const float Vee = 5; // metres a side of the picture below, the fish at the middle of its front edge
     /// The V that a big fish just under the surface pushes up: a hump over its back, and on either side a few waves slanting away that die out behind it.
-    /// `size` 1 is the full picture, `high` the first crest in metres, 0 takes it away.
-    public void Wake(Vector3 head, Vector3 way, float size, float high)
+    /// `size` 1 is the full picture, `high` the first crest in metres, 0 takes it away. `which`: 0 a wild fish's, 1 the hooked one's; one picture for both.
+    public void Wake(Vector3 head, Vector3 way, float size, float high, int which = 0)
     {
+        var vee = vees[which];
         if (high <= 0) { if (vee) vee.gameObject.SetActive(false); return; }
-        if (!vee)
+        const int n = 256;
+        if (!veeShape)
         {
-            const int n = 256;
             var picture = new Texture2D(n, n, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Clamp };
             var h = new Color[n * n];
             for (int y = 0; y < n; y++)
@@ -224,10 +278,14 @@ public class Rings : Creature
                     h[y * n + x].r = Mathf.Max(arm * Mathf.Clamp01((behind + 0.2f) / 0.4f), hump) * edge;
                 }
             picture.SetPixels(h); picture.Apply(false, true);
-            vee = new GameObject("Wake of a fish").AddComponent<WaterDecal>();
+            veeShape = picture;
+        }
+        if (!vee)
+        {
+            vees[which] = vee = new GameObject(which == 0 ? "Wake of a fish" : "Wake of the hooked fish").AddComponent<WaterDecal>();
             vee.transform.SetParent(w.transform, false);
             vee.material = new Material(w.ring);
-            vee.material.SetTexture("_Deformation_Texture", picture);
+            vee.material.SetTexture("_Deformation_Texture", veeShape);
             vee.resolution = new Vector2Int(n, n);
         }
         vee.regionSize = Vector2.one * (Vee * size);

@@ -456,3 +456,19 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - For 0.3 to 0.5 s after the grip the left hand seemed laid behind the fish: the thumb was hidden. Until the fish tips over, the hand now stands nearer to the eye by 0.55 of half the fish's height and the fingers open by 15 degrees; the thumb keeps the direction of `Grips.Under` and lies across the flank one sees. Turning the hand round the fish instead only brought the sleeve before the view.
 - `ReceivesKinds` (float rod, 0.55, 1.2 and 1.4 kg): arms/landing-lamp/thumb-before-after.jpg, first row before, the others after.
 - Left: as it closes the fingers behind the fish are 8 to 19 mm inside it at 1.2 kg (5 to 15 before) and 13 to 24 mm in the carp; not seen from the eye. Once it lies all is as before.
+
+## The glass-bottomed box taken up and set down, 2027-01-01 (editor)
+- Before, the fists were fixed on the loops with the forearm from above: held before the chest the elbows had to stand over the hands, and the sleeves filled the corners. On the boards the hands did not even reach the loops. Now the fist turns in the loop (`Turns`), and `Peering.Place` says where the elbow lies: over the box on the boards, out and down before the chest, level over the water. `Hands` passes `HandHold.Elbow` on to `Turn`; only the box sets both.
+- The body bends to the box (`Bends`), gives 3 cm as the weight comes on, and straightens with it. The box goes out over the rail first and then down (`sinks`): on the old way it went through the wood. 2.9 s down, 2.2 s back (2.4 and 1.7 before). The loops stand 5 cm off the board instead of 4, for the fingers.
+- `WalkCheck.GlassLift` and `GlassLay` (one way a run: both together pass 12 GB): every 0.1 s. Pictures: arms/glassbox/.
+
+## The log from the pile and the first lump of resin, 2027-01-01 (editor)
+- Log (Camp/Stool.cs): the body did bend to it already, eyes from 1.65 down to 0.60 m. What was missing was the weight: the log rose in the very frame both hands had it. Now it stays for `Gives` (0.2 s) while the knees give 4.5 cm, and then both go up. 2.55 s instead of 2.35.
+- Resin (Camp/ResinPicking.cs): the two thumbs were the left and the right one. The left palm lay on the bark beside the lump, its thumb across the resin, tip to tip with the picking hand's. It lies 11 cm higher now, over the other hand, its thumb nearer to the forefinger. Where the bark is too uneven up there it stays at the old place. Which trunks have resin is unchanged.
+- `WalkCheck.LogLift` and `FirstLump`: every 0.1 s. Pictures: arms/log-resin/.
+
+### Letting go by the lantern at night, the first two seconds (2027-01-01)
+- Looked at every 0.1 s with the light followed as in play (`Bounce` once in 0.25 s), lantern on the stones 0.8 m to the left and 1.5 m ahead, and on the thwart of the boat: no jump, no glow, nothing changed in `Bounce`. Bank: the hands pass 20 to 30 cm from the lamp, 8 to 70 lux; the near side of the wrist is light gold for 0.3 s, no brighter than the pebbles by the lamp, then dims as it dips. Worst moment (0.5 s, 47 lux while `Bounce` still reckons with 8): forearm orange, not white. Boat: never over 3 lux; over the gunwale the hand is as pale as the cork for 0.2 s, then dims under water.
+- The check is not in the repo: arms/letgo-lamp/letgo-lamp-check.patch (`LetGoLamp`, `LetGoLampBoat`; at most 20 pictures a run at the bank).
+- Every 35th drawing in such a run came out black, whatever was in it; no NaN in the picture before post-processing. So far seen only in the editor's checks. Take the picture again. `SkyWait.Off` once the sky is settled: with it on Unity stood still at the bank 3 times in 3.
+- Log: the waiting hand comes from lower (`From` -0.4 m) and half closed (`HandHold.Curled` 0.6): from -0.26 m it came in large, fingers spread as if it waved. Same time.

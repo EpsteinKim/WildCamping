@@ -8,12 +8,13 @@ public class Peering : Chore
 {
     enum Act { None, Stow, Down, Look, Up }
 
-    const float Long = 2.4f, Back = 1.7f, Shuts = 0.8f, Opens = 0.9f; // s to take it up and put the face in, and to sit up again; shares of that at which the eyes shut and are under
+    const float Long = 2.9f, Back = 2.2f, Shuts = 0.8f, Opens = 0.9f; // s to take it up and put the face in, and to sit up again; shares of that at which the eyes shut and are under
     // m. As those of the east coast are: plain boards, wide at the water and narrow at the face, longer than wide. The heights in museums go from 15 to 48 cm.
     public const float Wide = 0.4f, High = 0.36f, Narrow = 0.66f; // Narrow: of the width, at the rim
+    const float Loop = 0.05f; // how far the cord of a loop stands off the board: room for fingers
     const float Deep = 0.33f, Board = 0.019f;
     const float Under = 0.3f, Out = 0.97f; // m: of the eyes below the lake's level, and from the middle of the boat
-    static readonly Vector3 Aboard = new(0.2f, -0.05f, 0.62f), Lap = new(0.16f, 0.5f, 0.42f); // where it stands on the boards, and on its way over the rail; the boat's space
+    static readonly Vector3 Aboard = new(0.2f, -0.05f, 0.62f), Lap = new(0.16f, 0.4f, 0.4f), Bends = new(0.1f, -0.06f, 0.3f); // where it stands on the boards, on its way over the rail, and how far the eyes go down to it with the body; the boat's space
     const float Steady = 2.2f; // s the eyes rest on a bed before it is written down
 
     Rower rower;
@@ -63,7 +64,8 @@ public class Peering : Chore
         box = Made(level, boat.transform);
         pane = box.Find("Glass").gameObject; pane.SetActive(!Below);
         holds = new[] { Hold(-1), Hold(1) };
-        HandHold Hold(int i) => new(box, new Vector3(i * (Wide / 2 + 0.036f) * Width(High * 0.72f), High * 0.72f, 0), Vector3.forward, new Vector3(i, 0.2f, 0), 0.009f) { Tucked = true };
+        HandHold Hold(int i) => new(box, new Vector3(i * (Wide / 2 + Loop) * Width(High * 0.72f), High * 0.72f - 0.012f, 0), Vector3.forward, new Vector3(i, 0.2f, 0), 0.0075f) { Turns = 150 }; // the fist turns in the loop: from above as it takes the box off the boards, from below and outside as it holds it before the chest
+        for (int i = 0; i < 2; i++) { var fist = holds[i].Pose(2 * i - 1); fist.Bend[0, 0] += 10; fist.Bend[0, 1] += 25; fist.Bend[0, 2] += 25; } // the thumb over the fingers: as round a stick it stood up beside the box
         Rest();
     }
 
@@ -106,7 +108,7 @@ public class Peering : Chore
         foreach (int i in new[] { -1, 1 })
         {
             var loop = new Vector3[17];
-            for (int k = 0; k < loop.Length; k++) { /* the sine of pi is a little under 0: its power was no number, and no loop was drawn */ float w = Mathf.PI * k / 16f; loop[k] = new Vector3(i * (x - 0.004f + 0.04f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(w)), 0.6f)), High * 0.72f - 0.012f * Mathf.Sin(w), 0.062f * Mathf.Cos(w)); }
+            for (int k = 0; k < loop.Length; k++) { /* the sine of pi is a little under 0: its power was no number, and no loop was drawn */ float w = Mathf.PI * k / 16f; loop[k] = new Vector3(i * (x - 0.004f + (Loop + 0.004f) * Mathf.Pow(Mathf.Max(0, Mathf.Sin(w)), 0.6f)), High * 0.72f - 0.012f * Mathf.Sin(w), 0.062f * Mathf.Cos(w)); }
             Part("Loop", Tube.Along(loop, k => k is < 0.03f or > 0.97f ? 0.011f : 0.0075f, 8), cord);
         }
         Material clear = null;
@@ -216,24 +218,31 @@ public class Peering : Chore
     void Place(float dt)
     {
         var hull = boat.transform;
-        float lifts = Ease(0.12f, 0.45f, a), over = Ease(0.42f, 0.8f, a), leans = Ease(0.56f, Shuts + 0.04f, a);
+        float lifts = Ease(0.2f, 0.5f, a), over = Ease(0.46f, 0.8f, a), leans = Ease(0.57f, Shuts + 0.04f, a), sinks = Ease(0.68f, 0.86f, a); // first out over the rail, then down: on a straight way it went through the wood
         // Down over the side with the eyes, until they look about for themselves.
         var beside = hull.TransformPoint(side * Out, 0, 0.12f);
         beside.y = boat.Sim.At.y;
-        if (act != Act.Look) walker.Toward(box.position - eye.position, 1 - Mathf.Exp(-9 * dt)); // the eyes go with the box
+        if (act != Act.Look) walker.Toward(box.position + Vector3.up * (0.6f * High * (1 - over)) - eye.position, 1 - Mathf.Exp(-9 * dt)); // the eyes go with the box
         else walker.Pitch = Mathf.Clamp(walker.Pitch, 28, 85);
         var face = beside + Vector3.down * Under;
         var high = beside + Vector3.up * (High + 0.12f);
-        var (from, turn) = (eye.position, eye.rotation);
-        eye.position = Below ? face : Vector3.Lerp(from, high, leans);
+        // The body bends down to it, gives a little as the weight comes onto the arms, and straightens with it.
+        float weighs = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.19f, 0.34f, a));
+        var (from, turn) = (eye.position + hull.TransformVector(Bends) * (Ease(0, 0.19f, a) * (1 - lifts)) + Vector3.down * (0.03f * weighs), eye.rotation);
+        eye.position = Below ? face : new Vector3(Mathf.Lerp(from.x, high.x, leans), Mathf.Lerp(from.y, high.y, sinks), Mathf.Lerp(from.z, high.z, leans));
         // It goes most of the way with the head in it, and hangs a little.
         var down = Vector3.Slerp(Vector3.down, turn * Vector3.forward, 0.75f);
         var level = Quaternion.LookRotation(-down, turn * Vector3.up) * Quaternion.Euler(90, 0, 0);
-        var there = Below ? eye.position + down * 0.2f : beside + Vector3.up * Mathf.Lerp(0.1f, -0.04f, Ease(0.7f, 0.85f, a));
+        var there = Below ? eye.position + down * 0.2f : beside + Vector3.down * 0.04f;
         var lap = hull.TransformPoint(new Vector3(side * Lap.x, Lap.y, Lap.z));
-        var at = Vector3.Lerp(Vector3.Lerp(hull.TransformPoint(Aboard), lap, lifts), there, over) + Vector3.up * (0.2f * Mathf.Sin(Mathf.PI * Mathf.Min(1, over * 1.1f))); // clear of the rail
+        var held = Vector3.Lerp(hull.TransformPoint(Aboard), lap, lifts);
+        var at = Vector3.Lerp(held, there, over);
+        at.y = Mathf.Lerp(held.y + 0.07f * Ease(0.46f, 0.6f, a) - 0.03f * weighs * lifts, there.y, sinks);
         box.SetPositionAndRotation(at, Quaternion.Slerp(Quaternion.Slerp(hull.rotation * Quaternion.Euler(0, 12, 0), Quaternion.Euler(0, transform.eulerAngles.y, 0), lifts), Below ? level : Quaternion.Euler(0, transform.eulerAngles.y, 0), over));
-        for (int i = 0; i < 2; i++) { holds[i].Closed = Mathf.InverseLerp(0.02f, 0.12f, a); holds[i].Elbow = Quaternion.Euler(0, transform.eulerAngles.y, 0) * new Vector3(i == 0 ? -0.3f : 0.3f, -0.45f, -0.5f); camper.Held[i] = holds[i]; }
+        // From the wrist, of the right arm: over the box on the boards, then out and down with the box between the forearms, and level over the water.
+        var elbow = Vector3.Slerp(Vector3.Slerp(new(0.45f, 0.6f, -0.65f), new(0.6f, -0.6f, -0.5f), lifts), new(0.8f, 0.1f, -0.6f), over);
+        var ahead = Quaternion.Euler(0, transform.eulerAngles.y, 0);
+        for (int i = 0; i < 2; i++) { holds[i].Closed = Mathf.InverseLerp(0.02f, 0.18f, a); holds[i].Elbow = ahead * Vector3.Scale(elbow, new(2 * i - 1, 1, 1)); camper.Held[i] = holds[i]; }
     }
 
     void End()

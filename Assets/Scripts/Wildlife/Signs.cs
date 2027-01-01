@@ -65,7 +65,7 @@ public class Signs : Creature
         passed += dt;
         float swum = Mathf.Min(passed, Lasts), gone = Mathf.Clamp01((passed - Lasts) / Fades), far = Flat(head, w.Feet);
         var at = head + course * (swum * Pace);
-        if (!under && passed >= Lasts) { rings.Drop(at, 3.5f, 1.4f); rings.Spray(at, 6); Wildlife.Say(WildSound.Splash, at, 0.4f); }
+        if (!under && passed >= Lasts) { rings.Drop(at, 3.5f, 1.4f); rings.Sheet(at, 0.55f, 0.22f, 4, 6); Wildlife.Say(WildSound.Splash, at, 0.4f); }
         // As the rings do: in a wind it stands higher, and from afar steeper, or the water's own ripples swallow it.
         float high = 0.052f * Mathf.Lerp(1, 1.4f, Mathf.InverseLerp(8, 18, far)) * (1 + 0.8f * Mathf.Clamp01((Wind.Force - 3) / 6));
         rings.Wake(at, course, Mathf.Lerp(0.7f, 1.7f, swum / 1.8f) * (1 + 0.25f * gone), Passing ? high * Mathf.Min(1, passed * 3) * (1 - gone) : 0);
@@ -258,7 +258,7 @@ public class Signs : Creature
         flown = -1;
         jumper.gameObject.SetActive(false);
         var fell = jumper.transform.position; fell.y = Brook.Floor;
-        w.Get<Rings>().Spray(fell, 8);
+        w.Get<Rings>().Sheet(fell, 0.9f, 0.3f, 6, 8); // the leap's fall: a body of white, as the hooked fish's
         Wildlife.Say(WildSound.Splash, fell, 0.6f);
     }
 }

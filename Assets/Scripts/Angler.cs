@@ -319,7 +319,9 @@ public partial class Angler : MonoBehaviour
 
     // Disabled while the hands hold something else: the rod goes out of sight.
     void OnEnable() => Stow(true);
-    void OnDisable() { if (gameObject.scene.isLoaded) Stow(false); } // not while the game is quit: the rods may be gone before
+    bool quits;
+    void OnApplicationQuit() => quits = true;
+    void OnDisable() { if (!quits && gameObject.scene.isLoaded) Stow(false); } // not while the game is quit: the rods may be gone before (the scene may still count as loaded then)
 
     void Stow(bool inHand)
     {
@@ -2111,7 +2113,7 @@ public partial class Angler : MonoBehaviour
                 var over = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
                 rings.Drop(over, Mathf.Lerp(1.5f, 1.0f, under / 0.6f) * (1 + 0.3f * farther), Mathf.Lerp(1, 0.6f, under / 0.6f));
                 // Turning hard just under the top it throws water: white is what is found in dull light and by the lantern.
-                if (under < 0.15f && fish.Flash > 0.8f && (splashIn -= 1) < 0) { splashIn = 2; rings.Spray(over, 3, 0.8f); }
+                if (under < 0.15f && fish.Flash > 0.8f && (splashIn -= 1) < 0) { splashIn = 2; Splash(rings, over); }
             }
             else if (swirlIn > 0) swirlIn -= dt;
         }
@@ -2134,10 +2136,10 @@ public partial class Angler : MonoBehaviour
         // Running shallow it pushes up a bulge and a V behind it, as a wild one passing does (Signs).
         if (Signs && under < 0.35f && fast > 0.3f)
         {
-            rings.Wake(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), swim / fast, (0.5f + fish.Length) * (1 + 0.5f * farther), 0.025f * Mathf.Clamp01(fast) * (1 - Mathf.Max(0, under) / 0.35f));
+            rings.Wake(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), swim / fast, (0.5f + fish.Length) * (1 + 0.5f * farther), 0.025f * Mathf.Clamp01(fast) * (1 - Mathf.Max(0, under) / 0.35f), 1);
             waking = true;
         }
-        else if (waking) { rings.Wake(default, Vector3.forward, 1, 0); waking = false; }
+        else if (waking) { rings.Wake(default, Vector3.forward, 1, 0, 1); waking = false; }
         bool top = AtTop > 0.9f;
         if (top && (slapIn -= dt) < 0)
         {
@@ -2180,9 +2182,19 @@ public partial class Angler : MonoBehaviour
         Shader.SetGlobalVector(ShadeWayId, new Vector4(way.x, way.y, 0.35f * fish.Length + 0.03f, 0));
         shading = true;
     }
+    /// The white a shallow fish turning hard throws: every third such turn (Cut), and for the checks at once.
+    /// `scale` times the width for the checks. The whole 0.5 m for a crucian of 20 cm up to 1.1 m for a trout of 50 cm, as its length.
+    void Splash(global::Rings rings, Vector3 over, float scale = 1)
+    {
+        float wide = Mathf.Lerp(0.5f, 1.1f, Mathf.InverseLerp(0.2f, 0.5f, fish ? fish.Length : 0.2f)) * scale;
+        rings.Sheet(over, wide, wide * 0.4f, 6, 10); rings.Drop(over, 1.3f + wide, 0.8f); // as filmed (CF79Frposak 144 s): one churned body round the fish, low torn sheets over it for a third of a second
+    }
+    public void SplashNow() { if (life) Splash(life.Get<global::Rings>(), new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z)); }
+    public void SplashNow(Vector3 at, float scale = 1) { if (life) Splash(life.Get<global::Rings>(), at, scale); }
+
     void Unshade()
     {
-        if (waking && life) { life.Get<global::Rings>().Wake(default, Vector3.forward, 1, 0); waking = false; }
+        if (waking && life) { life.Get<global::Rings>().Wake(default, Vector3.forward, 1, 0, 1); waking = false; }
         if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false;
     }
     /// How dark the shadow is at most (a clear noon, just under the surface).

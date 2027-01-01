@@ -99,7 +99,7 @@ public class Risers : Creature
             {
                 case Rise.Sip: Drop(0, 0.9f, 0.4f); FishWater.Say(FishWater.Mark.Sip, o.at, o.kg, 0.8f, true, 1, o.model); break;
                 case Rise.Roll: Drop(0, 1.3f, 0.5f); FishWater.Say(FishWater.Mark.Roll, o.at, o.kg, 0.6f, true, 1, o.model); break;
-                case Rise.Splash: Drop(0, 1.5f + l, 1); rings.Spray(o.at, 5 + (int)(8 * l), Rings.Heft(o.kg, 0.6f)); FishWater.Crash(o.at, o.kg, 0.9f, true, o.model); break;
+                case Rise.Splash: Drop(0, 1.5f + l, 1); White(Rise.Splash, o.at, l); FishWater.Crash(o.at, o.kg, 0.9f, true, o.model); break;
                 case Rise.Pop: Drop(0, 0.45f, 0.4f); if (o.first) FishWater.Say(FishWater.Mark.Pop, o.at, o.kg, 0.6f, true, 1, o.model); break;
                 case Rise.Back: Drop(0, 1.4f, 0.3f); FishWater.Say(FishWater.Mark.Swirl, o.at, o.kg, 0.6f, true, 1, o.model); break;
                 case Rise.Slap: Drop(0, 4, 1.1f); FishWater.Crash(o.at, o.kg, 1, true, o.model); break;
@@ -113,7 +113,16 @@ public class Risers : Creature
             case Rise.Roll: Drop(0.2f * l, 0.9f, 0.35f); break;
             case Rise.Splash: rings.Spray(tail, 4, Rings.Heft(o.kg, 0.6f)); Drop(l, 1.2f, 0.6f); break;
             case Rise.Back: Drop(0.6f * l, 2, 0.3f); break;
-            case Rise.Slap: rings.Spray(tail, 14, Rings.Heft(o.kg, 1.5f)); Drop(0.3f * l, 3.2f, 1.3f); FishWater.Crash(tail, o.kg, Mathf.Lerp(0.35f, 1, Mathf.InverseLerp(0.3f, 2.2f, Rings.Heft(o.kg, 1.5f))), true, o.model); break; // as loud as its spray is high
+            case Rise.Slap: White(Rise.Slap, tail, l); Drop(0.3f * l, 3.2f, 1.3f); FishWater.Crash(tail, o.kg, Mathf.Lerp(0.35f, 1, Mathf.InverseLerp(0.3f, 2.2f, Rings.Heft(o.kg, 1.5f))), true, o.model); break; // as loud as its spray is high
         }
+    }
+
+    /// The white of a splashy rise and of a tail slap, by the fish's length `l`, as the hooked fish's (Rings.Sheet): a free fish's splash smaller and shorter, a slap
+    /// wider and flatter. The quiet rises (sip, roll, pop, back) throw none. Seen by day from 15 to 40 m, as a fish breaking the surface tells where to cast.
+    public void White(Rise how, Vector3 at, float l)
+    {
+        var rings = w.Get<Rings>();
+        if (how == Rise.Splash) { float wide = Mathf.Max(0.25f, 1.0f * l); rings.Sheet(at, wide, wide * 0.4f, 4, 6, 0.8f); }
+        else if (how == Rise.Slap) { float wide = Mathf.Max(0.45f, 2.2f * l); rings.Sheet(at, wide, wide * 0.22f, 6, 10, 1.2f); }
     }
 }

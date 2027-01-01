@@ -177,6 +177,7 @@ public class Frame : MonoBehaviour
 
     void Update()
     {
+        Settings.Pace();
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         Measure(dt);
         Quieten(dt);
@@ -418,7 +419,7 @@ public class Frame : MonoBehaviour
         };
         Page.Line Choice(string name, Action<int> turn, Func<string> text, bool gap = false) => new() { name = name, gap = gap, value = text, turn = d => { turn(d); Settings.Apply(); } };
         string Percent(float x) => $"{x * 100:0}";
-        int[] limits = { 30, 60, 120 };
+        int[] limits = { 30, 60, 120, 0 };
         bool full = Settings.FullScreen; // the window follows a frame later
         void Leave() { Settings.Remember(); back(); }
         page = new Page(words, "설정", new()
@@ -435,7 +436,7 @@ public class Frame : MonoBehaviour
             Slide("효과음", () => v.effects, x => v.effects = x, 0, 1, Percent),
             Choice("안내와 외곽선", d => v.guide = (v.guide + d + 3) % 3, () => new[] { "끄기", "조금", "자세히" }[v.guide], true),
             Choice("화질", d => v.quality = (v.quality + d + 3) % 3, () => new[] { "가볍게", "보통", "곱게" }[v.quality], true),
-            Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 3) % 3], () => v.frameLimit.ToString()),
+            Choice("초당 장면", d => v.frameLimit = limits[(Array.IndexOf(limits, v.frameLimit) + d + 4) % 4], () => v.frameLimit > 0 ? v.frameLimit.ToString() : "화면에 맞춤"),
             Choice("화면", _ => Settings.FullScreen = full = !full, () => full ? "전체 화면" : "창"),
             new() { name = "조작 안내", gap = true, choose = () => Keys(() => Adjust(back)) },
             new() { name = "만든 것들", choose = () => Credits(() => Adjust(back)) },

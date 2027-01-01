@@ -241,6 +241,25 @@ public static class Bench
                 using var drawCalls = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
                 using var batches = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Batches Count");
                 double passes = 0, calls = 0, batched = 0;
+                // -watch: which renderers the GPU drawer took in, in each slow frame (as Who asks it), to name what a hitch switched on.
+                object watch = null; System.Reflection.MethodInfo take = null;
+                if (Has("-watch"))
+                {
+                    var type = typeof(Object).Assembly.GetType("UnityEngine.ObjectDispatcher");
+                    watch = System.Activator.CreateInstance(type);
+                    const System.Reflection.BindingFlags any = (System.Reflection.BindingFlags)52;
+                    var track = type.GetMethods(any).First(m => m.Name == "EnableTypeTracking" && m.IsGenericMethod && m.GetParameters().Length == 1).MakeGenericMethod(typeof(MeshRenderer));
+                    track.Invoke(watch, track.GetParameters().Select(q => q.DefaultValue).ToArray());
+                    take = type.GetMethods(any).First(m => m.Name == "GetTypeChangesAndClear" && m.IsGenericMethod && m.ReturnType != typeof(void)).MakeGenericMethod(typeof(MeshRenderer));
+                }
+                string Changed()
+                {
+                    const System.Reflection.BindingFlags any = (System.Reflection.BindingFlags)52;
+                    var data = take.Invoke(watch, take.GetParameters().Select((q, k) => k == 0 ? (object)Unity.Collections.Allocator.TempJob : q.DefaultValue).ToArray());
+                    var changed = (Object[])(data.GetType().GetField("changed", any)?.GetValue(data) ?? data.GetType().GetProperty("changed", any).GetValue(data));
+                    ((System.IDisposable)data).Dispose();
+                    return changed.Length == 0 ? "" : $"{changed.Length} renderers: " + string.Join(", ", changed.OfType<Component>().GroupBy(c => c.transform.root.name + "/" + c.transform.parent?.name).OrderByDescending(g => g.Count()).Take(5).Select(g => $"{g.Key} {g.Count()}"));
+                }
                 for (int i = 0; i < ms.Length; i++)
                 {
                     if (timings) FrameTimingManager.CaptureFrameTimings();
@@ -250,6 +269,8 @@ public static class Bench
                     if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) (gpu[i], cpu[i], draw[i]) = (timing[0].gpuFrameTime, timing[0].cpuMainThreadFrameTime, timing[0].cpuRenderThreadFrameTime);
                     long now = System.GC.GetTotalMemory(false);
                     made += System.Math.Max(0, now - held); // what a collection takes away is not counted
+                    string took = watch != null ? Changed() : "";
+                    if (ms[i] > 25 && took != "") slow.Add($"{ms[i]:0} ms at frame {i}: the drawer took in {took}");
                     if (ms[i] > 25) slow.Add($"{ms[i]:0} ms at frame {i} ({System.DateTime.Now:HH:mm:ss.f}, main thread {cpu[i]:0}, gpu {gpu[i]:0}, garbage {(now - held) / 1024} KB, collections {System.GC.CollectionCount(0) - swept}{(mirror?.GetValue(null) is Mirror m && m ? ", mirror drawing" : "")}; {Spikes.Worst()})");
                     held = now;
                 }

@@ -183,6 +183,60 @@ hat = hat[0]; hat.data.transform(hat.matrix_world); hat.matrix_world = Matrix();
 h = rig.pose.bones['head']; q = (h.tail - h.head).normalized(); tilt = Vector((0, 0, 1)).rotation_difference(q).to_matrix().to_4x4() @ Matrix.Rotation(-.07, 4, 'X')
 hat.data.transform(Matrix.Translation(h.tail + Vector((0, 0, .016))) @ tilt @ Matrix.Scale(1.24, 4) @ Matrix.Translation(-Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]))))
 
+# --- the ends of the clothes: the falling cloth left the cuffs as thin points and the trousers poking through the boots. There they are cut straight and the last hand's breadth is made anew, ring by ring
+def cut(b, at, way, near):
+    """Cuts off what lies beyond a plane; the edge it leaves, in order round."""
+    faces = [f for f in b.faces if all(near(v.co) for v in f.verts)]; geom = list({x for f in faces for x in (*f.verts, *f.edges)}) + faces
+    bmesh.ops.bisect_plane(b, geom=geom, dist=1e-6, plane_co=at, plane_no=way, clear_outer=True); rim = {e for e in b.edges if e.is_boundary and all(abs((v.co - at).dot(way)) < 1e-4 and near(v.co) for v in e.verts)}; best = []
+    while rim:
+        e = rim.pop(); line = [e.verts[0], e.verts[1]]
+        while (n := next((x for x in line[-1].link_edges if x in rim), None)): rim.discard(n); line.append(n.other_vert(line[-1]))
+        if line[0] == line[-1]: line.pop()
+        if len(line) > len(best): best = line
+    assert len(best) > 20, 'no edge to sew on'; return best
+def frame(way): x = Vector((1, 0, 0)); x = (x - way * x.dot(way)).normalized(); return x, way.cross(x)
+def about(points, at, way): x, y = frame(way); q = np.array([(p - at)[:] for p in points]); u, v = q @ np.array(x), q @ np.array(y); return np.arctan2(v, u), np.hypot(u, v)
+def girth_at(angles, far, smooth=3): # in each of 48 directions
+    k = np.round(angles / (2 * np.pi) * 48).astype(int) % 48; w = np.array([far[k == i].mean() if (k == i).any() else np.nan for i in range(48)]); ok = ~np.isnan(w); i = np.arange(48); w = np.interp(i, i[ok], w[ok], period=48)
+    for _ in range(smooth): w = (np.roll(w, 1) + 2 * w + np.roll(w, -1)) / 4
+    return lambda a: np.interp(np.asarray(a) / (2 * np.pi) * 48 % 48, i, w, period=48)
+def turns(line, at, way): # an angle for each, evenly round, whatever the cloth did there
+    a, _ = about([v.co for v in line], at, way); q = np.array([v.co[:] for v in line]); d = np.linalg.norm(q - np.roll(q, 1, 0), axis=1); d[0] = 0; s_ = np.cumsum(d) / (d.sum() + np.linalg.norm(q[0] - q[-1])) * 2 * np.pi; s_ *= np.sign(np.sum((np.diff(np.unwrap(a))))); return s_ + np.angle(np.mean(np.exp(1j * (a - s_))))
+def sew(b, line, rings):
+    for ring in rings:
+        new = [b.verts.new(p) for p in ring]; n = len(line)
+        for i in range(n): b.faces.new((line[i], line[(i + 1) % n], new[(i + 1) % n], new[i]))
+        line = new
+def round_(at, way, a, far): x, y = frame(way); return np.array(at)[None] + np.cos(a)[:, None] * far[:, None] * np.array(x) + np.sin(a)[:, None] * far[:, None] * np.array(y)
+def ease(b, some, times): [bmesh.ops.smooth_vert(b, verts=some, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True) for _ in range(times)]
+EDGE = .176 # the boots' upper edge, up the shin from the ankle
+bb, bt, bc = (bmesh.new() for _ in range(3)); [b.from_mesh(o.data) for b, o in ((bb, boots), (bt, trousers), (bc, coat))]
+for k, s in ((1, 'L'), (-1, 'R')):
+    q = rig.pose.bones['shin' + s]; A, ax = q.tail.copy(), (q.head - q.tail).normalized(); mine = lambda v: v.x * k > .02 and v.y < 1.3
+    shaft = [v for v in bb.verts if mine(v.co) and (v.co - A).dot(ax) > .075]; ease(bb, shaft, 3) # the leather sagged like a washboard
+    top = A + ax * EDGE; line = cut(bb, top, ax, mine); mid = sum((v.co for v in line), Vector()) / len(line); ang, far = about([v.co for v in line], mid, ax); edge = girth_at(ang, far); a = turns(line, mid, ax)
+    sew(bb, line, [round_(mid + ax * d, ax, a, edge(a) + o) for d, o in ((.0015, .0008), (.003, -.0005), (.003, -.0035), (-.004, -.0052))]) # an edge as thick as leather
+    knee = q.head; ease(bt, [v for v in bt.verts if (v.co - knee).length < .13 and v.co.y < 1.3 and (v.co.x * k < knee.x * k - .015 or v.co.z < knee.z - .035 or v.co.y > knee.y + .05)], 14) # crumpled paper in the hollow of the knee
+    line = cut(bt, mid + ax * .100, -ax, lambda v: mine(v) and v.z < REST + .46); a = turns(line, mid, ax); old = np.array([v.co[:] for v in line]); front = math.atan2(*(Vector((0, -1, 0)).dot(x) for x in reversed(frame(ax)))); bmesh.ops.triangulate(bt, faces=bmesh.ops.holes_fill(bt, edges=[e for e in bt.edges if e.is_boundary and not (e.verts[0] in line and e.verts[1] in line) and e.verts[0].co.z < .5], sides=0)['faces']) # the thighs hang as low and were cut too: flat there, on the seat
+    pleat = lambda x: 2 * np.abs(np.cos(x / 2)) - 1 # round backs, sharp valleys
+    crease = lambda h: .0030 * pleat(9 * a + 1.6 * np.sin(2 * a + k) + 14 * h) + .0026 * np.cos(4 * a + 1.1 + k + 30 * h) + .0040 * np.cos(a - front + 1.2 * k) * pleat(190 * h + 2.2 * np.sin(a + k) + k); sag = .0055 * np.clip(np.cos(a - front - .5 * k), 0, 1) + .002 * np.cos(3 * a + k); rings = []
+    for d, o, w, full in ((.092, .002, .06, .3), (.083, .004, .16, .6), (.074, .005, .30, .9), (.065, .007, .46, 1), (.056, .009, .62, 1), (.047, .011, .78, 1), (.039, .0125, .9, 1), (.031, .013, 1, 1), (.024, .012, 1, 1), (.018, .009, 1, .9), (.013, .005, 1, .75), (.0095, .0005, 1, .5), (.007, -.004, 1, .25), (.002, -.0085, 1, 0), (-.003, -.012, 1, 0)): # down in a soft bag over the edge, up under it and into the boot
+        rings.append((old + np.array(ax) * (d - .100)) * (1 - w) + w * (round_(mid, ax, a, edge(a) + o + crease(d) * full) + np.outer(d - sag * full * min(1, (.1 - d) / .06), ax)))
+    sew(bt, line, rings)
+    W, F, H = rig.pose.bones['hand' + s].head.copy(), rig.pose.bones['fore' + s], rig.pose.bones['hand' + s]; F, H = (F.tail - F.head).normalized(), (H.tail - H.head).normalized(); M = (F + H).normalized(); wrist = [v.co for v in hands[k < 0].data.vertices if abs((v.co - W).dot(M) - .004) < .006 and (v.co - W).length < .06]; end = sum(wrist, Vector()) / len(wrist)
+    x = [f([(p - end).dot(t) for p in wrist]) for t in frame(M) for f in (min, max)]; end += frame(M)[0] * (x[0] + x[1]) / 2 + frame(M)[1] * (x[2] + x[3]) / 2; bone = girth_at(*about(wrist, end, M))
+    ease(bc, [v for v in bc.verts if (v.co - W).length < .2 and (v.co - W - F * (v.co - W).dot(F)).length < .1], 5)
+    for v in hands[k < 0].data.vertices: # thinner inside the sleeve, or the wrist comes through it once both have few faces
+        d = (v.co - end).dot(M); axis_ = end + M * d
+        if d < -.003 and (v.co - axis_).length < .06: v.co = axis_ + (v.co - axis_) * (1 - .25 * min(1, (-.003 - d) / .012))
+    line = cut(bc, W - F * .065, F, lambda v: -.10 < (v - W).dot(F) and (v - W - F * (v - W).dot(F)).length < .09 and (v - W).length < .16); start = sum((v.co for v in line), Vector()) / len(line); a = turns(line, start, F); old = np.array([v.co[:] for v in line]) - np.array(start); rings = []
+    fx, fy = frame(M); under = .0095 - .0045 * (np.cos(a) * fx.z + np.sin(a) * fy.z); fold = .0030 * np.cos(4 * a + k) + .0022 * np.cos(7 * a + 2 * k) # it lies on the wrist and hangs free below
+    for u, o, full in ((.12, .006, .3), (.24, .004, .8), (.36, .007, 1), (.48, .003, 1), (.60, .006, .8), (.72, .002, .5), (.74, .0010, .25), (.77, -.0015, .15), (.80, .0022, .1), (.90, .0026, 0), (.985, .0024, 0), (1, .0005, 0), (1, -.0025, 0), (.90, -.0055, 0)): # pushed up a little, a seam, and the hem turned in double
+        t = min(1, u / .7); t = t * t * (3 - 2 * t); way = F.lerp(M, t).normalized(); rings.append(np.array(start.lerp(end, u)) + old * (1 - t) + t * round_((0, 0, 0), way, a, bone(a) + under) + round_((0, 0, 0), way, a, o + fold * full))
+    sew(bc, line, rings)
+for b, o in ((bb, boots), (bt, trousers), (bc, coat)): bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free(); o.data.update()
+# --- and grey, to look at
+
 for o, t, r in ((body, .42, .55), (trousers, .14, .9), (boots, .10, .5), (soles, .05, .8), (tally, .2, .7), (sheet, .6, .8), *((h, .42, .5) for h in hands), (coat, .24, .9), (poncho, .26, .95), (scarf, .16, .95), (hat, .24, .9), *((e, .5, .2) for e in eyes), *((b, .12, .8) for b in crate)): grey(o, t, r)
 print('TRIS', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (body, trousers, boots, coat, poncho, scarf, hat, *hands)})
 bpy.ops.wm.save_as_mainfile(filepath=out + '/person.blend', compress=True)

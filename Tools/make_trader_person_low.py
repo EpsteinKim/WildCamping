@@ -145,7 +145,7 @@ def unwrap(faces, angle):
     for p in man.data.polygons: p.select = faces is None or p.index in faces
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=angle, island_margin=.0025, area_weight=.3)
     bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
-    share = {'part_face': 1.75, 'part_eyes': 1.75, 'part_handL': 1.2, 'part_handR': 1.2, 'part_poncho': 1.15, 'part_coat': .4, 'part_trousers': .55, 'part_boots': .85, 'part_soles': .4}; uv = man.data.uv_layers[0].data # he is looked in the face, not under the cape
+    share = {'part_face': 1.75, 'part_eyes': 1.75, 'part_handL': 1.2, 'part_handR': 1.2, 'part_poncho': 1.15, 'part_coat': 1.1, 'part_trousers': .55, 'part_boots': .85, 'part_soles': .4}; uv = man.data.uv_layers[0].data # he is looked in the face, not under the cape
     for p in man.data.polygons:
         k = share.get(man.data.materials[p.material_index].name)
         for i in p.loop_indices if k else (): uv[i].uv = uv[i].uv * k

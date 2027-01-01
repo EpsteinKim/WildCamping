@@ -72,7 +72,7 @@ public partial class Angler
         var hold = TailFirst ? fish.Stem.position : body.TransformPoint(0, 0, Eel ? 0 : Belly);
         // Up on the line within reach in 0.8 s (a big one 1.1 s), the rod lifting it: in 0.66 s the mouth came up 1.3 m in a quarter of a second (RodLiftTip).
         if (aboard && lift < 1) LeanOut();
-        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : aboard ? 2.2f : 1.33f));
+        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : aboard ? 2.2f : netted || ashore ? 1.33f : 1.33f * Mathf.Clamp(Vector3.Distance(landedAt, eye.position) / 3.5f, 1, 1.4f))); // a small one swung in from 4 m: drawn over the water at 6 m/s it was at the hand in 0.6 s (m0101)
         else if (!InHand)
         {
             InHand = TailFirst ? Carried >= 1 : Grasped || reaching > 1.2f;

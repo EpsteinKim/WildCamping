@@ -82,6 +82,42 @@ public static partial class CampLifePlay
             Destroy(image); Destroy(c);
         }
 
+        /// `rises` (clear noon), `rises2` (overcast), `rises3` (dusk 20.2): a wild 0.5 kg trout's splashy rise and its tail slap, thrown on purpose by the game's own
+        /// Risers.White and rings, 6, 15 and 30 m off over open water; the whole view and a crop at 0.1, 0.3 and 0.8 s. rises-<light>-<m>m-<splash|slap>-<s>s.jpg
+        IEnumerator Rises(string light, float hour, bool overcast)
+        {
+            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
+            day.Show(24 + 12); yield return Wait(0.5f);
+            var (stand, water) = Beach();
+            if (stand == Vector3.zero) yield break;
+            angler.bot = true;
+            int pick = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + hour) is var w && w.Rain <= 0 && (overcast ? w.Cloud > 0.8f : w.Cloud < 0.15f));
+            Expect(pick > 0, $"{(overcast ? "an overcast" : "a clear")} {hour:0.0} h on day {pick}");
+            day.Show(pick * 24 + hour);
+            var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
+            var life = FindAnyObjectByType<Wildlife>();
+            var (rings, risers) = (life.Get<global::Rings>(), life.Get<Risers>());
+            float l = Species.Of("무지개송어").lengthAtKg * Mathf.Pow(0.5f, 1 / 3f), level = Of<float>(angler, "waterAt");
+            yield return Go(stand, stand + way * 10); yield return Wait(4);
+            foreach (float far in new[] { 6f, 15f, 30f })
+                foreach (var how in new[] { Rise.Splash, Rise.Slap })
+                {
+                    var spot = stand + way * far; spot.y = level;
+                    Look(spot + Vector3.Cross(way, Vector3.up) * (-0.1f * far)); yield return Wait(0.6f); // the rod, held on the right, off it
+                    before = null;
+                    if (how == Rise.Splash) rings.Drop(spot, 1.5f + l, 1); else rings.Drop(spot, 3.2f, 1.3f);
+                    risers.White(how, spot, l);
+                    float begun = Time.time;
+                    foreach (float at in new[] { 0.1f, 0.3f, 0.8f })
+                    {
+                        while (Time.time - begun < at) yield return null;
+                        yield return Capture($"rises-{light}-{far:0}m-{how.ToString().ToLower()}-{at:0.0}s", spot);
+                    }
+                    yield return Wait(2.5f);
+                }
+            Log($"      a 0.5 kg trout ({l:0.00} m): splash and slap at 6, 15 and 30 m, sun {Weather.Now.Sun:0.00}");
+        }
+
         IEnumerator Signs(string light, float hour, bool overcast, bool lantern)
         {
             var (day, angler, lamp) = (FindAnyObjectByType<Day>(), On<Angler>(), On<Lantern>());

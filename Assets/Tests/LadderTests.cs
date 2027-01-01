@@ -20,7 +20,7 @@ public class LadderTests
     /// Each step with the evening it opened, the evening it was made and what it waited for; `free`: evenings with nothing made.
     static (List<(string does, int opened, int made, string wanted)> steps, List<int> free) Play(int twigs, int hair, int feathers, int scraps, int days)
     {
-        Gear.Restore(null); Stuff.Restore(null); Trade.Restore(null);
+        Gear.Restore(null); Stuff.Restore(null); Trade.Restore(null); Beds.Restore(null);
         var pouch = new Dictionary<Food, int> { [Food.Twigs] = 2, [Food.Hair] = 0, [Food.Feather] = 0, [Food.Scrap] = 0 }; // two twigs lie at the bench
         int Have(Food f) => Stuff.Is(f) ? Stuff.Have(f) : pouch.GetValueOrDefault(f);
         void Spend(IEnumerable<Food> needs) { foreach (var f in needs) if (!Stuff.Is(f)) pouch[f]--; else Stuff.Spend(f); }
@@ -39,6 +39,7 @@ public class LadderTests
             foreach (var (food, many) in new[] { (Food.Twigs, twigs), (Food.Hair, hair), (Food.Feather, feathers), (Food.Scrap, scraps) })
                 for (int i = 0; i < (day == 0 ? (many + 1) / 2 : many) && pouch.Values.Sum() < Gear.Room; i++) if (pouch[food] < (food is Food.Scrap or Food.Feather ? 3 : 6)) pouch[food]++; // no strip is cut beyond three, no fourth feather picked up (five and five twigs left no room for the hair), and nobody fills the pouch with twigs
             Stuff.Ash = day > 0;
+            if (Gear.Level(Gear.Thing.Window) > 0) Beds.Note(day * 20, 0, 3, "자갈 바닥", null, 0, day * 24); // one bed a day is looked at
             int before = steps.Count;
             for (bool busy = true; busy;)
             {
@@ -71,7 +72,7 @@ public class LadderTests
             if (steps.Count == before) free.Add(day);
         }
         foreach (var t in things) for (var s = Gear.Next(t); s != null; Gear.Made(t), s = Gear.Next(t)) steps.Add((s.Value.does, opened.GetValueOrDefault(s.Value.does, -1), -1, wanted.TryGetValue(s.Value.does, out var w) ? string.Join(", ", w) : ""));
-        Gear.Restore(null); Stuff.Restore(null); Trade.Restore(null);
+        Gear.Restore(null); Stuff.Restore(null); Trade.Restore(null); Beds.Restore(null);
         return (steps, free);
     }
 
@@ -85,7 +86,9 @@ public class LadderTests
             foreach (var s in steps) Console.WriteLine($"  open {s.opened + 1} made {s.made + 1} waited {s.made - s.opened} {s.does} [{s.wanted}]");
             if (name != "usual") continue;
             Assert.That(free.Where(d => d < 6), Is.Empty, "evenings with nothing new");
-            Assert.That(steps.Max(s => s.made), Is.LessThan(14)); // most waits are only a queue: ten things or so stand open at a time
+            var box = Gear.Steps.Where(s => s.thing == Gear.Thing.Window).Select(s => s.does).ToList();
+            Assert.That(steps.Where(s => box.Contains(s.does)).Select(s => s.made + 1), Is.All.InRange(14, 21), "the box with the glass is for the third week, when the rest is made");
+            Assert.That(steps.Where(s => !box.Contains(s.does)).Max(s => s.made), Is.LessThan(14)); // most waits are only a queue: ten things or so stand open at a time
             Assert.That(steps.Where(s => s.made < 0), Is.Empty);
             // What one thing takes from nothing, with what is made for it at the bench.
             foreach (var s in Gear.Steps)

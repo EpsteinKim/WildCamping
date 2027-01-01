@@ -521,6 +521,62 @@ public static partial class WalkCheck
         ByPad(false); Hint.Over(); Glasses.Worn = false; Trade.Restore(null); Save.Clock = was; Close();
     }
 
+    /// The box with the glass bottom (Peering): made by both hands, in the boat, on its way over the side every 0.3 s, then the bed through it over weed, wood, a great rock, a lip and the deep, before and after it is blacked; the page. In two runs, for the memory: Tools/unity.sh WalkCheck.GlassBox "WALKED", and WalkCheck.GlassBeds
+    public static void GlassBox() => Box(false);
+    public static void GlassBeds() => Box(true);
+    static void Box(bool beds)
+    {
+        Ready(12, 2); (W, H) = (1280, 720);
+        const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour;
+        var weeds = Object.FindAnyObjectByType<Shallows>(); weeds.Sow();
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += (_, c) => { if (c == cam && weeds) weeds.Draw(c); };
+        life = Object.FindAnyObjectByType<Wildlife>(); hours = 34; life.Begin();
+        rower = player.GetComponent<Rower>();
+        var (boat, pouch, peering) = (rower.boat, player.GetComponent<Pouch>(), player.GetComponent<Peering>());
+        Call(boat, "Bind"); Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper);
+        typeof(Camper).GetField("chores", any).SetValue(camper, player.GetComponents<Chore>());
+        void Is(bool ok, string what) => Debug.Log($"WALK {(ok ? "ok" : "WRONG")} {what}");
+        var fire = camper.fire.transform.position; Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        if (beds) Gear.Made(Gear.Thing.Window);
+        else { making.Begin(Gear.Next(Gear.Thing.Window).Value); Play(3.8f); Shot("made"); Play(9); Is(Gear.Level(Gear.Thing.Window) == 1, "made at the fire"); }
+        var at = boat.transform.position;
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16); Play(1);
+        float Deep(Vector2 p) => -(ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y);
+        void To(Vector2 p) { boat.Sim.Put(new Vector3(p.x, 0, p.y) - boat.transform.right * 0.97f, boat.Sim.Yaw); Play(0.3f); boat.Sim.Put(new Vector3(p.x, 0, p.y) - boat.transform.right * 0.97f, boat.Sim.Yaw); Play(0.1f); }
+        var weed = weeds.stands.Where(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y < -1.5f).ToArray(); var w = weed[weed.Length / 2].at;
+        Vector2 Of(Shallows.Holds kind, int n) { var h = weeds.haunts.Where(h => h.kind == kind && Deep((h.from + h.to) / 2) > 1.5f).ElementAt(n); return (h.from + h.to) / 2; }
+        var places = new (string name, Vector2 at)[] { ("weed", new(w.x, w.z)), ("lip", Of(Shallows.Holds.Edge, 0)), ("rock", Of(Shallows.Holds.Stones, 0) + new Vector2(1.5f, 1)), ("wood", Of(Shallows.Holds.Timber, 1) + new Vector2(1, 1)), ("five", new(964.4f, 108.6f)) };
+        void Aside() => Look(boat.transform.TransformPoint(1.6f, 0, 0.1f));
+        To(places[0].at); Play(1); if (rower.Busy) rower.Use(null); Play(2); To(places[0].at);
+        Look(boat.transform.TransformPoint(0.2f, 0, 0.7f)); Play(0.1f); if (!beds) Shot("aboard"); Is(rower.Aboard && !rower.Busy, "the oars are in");
+        var holding = life.Get<Holding>();
+        var g = holding.Put(Species.Of("붕어"), Waters.Lake, new Vector3(w.x, 0, w.z) + boat.transform.right * 2.1f, 0, Vector3.left); foreach (float kg in new[] { 0.5f, 0.35f, 0.3f }) holding.Join(g, kg, 4);
+        angler.Reel = true; Play(3); angler.Reel = false; Aside(); Play(0.3f); if (!beds) Shot("offer"); Is(peering.Over(), $"offered: aboard {rower.Aboard}, busy {rower.Busy}, loose {rower.Loose}, hands full {walker.HandsFull}, pitch {walker.Pitch:0}, line {angler.Sim.LineLength:0.0} {angler.Sim.Fish}, off {Mathf.DeltaAngle(boat.transform.eulerAngles.y, player.transform.eulerAngles.y):0}"); Hint.Over();
+        peering.Use(null);
+        for (int i = 0; i < 9; i++) { Play(0.3f); if (!beds && i > 0) Shot("down-" + i); }
+        void Fishes(string when) => Debug.Log($"WALK fish {when}: " + string.Join("; ", holding.groups.SelectMany(q => q.fish.Select(f => $"{q.who.name} {f.doing} {f.alarm:0.00} at {f.at} seen {f.Seen}, {(f.at - cam.transform.position).magnitude:0.0} m, {Vector3.Angle(f.at - cam.transform.position, cam.transform.forward):0} deg"))));
+        Fishes("down"); Play(2.6f); Fishes("looked"); if (beds) Shot("weed"); Is(Beds.All.Count == 1, $"noted {Beds.All.Count}: {Beds.All.FirstOrDefault()?.bed} {Beds.All.FirstOrDefault()?.deep:0.0} {Beds.All.FirstOrDefault()?.kind} {Beds.All.FirstOrDefault()?.many}");
+        if (beds) { walker.Pitch = 40; Play(4); for (int i = 0; i < 12; i++) { Look(g.fish[1].at); Play(0.3f); } Shot("fish"); Fishes("raised"); Debug.Log($"WALK fish noted: {Beds.All.Last().kind} {Beds.All.Last().many}"); walker.Pitch = 75; }
+        if (beds) foreach (var (name, p) in places.Skip(1)) { To(p); Play(2.8f); Shot(name); Debug.Log($"WALK {name}: {Deep(p):0.0} m, noted {Beds.All.Count} {Beds.All.LastOrDefault()?.bed} {Beds.All.LastOrDefault()?.deep:0.0}; says {told}"); }
+        if (beds) { To(new(1007, 251)); Play(3.5f); Shot("deep-1"); Debug.Log($"WALK eight metres, first box: {told}");
+        Gear.Made(Gear.Thing.Window); Play(0.2f); To(places[4].at); Play(1); Shot("five-2"); To(new(1007, 251)); Play(3); Shot("deep-2"); Debug.Log($"WALK eight metres, second: {told}"); }
+        peering.Use(null); Play(1.9f); Shot("up"); Is(!Peering.Below && !peering.Busy && !boat.water.underWater, "up again");
+        rower.boat.Sim.Still(); drive = 1; Play(2.5f); drive = 0; Is(rower.Busy, "and the oars are taken with W");
+        if (beds)
+        {
+            var (map, book) = (player.GetComponent<SketchMap>(), player.GetComponent<Notebook>()); map.Begin(); map.Chart.See(1000, 100, 400, new());
+            Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 9, reach = Beats.Wood, where = "잠긴 나무", by = "bait:6", x = w.x - 9, z = w.z + 12, lie = (int)Lie.Weed });
+            NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.PlacesAt }), $"{folder}/page.jpg");
+            Gear.Restore(null); int Have(Food f) => f is Food.Nails or Food.Resin ? 2 : 0;
+            for (int i = 0; i < 10; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 30 + i, where = "호수 한가운데" });
+            var board = new Recipes.Board(new Recipes.Now { have = Have, all = Angler.Catches }) { group = Recipes.Group.Boat };
+            board.rows = Recipes.Of(board.group, new Recipes.Now { have = Have, all = Angler.Catches }); board.at = Mathf.Max(0, board.rows.FindIndex(r => r.key == "Window"));
+            NotebookCheck.Picture(player.GetComponent<LastPage>(), root => WorkbenchPage.Draw(player.GetComponent<LastPage>(), root, board, Have), $"{folder}/bench.jpg");
+        }
+        Angler.Catches.Clear(); Gear.Restore(null); Beds.Restore(null); Close();
+    }
+
     /// The first hour's words as they stand at 1280 x 720, with keys and pad, one under the other; when the trader, the fall and the drowned wood are asked for; the bench's page. Tools/unity.sh WalkCheck.FirstHour "WALKED"
     public static void FirstHour()
     {

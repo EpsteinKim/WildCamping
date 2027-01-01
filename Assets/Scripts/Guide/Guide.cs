@@ -543,7 +543,7 @@ public partial class Guide : MonoBehaviour
 
     // --- every frame
 
-    bool Quiet => Time.timeScale == 0 || !Save.Open || walker.Gazing || walker.HandsFull && !journal.Map;
+    bool Quiet => Time.timeScale == 0 || !Save.Open || walker.Gazing || Peering.Below || walker.HandsFull && !journal.Map;
     /// The fly lies out on the water: not in the air, nor hanging from the tip into it.
     bool Floats => angler.Way == Tackle.Fly && !flying && angler.Loop is { } line && line.Wet && line.Out > FlyLine.Least + 0.8f;
     /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.

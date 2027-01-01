@@ -183,6 +183,7 @@ public class Camper : MonoBehaviour
         if (!TryGetComponent(out trap)) trap = gameObject.AddComponent<Trap>(); // as the stool: no world needs building for it
         if (!GetComponent<Workbench>()) gameObject.AddComponent<Workbench>(); // nor this
         if (!GetComponent<PrintLine>()) gameObject.AddComponent<PrintLine>(); // nor this
+        if (!GetComponent<Peering>()) gameObject.AddComponent<Peering>(); // nor this
         Drying.Smoker(this); // as the trap
         if (!TryGetComponent(out weather)) weather = gameObject.AddComponent<CampWeather>(); // nor this; last, so that everything else is asked first
         anchor = GetComponent<Anchoring>();

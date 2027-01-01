@@ -1393,8 +1393,8 @@ public static partial class TackleCheck
         cam.targetTexture = rt; cam.fieldOfView = 65;
         Debug.Log("RODS near bends" + log);
     });
-    /// 2026-12-30, second: the float rod's blank before (0.01, 0.6) and after (0.03, 0.85). Strips: a float fish of 1, 2.5, 4 kg brought to
-    /// 3.5 m and held, and 0.3 kg lifted hanging; eye and side. Then the casts (10 a blank) and 20 fights of 0.5, 1, 3 kg a blank.
+    /// 2026-12-30, second: the float rod's blank before and after; since 2027-01-01 without and with its soft tip piece (Taper.FloatEnd). Strips: a float fish of 0.4 kg
+    /// wound in at 6 m, 1 and 4 kg brought to 3.5 m and held, and 0.3 kg lifted hanging; eye and side. Then the casts (10 a blank) and 20 fights of 0.4, 1, 3 kg a blank.
     public static void RodFloatBlank() => Run("rods-floatblank", 12, () =>
     {
         var shore = Shore();
@@ -1406,8 +1406,8 @@ public static partial class TackleCheck
         side.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
         (side.nearClipPlane, side.fieldOfView) = (0.05f, 55);
         var log = new System.Text.StringBuilder();
-        var now = (RodBeam.Taper.FloatSoft, RodBeam.Taper.FloatThrough);
-        void Blank(bool after) { (RodBeam.Taper.FloatSoft, RodBeam.Taper.FloatThrough) = after ? now : (0.01f, 0.6f); typeof(Angler).GetField("beam", Inside).SetValue(angler, null); }
+        float now = RodBeam.Taper.FloatEnd;
+        void Blank(bool after) { RodBeam.Taper.FloatEnd = after ? now : 1; typeof(Angler).GetField("beam", Inside).SetValue(angler, null); }
         void Cast()
         {
             var at = shore + new Vector3(1.5f, 0, 0);
@@ -1424,7 +1424,7 @@ public static partial class TackleCheck
             for (int col = 0; col < 4; col++)
             {
                 Blank(row == 1);
-                float kg = new[] { 1f, 2.5f, 4, 0.3f }[col];
+                float kg = new[] { 0.4f, 1, 4, 0.3f }[col];
                 UnityEngine.Random.InitState(1);
                 Cast();
                 for (int i = 0; i < 60; i++) Step();
@@ -1432,9 +1432,8 @@ public static partial class TackleCheck
                 if (col < 3)
                 {
                     // Wound in to 3.5 m from the feet, then held there on a tight line, the fish boring under the bank.
-                    for (int i = 0; i < 60 * 60 && angler.Sim.Fish == FishState.Hooked && Flat(angler.Sim.FishPosition - player.transform.position) > 3.5f; i++) { tired.SetValue(angler.Sim, 0.3f); angler.Reel = angler.Sim.Tension < 7; Step(); }
-                    angler.Reel = false;
-                    for (int i = 0; i < 40; i++) Step();
+                    for (int i = 0; i < 60 * 60 && angler.Sim.Fish == FishState.Hooked && Flat(angler.Sim.FishPosition - player.transform.position) > (col == 0 ? 6 : 3.5f); i++) { tired.SetValue(angler.Sim, 0.3f); angler.Reel = angler.Sim.Tension < 7; Step(); }
+                    if (col > 0) { angler.Reel = false; for (int i = 0; i < 40; i++) Step(); }
                 }
                 else
                 {
@@ -1456,7 +1455,7 @@ public static partial class TackleCheck
                 float all = 0, top = 0, below = 0; int fifth = n - 1 - (n - 2) / 5, second = fifth - (n - 2) / 5;
                 for (int k = 2; k < n - 1; k++) { float a = Vector3.Angle(q[k] - q[k - 1], q[k + 1] - q[k]); all += a; if (k >= fifth) top += a; else if (k >= second) below += a; }
                 var lineTo = angler.Sim.Line.Length > 1 ? angler.Sim.Line[1] - q[n - 1] : Vector3.down;
-                log.Append($"\n  {(row == 0 ? "before" : "after")} float {kg} kg: {angler.Sim.Fish} {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, {angler.Sim.Tension:0.0} N, bend {all:0} deg, last fifth {top:0}, the one below {below:0}, butt and line {Vector3.Angle(q[1] - q[n - 1], lineTo):0} deg, the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg up");
+                log.Append($"\n  {(row == 0 ? "before" : "after")} float {kg} kg: {angler.Sim.Fish} {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, {angler.Sim.Tension:0.0} N, bend {all:0} deg, last fifth {top:0}, last piece off the line {Vector3.Angle(q[n - 1] - q[n - 2], lineTo):0}, the one below {below:0}, butt and line {Vector3.Angle(q[1] - q[n - 1], lineTo):0} deg, the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg up");
             }
         RenderTexture.active = null;
         System.IO.File.WriteAllBytes($"{folder}/floatblank-eye.jpg", eyeSheet.EncodeToJPG(88));
@@ -1472,7 +1471,7 @@ public static partial class TackleCheck
             log.Append($"\n  {(after ? "after" : "before")}: the float comes down {far:0.00} m out on average");
         }
         // Fights, 20 a weight and blank, wound while the pull is under 7 N.
-        foreach (float kg in new[] { 0.5f, 1f, 3f })
+        foreach (float kg in new[] { 0.4f, 1f, 3f })
             foreach (bool after in new[] { false, true })
             {
                 Blank(after);
@@ -1493,7 +1492,7 @@ public static partial class TackleCheck
                 }
                 log.Append($"\n  {(after ? "after" : "before")} {kg} kg: {timeAll / 20:0.0} s a fight, pull {pullAll / Mathf.Max(1, frames):0.00} N, slack {slackAll / 20:0.00} s, {thrown} thrown, {broke} broken, {landed} landed");
             }
-        (RodBeam.Taper.FloatSoft, RodBeam.Taper.FloatThrough) = now;
+        RodBeam.Taper.FloatEnd = now;
         typeof(Angler).GetField("beam", Inside).SetValue(angler, null);
         Debug.Log("RODS float blank" + log);
     });

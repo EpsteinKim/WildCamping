@@ -99,6 +99,7 @@ public static class Wishes
     public static bool Able(Wish w, double clock, float until = 24)
     {
         var r = Array.Find(Beats.All, b => b.name == w.place);
+        if (r.ways == null) return false; // no reach of that name: nothing to be had, rather than a morning that never comes
         if (w.way != null && Array.IndexOf(r.ways, w.way) < 0) return false;
         var by = w.way switch { "fly" or "nymph" => Offer.Fly, "lure" => Offer.Lure, _ => Offer.Worm };
         for (float hour = (float)(clock % 24) + 0.5f; hour < until; hour += 0.5f)

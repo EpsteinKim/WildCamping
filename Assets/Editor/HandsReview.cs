@@ -1239,24 +1239,24 @@ public static partial class HandsCheck
             }
     });
 
-    /// `SleeveLate`: sleeves in the lake with a trout let go, at dusk and by the lantern: `Arm.Sunk` as it was (1.6) and as it is, a sheet each.
+    /// `SleeveLate`: sleeves in the lake with a trout let go, at noon, at dusk and by the lantern, a sheet each, larger.
     static void SleeveLate()
     {
-        float now = Arm.Sunk;
-        foreach (float hour in new[] { 19.5f, 23.5f }) foreach (float sunk in new[] { 1.6f, now }) Run(() =>
+        foreach (float hour in new[] { 12, 19.5f, 23.5f }) Run(() =>
         {
-            FilmSize(); Columns = 3; Hour(hour); Arm.Sunk = sunk;
-            Step(1); Land("무지개송어", 1); Step(3.3f);
+            FilmSize(); (Wide, High, Columns) = (1280, 720, 2); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Hour(hour); Step(1); Land("무지개송어", 1); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false; Step(0.5f);
-            for (int i = 0; i < 3; i++) { Step(0.9f); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes); }
-            Arm.Sunk = now; Sheet($"sleeve-{hour * 10:0}-{sunk * 10:0}"); Columns = 5;
+            for (int i = 0; i < 4; i++) { Step(i == 0 ? 0.6f : 0.9f); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes); }
+            Sheet($"sleeve-{hour * 10:0}"); Columns = 5;
         });
     }
 
     /// `LetGoBoat`, `LetGoBoatHeavy`, `LetGoBoatLamp`: a trout let go over the side of the boat, to port and to starboard, the first 1.8 s every 0.1 s. OVER: where hands and snout are in the view (0 to 1, left to right and from below).
     static void LetGoBoat() { LetGoBoat("", 12, 1, -15); LetGoBoat("", 12, 1, 15); }
     static void LetGoBoatHeavy() { LetGoBoat("-heavy", 12, 4, -15); LetGoBoat("-small", 12, 0.3f, 15); }
-    static void LetGoBoatLamp() => LetGoBoat("-lamp", 23.5f, 1, -15);
+    static void LetGoBoatLamp() => LetGoBoat("-lamp", 23.5f, 1, -15); // a side a run: with both Unity stood still
+    static void LetGoBoatLampRight() => LetGoBoat("-lamp", 23.5f, 1, 15);
     static void LetGoBoat(string name, float hour, float kg, float looks) => Run(() =>
     {
         FilmSize(); Columns = 6; Aboard(); player.transform.Rotate(0, looks, 0); Hour(hour);
@@ -1265,9 +1265,34 @@ public static partial class HandsCheck
         try
         {
             angler.Reel = true; Step(Dt); angler.Reel = false; var line = new System.Text.StringBuilder();
+            // CLEAR: how far the arms' skin and cloth go past the horns of the oarlocks, and the fish past them too.
+            var boat = Rower.Under.transform; var horns = new List<Vector3>();
+            foreach (var f in boat.GetComponentsInChildren<MeshFilter>()) foreach (var v in f.sharedMesh.vertices)
+            {
+                var q = boat.InverseTransformPoint(f.transform.TransformPoint(v));
+                if (Mathf.Abs(Mathf.Abs(q.x) - 0.661f) < 0.07f && Mathf.Abs(q.z - 0.4f) < 0.07f && q.y > 0.3f) horns.Add(f.transform.TransformPoint(v));
+            }
+            float top = horns.Max(h => h.y); horns = horns.Where(h => h.y > top - 0.05f).Distinct().ToList(); Debug.Log($"HORNS {horns.Count}, top {boat.InverseTransformPoint(new Vector3(boat.position.x, top, boat.position.z)).y:0.000}, water {Of<float>(angler, "waterAt") - boat.position.y:0.000}");
+            string Clear()
+            {
+                string said = "";
+                foreach (var s in Of<Arm[]>(hands, "arms").SelectMany(a => a.GetComponentsInChildren<SkinnedMeshRenderer>()).Concat(angler.Caught.GetComponentsInChildren<SkinnedMeshRenderer>().Take(1)))
+                {
+                    var mesh = new Mesh(); s.BakeMesh(mesh, true); float near = 1e9f, over = 1e9f;
+                    foreach (var v in mesh.vertices.Select(s.transform.TransformPoint)) foreach (var h in horns)
+                    {
+                        float d = (v - h).sqrMagnitude; if (d < near) near = d;
+                        if (new Vector2(v.x - h.x, v.z - h.z).sqrMagnitude < 2.5e-5f) over = Mathf.Min(over, v.y - h.y); // straight above it, or below: then it goes through
+                    }
+                    Object.DestroyImmediate(mesh); if (near < 0.04f) said += $" {s.transform.root.name}/{s.name} {Mathf.Sqrt(near) * 1000:0} mm{(over < 1 ? $" (over it {over * 1000:0})" : "")}";
+                }
+                return said;
+            }
             for (int i = 0; i < 18; i++)
             {
-                Step(kg < 0.5f ? 0.25f : 0.1f); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes);
+                for (int k = 1; kg >= 0.5f && k < 3; k++) { Step(Dt * 2); string near = Clear(); if (near != "") Debug.Log($"CLEAR{name} {looks} {i * 0.1f + k * Dt * 2:0.00}:{near}"); }
+                Step(kg < 0.5f ? 0.25f : Dt * 2); { string near = Clear(); if (near != "") Debug.Log($"CLEAR{name} {looks} {(i + 1) * 0.1f:0.00}:{near}"); }
+                cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes);
                 if (panels[^1].GetPixels32().All(c => c.r + c.g + c.b == 0)) { Debug.Log($"DARK picture {i}"); panels.RemoveAt(panels.Count - 1); Seen(Eyes); }
                 string At(Vector3 p) { var v = cam.WorldToViewportPoint(p); return $"{v.x:0.00},{v.y:0.00}"; }
                 line.Append($"\n{(i + 1) * 0.1f:0.0}: left {At(Wrist(0))} right {At(Wrist(1))} belly {At(angler.Cradle)} snout {At(angler.Mouth)}");

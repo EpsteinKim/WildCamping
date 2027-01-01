@@ -1866,6 +1866,8 @@ public partial class Angler : MonoBehaviour
 
     // --- letting go
 
+    const float Aft = 0.26f; // m towards the stern from straight over the side: the oarlock is ahead there, and the arm on that side went through its horns
+
     /// Water that a kneeling angler can reach ahead, deep enough for this fish to lie in.
     bool Bank(out Vector3 at)
     {
@@ -1888,6 +1890,7 @@ public partial class Angler : MonoBehaviour
             for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.75f; far += 0.1f)
             {
                 var there = transform.position + way * far;
+                if (Rower.Under) there -= Flat(Rower.Under.transform.forward).normalized * Aft;
                 float deep = level - SeenBed(there);
                 if (deep < most || Rower.Under && Rower.Under.Covers(there)) continue;
                 (found, most, at) = (true, deep, new Vector3(there.x, level, there.z));
@@ -2004,7 +2007,7 @@ public partial class Angler : MonoBehaviour
             lie = Quaternion.AngleAxis(16 * Loosened, Shank) * lie * Quaternion.Euler(0, 0, slewed);
             // It goes round with the body, which in a boat turns a quarter: straight across to the rail it ran ahead of the eye and out of the view.
             Vector3 Round(Vector3 from, float turn) => transform.position + Quaternion.Euler(0, facing * turn, 0) * (from - transform.position);
-            var at = (Near ? Vector3.Lerp(shown + takenOff * (1 - close), rest, t) : Vector3.Lerp(Round(snout, t), Round(rest, t - 1), t)) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t + (Rower.Under ? 0.38f * Mathf.Sin(t * Mathf.PI) : 0)); // over the rail, and the wrists over the oarlock
+            var at = (Near ? Vector3.Lerp(shown + takenOff * (1 - close), rest, t) : Vector3.Lerp(Round(snout, t), Round(rest, t - 1), t)) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t + (Rower.Under ? 0.42f * Mathf.Sin(Mathf.Pow(t, 1.6f) * Mathf.PI) : 0)); // over the rail, and down only once the arms are past the oarlock
             // The hand that holds it yields to the one at the hook: a little while that works, and after it as the hook comes free.
             float works = Unhooking * (1 - Drawing);
             float Tug(float seed) => (Mathf.PerlinNoise(letting * 2.4f, seed) - 0.5f) * works;

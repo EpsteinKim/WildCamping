@@ -478,3 +478,9 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - It rises 0.38 m on the way (0.3 before), or the right wrist went through the oarlock on the port side.
 - Overboard in Hands: while letting go the elbows hang towards the lower edge (`hint`), and the shoulder goes out of the view as far as the arm allows; where the arm was 2 cm short it stayed in, and the sleeve's end was a ball (starboard, 1.3 s).
 - `LetGoBoat`, `LetGoBoatHeavy` (4 kg, 0.3 kg), `LetGoBoatLamp`. Under 0.5 kg the fish was never lost: it goes down only once the body is round.
+
+### Wet sleeve by the lantern; the oarlock (2027-01-01)
+- Wet against dry cloth: 0.19 on the soaked hem of jeans in a photograph (same sun), wet sand about 0.5 (Lekner and Dorf 1988, Twomey 1986); ours 0.3 to 0.6 by soak.py and `Arm.Sunk`. The colour was not too dark: under water by the lamp there was no lit side, one flat shape. `Bounce`: while `dipped`, cloth has 1.2 of `thrown` from the lamp's side and above. Lamp only (not by the hearth), not dry cloth. Linear brightness under water 0.011 to 0.020 and 0.017 to 0.028, so a little brighter than a stone in shade (0.018), see the lit ones in wet-oarlock/sleeve-before-after.jpg; noon and dusk as before within the waves. No photograph of wet cloth by lamplight was found.
+- Oarlock, measured by `LetGoBoat` (CLEAR lines: skin, cloth and fish to the horns, every 1/30 s). Before: right wrist 34 mm BELOW the horn's top at 0.90 s to port, left sleeve through it from 0.80 s to starboard. Now `Aft` 0.26 m towards the stern (Bank, so landing aboard too), 0.42 m up and down later (t^1.6), and to starboard the left elbow does not hang. Hands 30 mm clear at least, fish 37.
+- Left: cloth of the upper sleeve still goes through the horn, below the edge of the view: to port at 0.93 s, to starboard 0.87 to 0.97 s.
+- By lamp, one side of the boat a run (`LetGoBoatLamp`, `LetGoBoatLampRight`): two stood still.

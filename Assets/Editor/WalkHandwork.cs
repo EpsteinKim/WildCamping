@@ -5,6 +5,45 @@ using UnityEngine.Rendering.HighDefinition;
 
 public static partial class WalkCheck
 {
+    /// Every 0.1 s: a round taken up from the pile, and the first lump of resin off the trunk by the path. Tools/unity.sh WalkCheck.LogLift "WALKED", and WalkCheck.FirstLump
+    public static void LogLift()
+    {
+        Ready(12, 0); (W, H) = (960, 540);
+        Call(player.GetComponent<Pouch>(), "Awake");
+        var stool = player.GetComponent<Stool>();
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        Vector3 fire = camper.fire.transform.position, heap = player.GetComponent<Chopper>().rounds.position;
+        Stand(heap + (fire - heap).normalized * 1.3f, heap); Look(heap + Vector3.up * 0.1f); Play(1);
+        Call(stool, "Take");
+        for (int i = 0; i < 30; i++)
+        {
+            Play(0.1f); Shot($"log-{i:00}");
+            Debug.Log($"LIFT log {i}: {Of(stool, "act")} {(float)Of(stool, "t"):0.00}, eye {cam.transform.localPosition:F2} pitch {walker.Pitch:0}, foot {((Transform)Of(stool, "seat")).position.y - player.transform.position.y:0.00}");
+        }
+        Close();
+    }
+    public static void FirstLump()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic;
+        Ready(12, 0); (W, H) = (960, 540);
+        Call(player.GetComponent<Pouch>(), "Awake");
+        typeof(Camper).GetField("chores", any).SetValue(camper, player.GetComponents<Chore>());
+        var forage = player.GetComponent<Forage>(); var fire = camper.fire.transform.position;
+        forage.Begin(camper); Stand(fire + Vector3.forward * 2, fire); Play(0.1f);
+        typeof(Forage).GetField("trees", any).SetValue(forage, new Thicket(ground));
+        typeof(Forage).GetField("weeping", any).SetValue(forage, typeof(Forage).GetMethod("Weeping", any).Invoke(forage, new object[] { angler }));
+        forage.Follow(int.MaxValue);
+        var find = forage.Around.Where(f => f.food == Food.Resin).OrderBy(f => (f.at - fire).sqrMagnitude).First();
+        Stand(find.at + find.bark.outward * 1.5f, find.at); Look(find.at); Play(1); Hint.Over();
+        forage.Use(null);
+        for (int i = 0; i < 28 && forage.Busy; i++)
+        {
+            Play(0.1f); Shot($"lump-{i:00}");
+            Debug.Log($"LIFT lump {i}: {(float)Of(forage, "t"):0.00}, eye to the lump {(find.at - cam.transform.position).magnitude:0.00} m");
+        }
+        Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
     /// A ring of thread wound on the blank by day, and the first one by the fire at night. The resin off a spruce and the fish in the cork: up to 6424f4af1. The cord and the letting go: up to 884fb38cd. Tools/unity.sh WalkCheck.Handworks "WALKED"
     public static void Handworks()
     {

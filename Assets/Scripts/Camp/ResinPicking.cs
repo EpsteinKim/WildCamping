@@ -157,6 +157,7 @@ public class ResinPicking : Handwork
             return hit && Mathf.Abs(1 - far - round) < 0.035f;
         }
         if (!On(high, 0, out place.at, out place.outward) || round < 0.08f || !On(high + 0.05f, 30 * 0.2f / Mathf.Max(0.16f, round), out place.brace, out place.braceOut)) return null;
+        if (On(high + 0.16f, 30 * 0.2f / Mathf.Max(0.16f, round), out var above, out var aboveOut)) (place.brace, place.braceOut) = (above, aboveOut); // over the hand that picks: beside it the left thumb lay on the resin, tip to tip with the right one
         // As on photographs of spruces: orange brown where it is thick, a whitish crust only along the edge, thin tongues beside it that end in a drop, and the bark dark round it.
         var (points, uvs, sides, spots) = (new List<Vector3>(), new List<Vector2>(), new List<int>(), new Vector3[3]);
         bool Tongue(float top, float tall, float half, float beside, int rows, int across, bool drop)
@@ -284,6 +285,7 @@ public class ResinPicking : Handwork
         reaches = facing * way;
         onLump = HandHold.Pinch(tips, Vector3.zero, Vector3.forward, Quaternion.Inverse(way) * new Vector3(-0.46f, -0.87f, -0.2f), Grips.Take);
         onBark = new HandHold(palm, Vector3.zero, Vector3.forward);
+        onBark.Pose(-1).Thumb = new Vector3(0.45f, -0.1f, 0.89f); // along the forefinger, as on a round trunk
         (onLump.Elbow, onBark.Elbow) = (facing * new Vector3(0.35f, -0.75f, -0.55f), facing * new Vector3(-0.4f, -0.8f, -0.45f));
         Pick(0, 0);
         Lean(0);

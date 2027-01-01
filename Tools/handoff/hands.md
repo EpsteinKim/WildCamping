@@ -418,3 +418,8 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - Right thumb: its pad lies on the back of the blade, by measure of the skin in Blender (0.4 mm in, 0.1 mm off the middle; from c1da0ec36 on it hung 6 mm over it and 7 to the side). NOT yet seen in Unity.
 - The knife has flat sides and one narrow bevel (0.2 of its height): with the ridge at 0.42 it was a dagger.
 - Pictures: `WalkCheck.WhittledHands`, 1920x1080. 34 pictures in one run were stopped at 12 GB, 25 pass.
+
+## A small fish flung up over the rod on a short line, mended 2027-01-01
+- Cause: the time step. Rod and line were worked out a whole frame each, one after the other, so the pull was a frame behind the tip; half a metre of line is a stiff spring (some 130 N/m) on which a small fish swings three or four times a second. At 60 ms: 0.28 kg 8 N / 0 N in turn, 2.1 m over the water, rod nearly straight; 0.15 kg already at 33 ms. Not the winding, not the turning of the rod, not the point the pull aims at: each taken out alone changed nothing.
+- Now (`Angler.Together`, only while `brief`) they take turns every 1/120 s within the frame. 17, 33 and 60 ms give the same: no slack, most pull 2.9 N for 0.28 kg, rod bent 67 degrees. Same number of steps as before.
+- `Flung` measures and pictures it (arms/flung-old-new.jpg). Over 1.5 m of line, and once landed, rod and line still go a frame each.

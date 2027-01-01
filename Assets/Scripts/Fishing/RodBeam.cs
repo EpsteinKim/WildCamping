@@ -161,18 +161,19 @@ public class RodBeam
         for (int i = 2; i < Nodes; i++) { float u = (Arc[i] - taper.free) / (taper.length - taper.free); speed[i] += velocity * (u * u); }
     }
 
-    public void Tick(float dt)
+    /// `from` and `to`: only that part of the frame, so that the line can be worked out between (Angler.Together).
+    public void Tick(float dt, float from = 0, float to = 1)
     {
         if (!(dt > 0)) return;
-        dt = Mathf.Min(dt, 0.1f);
+        dt = Mathf.Min(dt, 0.1f) * (to - from);
         while (ahead < dt - 1e-7)
         {
             ahead += Step;
-            float t = Mathf.Clamp01((float)(ahead / dt));
+            float t = Mathf.Lerp(from, to, (float)(ahead / dt));
             Advance(Vector3.Lerp(lastButt, butt, t), Quaternion.Slerp(lastTurn, turn, t));
         }
         ahead -= dt;
-        (lastButt, lastTurn) = (butt, turn);
+        if (to >= 1) (lastButt, lastTurn) = (butt, turn);
         Show(1 - (float)(ahead / Step));
     }
 

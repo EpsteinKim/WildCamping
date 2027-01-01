@@ -823,9 +823,9 @@ public partial class Angler : MonoBehaviour
         // Said once the picture is back: the dark lies over the words too.
         if (fell != null && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { Hint.Drop("물고기가 걸렸다!", "hooked"); Say(fell); fell = null; }
         lastTip = straight;
-        if (!flown) beam.Tick(dt);
-        bend = beam.Tip - straight;
-        tip = BuildRod();
+        bool together = brief && !flown;
+        if (!flown && !together) beam.Tick(dt);
+        if (!together) { bend = beam.Tip - straight; tip = BuildRod(); }
 
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
@@ -846,7 +846,8 @@ public partial class Angler : MonoBehaviour
         Suit(dt);
         Hull(dt);
         Netting(dt);
-        if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else { Sim.Tick(dt, tip, waterAt, reel); Bump(dt); }
+        if (together) { Together(beam, dt, reel); bend = beam.Tip - straight; tip = BuildRod(); Bump(dt); }
+        else if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else { Sim.Tick(dt, tip, waterAt, reel); Bump(dt); }
         Turn(winds && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)
@@ -1507,6 +1508,19 @@ public partial class Angler : MonoBehaviour
     float acrossTo = -38; // degrees in the view the float or spinning rod is turned to its side after the strike and in the fight
     Tackle beamFor;
     float beamLength;
+
+    /// Rod and line in turn, 1/120 s each, with a fish on a short line. A whole frame each, the pull was a frame behind the tip: on half a metre of
+    /// line a small fish swings on it three or four times a second, and at 30 or 17 frames a second it was flung up over the rod (HandsReview.Flung).
+    void Together(RodBeam beam, float dt, float reel)
+    {
+        int parts = Mathf.Max(1, Mathf.CeilToInt(dt * 120 - 0.01f));
+        for (int i = 0; i < parts; i++)
+        {
+            beam.Line(Mathf.Min(Sim.Tension, 25) * (1 + 0.22f * holding * Nod), Sim.HookPosition, Sim.Tension > 0 ? FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength) : 0);
+            beam.Tick(dt, (float)i / parts, (i + 1f) / parts);
+            Sim.Tick(dt / parts, beam.Tip, waterAt, reel);
+        }
+    }
 
     /// The beam of the rod in the hand, made anew when the rod changes.
     RodBeam Beam()

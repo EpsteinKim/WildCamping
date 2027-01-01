@@ -990,6 +990,31 @@ public static partial class HandsCheck
         });
     }
 
+    /// `Flung`: a crucian on the float rod wound in to half a metre and held there 6 s, at 60, 30 and 17 frames a second. FLUNG lines: whether it is thrown about; pictures of the slowest, every 0.24 s.
+    static void Flung()
+    {
+        foreach (float dt in new[] { 1 / 60f, 1 / 30f, 0.06f }) foreach (float kg in new[] { 0.15f, 0.28f, 0.4f }) Run(() =>
+        {
+            bool seen = dt > 0.05f; if (seen) { FilmSize(); Columns = 10; }
+            void Pace() { angler.Tick(dt); hands.Draw(dt); }
+            UnityEngine.Random.InitState(3); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Float);
+            var s = Species.Of("붕어"); Hooked(kg, 6, -1, s.might + s.pull * kg, "붕어"); angler.Hold = true; Step(Dt); angler.Hold = false; Set(angler.Sim, "timer", 1f);
+            var tired = typeof(FishingSim).GetProperty("Stamina"); angler.Reel = true;
+            for (float t = 0; t < 20 && angler.Sim.LineLength > 0.55f; t += dt) { tired.SetValue(angler.Sim, 0.5f); Pace(); }
+            float high = -9, out_ = -9, most = 0, fast = 0, tips = 0, mean = 0, turn = 0; int slack = 0, n = 0; var at = angler.Sim.HookPosition; var tip = angler.Sim.Line[0];
+            for (float t = 0; t < 6; t += dt, n++)
+            {
+                tired.SetValue(angler.Sim, 0.5f); Pace(); if (seen && n % 4 == 0 && n < 80) Seen(Eyes);
+                float pull = angler.Sim.Tension; mean += pull; most = Mathf.Max(most, pull); if (pull < 0.05f) slack++;
+                fast = Mathf.Max(fast, Vector3.Distance(at, at = angler.Sim.HookPosition) / dt); tips = Mathf.Max(tips, Vector3.Distance(tip, tip = angler.Sim.Line[0]) / dt);
+                high = Mathf.Max(high, at.y - tip.y); out_ = Mathf.Max(out_, at.y - Of<float>(angler, "waterAt"));
+                var b = ((RodBeam)typeof(Angler).GetMethod("Beam", Own).Invoke(angler, null)).Points; turn += Vector3.Angle(b[1] - b[0], b[^1] - b[^2]);
+            }
+            angler.Reel = false; if (seen) Sheet($"flung-{kg * 1000:0}"); Columns = 5;
+            Debug.Log($"FLUNG {dt * 1000:0} ms {kg} kg: {angler.Sim.Fish}, fish over the tip {high:0.00} m, over the water {out_:0.0} m, fish {fast:0.0} m/s, tip {tips:0.0} m/s, pull {mean / n:0.0} N, most {most:0.0}, slack {100f * slack / n:0} %, rod bent {turn / n:0} deg");
+        });
+    }
+
     /// `Tires`: no pictures: from 2 m of line and half its strength on, how many seconds until a fish is landed by itself. TIRES lines, to set two versions of the rod against each other.
     static void Tires()
     {

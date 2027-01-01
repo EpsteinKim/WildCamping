@@ -1736,8 +1736,18 @@ public partial class Angler : MonoBehaviour
             fish.Led = Sim.Fish == FishState.Hooked ? AtTop : 0;
             fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
-            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y - raised)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom,
-                AtTop * Mathf.Lerp(0.45f, 0, Lamped(fish.transform.position))); // on its side at the top the wet flank throws the sky back, or it lies there in the colours of the stones; at 0.7 in the sun it burnt out to a white cut-out. A lamp by night is no sky: the raised eye made a pale pink lump of it
+            if (life)
+            {
+                float under = waterAt - Sim.FishPosition.y - raised, murk = InStream ? Spate.At(Save.Clock()) : 0, lamped = Lamped(fish.transform.position);
+                float hidden = sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, under));
+                float top = AtTop * Mathf.Lerp(0.45f, 0, lamped); // on its side at the top the wet flank throws the sky back, or it lies there in the colours of the stones; at 0.7 in the sun it burnt out to a white cut-out. A lamp by night is no sky: the raised eye made a pale pink lump of it
+                // Under the water, as it turns, its scales throw the sky back for a moment: what an angler sees first of a fish in clear water. A short glint,
+                // not a lamp: by day, little under cloud, none by night but by a lamp; less through the water above it, none through murk or where it is hidden.
+                float light = Mathf.Max(Mathf.Clamp01(life.Sunward.y * 4) * Mathf.Lerp(0.25f, 1, Weather.Now.Sun), 0.5f * lamped);
+                float flank = Flashes ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, fish.Flash)) * 0.5f * light * (1 - hidden) * Mathf.Exp(-Mathf.Max(0, under) / 1.2f) * (1 - murk) : 0;
+                Veiled = (hidden, murk, Sim.Bottom, top, flank);
+                fish.Veil(hidden, murk, Sim.Bottom, Mathf.Max(top, flank));
+            }
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
@@ -2057,6 +2067,10 @@ public partial class Angler : MonoBehaviour
     }
     /// 0 to 1: a beaten fish near the angler lies on its side at the top, net or no net, as on any film of one. Only drawn there, as Topped.
     public float AtTop => Mathf.Max(Topped, beaten);
+    /// For the checks: the flank's glint under water on (the game) or off (a picture of before).
+    public static bool Flashes = true;
+    /// What the drawn fish was last veiled with: how hidden, the murk, the bottom, the gleam at the top and the flank's glint.
+    public (float hidden, float murk, float bottom, float top, float flank) Veiled { get; private set; }
     /// 1 for a fish of 100 g and less, 0 from 300 g: how much it is a small one, for how it is drawn.
     float Little => Mathf.Clamp01((0.3f - kg) / 0.2f);
     Fish swimsOff; // let go, swimming off by itself

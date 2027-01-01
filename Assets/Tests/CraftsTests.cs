@@ -25,7 +25,7 @@ public class CraftsTests
         s.fork = false;
         Assert.That(Next(s), Is.Null, "nothing caught: no stick can be peeled yet");
         all.Add(new Catch { kind = "쏘가리", kg = 0.3f, hours = 12 });
-        Assert.That(Crafts.Next(s).words, Does.Contain("모닥불"));
+        Assert.That(Crafts.Next(s).words, Does.Contain("작업대"));
         told.Add("laid float");
         Assert.That(Next(s), Is.Null);
     }
@@ -81,7 +81,7 @@ public class CraftsTests
         told.Add("gear");
         Assert.That(Next(s), Is.Null, "nothing else learnt");
         bag.Add(Food.Scrap);
-        Assert.That(Crafts.Next(s).words, Does.Contain("Tab").And.Contain("생선 조각을 골라 F"));
+        Assert.That(Crafts.Next(s).words, Does.Contain("작업대를 보고 E").And.Not.Contain("Tab"));
         told.Add(Next(s));
         Assert.That(Next(s), Is.Null);
         told.Clear(); Gear.Made(Gear.Thing.Line);
@@ -160,6 +160,25 @@ public class CraftsTests
         Assert.That(Next(s), Is.EqualTo("chum how"));
         told.Add("chum how");
         Assert.That(Next(s), Is.Null);
+    }
+
+    /// On the first morning drying waits for the trader, who wants the same fish, and the handful of bait for eleven o'clock; whoever never barters hears of both in the evening.
+    [Test]
+    public void TheFirstMorningIsNotCrowded()
+    {
+        for (int i = 0; i < 2; i++) all.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 20 });
+        told.Add("gear"); told.Add("craft Grip"); told.Add("craft Float");
+        bag.AddRange(new[] { Food.Worm, Food.Worm, Food.Worm });
+        var s = Now();
+        (s.day, s.bag, s.small) = (1, 2, true);
+        Assert.That(Next(s), Is.Null);
+        s.part = 1; Assert.That(Next(s), Is.Null);
+        s.part = 2; Assert.That(Next(s), Is.EqualTo("drying"));
+        told.Add("trader");
+        s.part = 0; Assert.That(Next(s), Is.EqualTo("drying"));
+        told.Add("drying");
+        Assert.That(Next(s), Is.Null, "one thing, not two");
+        s.part = 1; Assert.That(Next(s), Is.EqualTo("chum how"));
     }
 
     /// Two short sentences at most, in one voice.

@@ -38,7 +38,7 @@ public static class WorkbenchPage
             if (r.can) paper.Write(row, 820, 10, 200, "지금", 54);
         }
         if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 90, board.note, 48); // clear of the thumb
-        Keys(paper, left, Side + 110, 1300, "휠  고르기     왼쪽 버튼  갈래     Tab  덮기", 48);
+        Keys(paper, left, Side + 110, 1300, "휠  고르기     F  갈래     N  덮기", 48);
         if (board.Picked is not { } it) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, it.key, 374, 340, it.learnt ? 1 : 0.8f);
         paper.Write(right, Side, 390, 640, it.name, 88);

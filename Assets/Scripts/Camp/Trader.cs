@@ -90,7 +90,7 @@ public class Trader : Chore
         if (turning > 0)
         {
             walker.Toward(Quaternion.Euler(0, -30, 0) * (lies.position + Vector3.up * 0.4f - eye.position), 1 - Mathf.Exp(-dt * 10));
-            if ((turning -= dt) <= 0) Open(Gives().Count > 0);
+            if ((turning -= dt) <= 0) Open(Gives().Count > 0 || Trade.Tally == 0); // with empty hands and nothing in the book: what to bring
         }
         if ((called -= dt) > 0 && boat.gameObject.activeSelf) Glow.Note("상인의 배", lies.position + Vector3.up * 0.3f, 1.4f, 0.5f, 0, Mathf.Clamp01(called)); // where the bell rang
         if (rings >= 0 && (rings -= dt) < 0)
@@ -228,6 +228,7 @@ public class Trader : Chore
         if (f.sort is Favours.Sort.Smoked or Favours.Sort.Dried)
             for (int i = 0; i < f.many; i++) { pouch.Spend(f.sort == Favours.Sort.Smoked ? Food.Smoked : Food.Dried); Drying.Of(gameObject, f.sort == Favours.Sort.Smoked).Give(f.kind); }
         Favours.Thank(Save.Clock(), Angler.Catches);
+        Hint.First("trader"); // that was a barter too
         angler.ShowBands();
         nod = 0;
         Speak(f.thanks + "\n" + f.gift switch
@@ -260,6 +261,9 @@ public class Trader : Chore
     System.Action redraw;
     bool padded;
 
+    /// Under which it is kept that one came with nothing to hand over: the corner is quiet till the next visit.
+    public static string Empty(int day) => "trader empty " + day;
+
     static bool Closed(string word) => (word[^1] - '가') % 28 != 0;
 
     /// `giving`: what one has brought, else what lies in the boat. `news`: what has just been done, in the place of the word on how it goes.
@@ -268,7 +272,7 @@ public class Trader : Chore
     public Page Draw(VisualElement root, bool giving, string news = null, int at = 0)
     {
         padded = Controls.PadLast;
-        Hint.First("trader"); // the corner sends nobody here again (Goals)
+        if (Gives().Count == 0) Hint.First(Empty((int)(Save.Clock() / 24)));
         Page page = null;
         redraw = () => Open(giving, news, page.At);
         var lines = new List<Page.Line>();
@@ -277,10 +281,10 @@ public class Trader : Chore
             foreach (var g in Gives())
             {
                 int room = Trade.Room(g.sort), more = Trade.More(g.sort, g.kg, g.kind), worth = Trade.Worth(g.sort, g.kg) + more;
-                lines.Add(new() { name = g.name, off = room <= 0, value = () => room <= 0 ? "오늘은 더 받지 않음" : $"+{worth}푼{(more > 0 ? " (부탁한 것)" : "")}, {g.many}개 가운데 {Mathf.Min(g.many, room)}개까지", choose = () =>
+                lines.Add(new() { name = g.name, off = room <= 0, value = () => room <= 0 ? "오늘은 더 받지 않음" : $"+{worth}푼{(more > 0 ? " (부탁한 것)" : "")}, {Mathf.Min(g.many, room)}{(g.sort == Barter.Fish ? "마리" : "개")} 넘길 수 있음", choose = () =>
                 {
                     int got = Trade.Bring(g.sort, g.kg, g.kind);
-                    if (got > 0) { g.gone(); nod = 0; }
+                    if (got > 0) { g.gone(); nod = 0; Hint.First("trader"); } // the corner sends nobody here again (Goals)
                     Open(true, $"{g.name}{(Closed(g.name) ? "을" : "를")} 넘기고 {got}푼을 적었다", page.At);
                 } });
             }
@@ -302,9 +306,9 @@ public class Trader : Chore
         if (Row() is { } favour) { if (found && lines.Count > 0) (lines[0].gap, favour.gap) = (true, false); lines.Insert(found ? 0 : lines.Count, favour); }
         lines.Add(new() { name = giving ? "물건 보기" : "가져온 것 넘기기", gap = true, choose = Turn });
         lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
-        string how = none ? giving ? "지금은 넘길 것이 없습니다. 물고기를 낚아 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
+        string how = none ? giving ? "지금은 넘길 것이 없습니다. 오후 세 시 전에 물고기를 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
             : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : $"푼으로 가져갑니다. {Trade.Usual * 1000:0} g쯤 되는 물고기 한 마리가 {Trade.Worth(Barter.Fish, Trade.Usual)}푼이고, 클수록 더 받습니다";
-        if (giving && Trade.Asks is { } asks) how = $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 찾습니다. 그것은 값을 두 배로 적습니다";
+        if (giving && Trade.Asks is { } asks) how = (none ? how + "\n" : "") + $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 찾습니다. 그것은 값을 두 배로 적습니다";
         else if (!giving && Trade.Next is { } next) how += $"\n다음에 올 때는 {next}{(Closed(next) ? "을" : "를")} 찾는다고, 값을 두 배로 쳐 준다고 적혀 있습니다";
         if (found && news == null) how = "부탁받은 것을 이제 마칠 수 있습니다. 맨 위의 줄을 고르세요";
         else if (Favours.Due(Save.Clock(), Smoker)) how += "\n상인이 부탁할 것이 하나 있다고 합니다. 아래의 '부탁 듣기'를 고르세요";

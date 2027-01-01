@@ -955,6 +955,52 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Short`: a small crucian wound right up to the float rod, off to the right and to the left, and kept untired there, 7.5 s from 2 m of line on, every 0.25 s. SHORT: how far tip and fish travel in them and how often the rod changes its side.
+    static void Short()
+    {
+        foreach (float side in new[] { 3f, -3f }) Run(() =>
+        {
+            FilmSize(); Columns = 10;
+            UnityEngine.Random.InitState(3); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Float);
+            Hooked(0.18f, 6, side, 2, "붕어"); angler.Hold = true; Step(Dt); angler.Hold = false; Set(angler.Sim, "timer", 1f);
+            var tired = typeof(FishingSim).GetProperty("Stamina"); angler.Reel = true;
+            for (int i = 0; i < 60 * 20 && angler.Sim.LineLength > 2; i++) { tired.SetValue(angler.Sim, 0.5f); Step(Dt); }
+            float tips = 0, fishes = 0, was = Of<float>(angler, "leanSide"); int turned = 0; var tip = angler.Sim.Line[0]; var at = angler.Sim.HookPosition;
+            for (int f = 0; f < 30; f++)
+            {
+                for (int i = 0; i < 15; i++)
+                {
+                    tired.SetValue(angler.Sim, 0.5f); Step(Dt);
+                    tips += Vector3.Distance(tip, tip = angler.Sim.Line[0]); fishes += Vector3.Distance(at, at = angler.Sim.HookPosition);
+                    float lean = Of<float>(angler, "leanSide"); if (lean * was < 0) turned++; was = lean;
+                }
+                Seen(Eyes);
+            }
+            Debug.Log($"SHORT {side}: {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, tip {tips:0.0} m, fish {fishes:0.0} m, sides changed {turned}");
+            for (int i = 0; i < 180 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); Step(Dt); }
+            angler.Reel = false; Debug.Log($"SHORT {side}: tired, {angler.Sim.Fish}");
+            Sheet(side > 0 ? "short-right" : "short-left"); Columns = 5;
+        });
+    }
+
+    /// `Tires`: no pictures: from 2 m of line and half its strength on, how many seconds until a fish is landed by itself. TIRES lines, to set two versions of the rod against each other.
+    static void Tires()
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure }) foreach (float kg in new[] { 0.18f, 0.5f, 1.2f }) for (int seed = 1; seed <= 3; seed++)
+        {
+            int k = seed;
+            Run(() =>
+            {
+                UnityEngine.Random.InitState(k); Call(angler, "NewRig"); Step(1); Thrown(way);
+                Hooked(kg, 6, k * 3 - 6, 10 * kg, "붕어"); angler.Hold = true; Step(Dt); angler.Hold = false; Set(angler.Sim, "timer", 1f);
+                var tired = typeof(FishingSim).GetProperty("Stamina"); angler.Reel = true;
+                for (int i = 0; i < 60 * 20 && angler.Sim.LineLength > 2; i++) { tired.SetValue(angler.Sim, 0.5f); Step(Dt); }
+                int n = 0; float sum = 0; for (; n < 60 * 40 && angler.Sim.Fish == FishState.Hooked; n++) { angler.Reel = angler.Sim.Tension < 7; Step(Dt); sum += angler.Sim.Tension; }
+                angler.Reel = false; Debug.Log($"TIRES {way} {kg} kg {k}: {n * Dt:0.0} s, mean pull {sum / Mathf.Max(1, n):0.0} N, {angler.Sim.Fish}");
+            });
+        }
+    }
+
     /// `Receives`: a small crucian and a trout up on the line of the float rod into the hand, every 0.1 s, then the hook out, every 0.25 s. RECEIVE: when the hand closed, and how far palm and fish were apart on the way.
     static void Receives()
     {

@@ -102,7 +102,9 @@ public partial class Angler : MonoBehaviour
     /// 0 to 1: on its way down.
     public float Lowers => Kneeling ? Mathf.InverseLerp(Near ? Hookless + 0.2f : 0.15f, Near ? Hookless + 1.15f : Down, letting) : 0;
     /// The fingers feel for the shank of the hook and take it (1), turn it, the fish kicks and they slip, take it again and turn it out.
-    public float Pinches => Near ? ToHook(-1.32f, -1.12f) - 0.6f * ToHook(-0.78f, -0.6f) + 0.6f * ToHook(-0.52f, -0.4f) : 1;
+    public float Pinches => sticks ? 1 : Near ? ToHook(-1.32f, -1.12f) - 0.6f * ToHook(-0.78f, -0.6f) + 0.6f * ToHook(-0.52f, -0.4f) : 1;
+    /// The disgorger pushed on against the bend of the hook, 0 to 1, before it is turned and drawn.
+    public float Pushed => sticks ? ToHook(-0.9f, -0.35f) * (1 - ToHook(-0.15f, 0.05f)) : 0;
     /// The first turn is slow and the hook holds; the second gathers, and is short and hard.
     public float Loosened => Near ? 0.7f * (ToHook(-1.1f, -0.75f) - ToHook(-0.8f, -0.62f)) - 0.2f * (ToHook(-0.42f, -0.26f) - ToHook(-0.2f, -0.14f)) + 0.85f * ToHook(-0.2f, -0.02f) : 0;
     /// The hand that holds the fish: it closes hard as that kicks, its thumb slips and finds its place again.
@@ -1832,7 +1834,7 @@ public partial class Angler : MonoBehaviour
     void ToMouth(float dt, int n, float t)
     {
         // From the corner of the mouth, not across the chin from the snout; or the hook in the fingers. Before the eyes it is the near corner, and the shank stands out of it for them to take.
-        var Mouth = HookAt = fish.Lip(Near ? eye.position : tip, dt) + Out * (0.07f * Drawing + Gives) + (Near ? Wrung * Shank * 0.012f : Vector3.zero);
+        var Mouth = HookAt = fish.Lip(Near ? eye.position : tip, dt) + Out * (0.07f * Drawing + Gives) + (Near ? Wrung * Shank * (swallowed ? 0.02f * Drawing - 0.008f : 0.012f) : Vector3.zero); // swallowed: only the line comes out of the mouth
         if (Near && rigHook)
         {
             var turned = Wrung * Quaternion.LookRotation(Shank, Vector3.Cross(Shank, Mouth - eye.position));
@@ -1908,7 +1910,7 @@ public partial class Angler : MonoBehaviour
         (letting, sunk, Opened, unhooked, wet, watching) = (0, 0, 0, false, false, true);
         lainFrom = fish.transform.rotation;
         // Every second out of the water it has to be given back in the water before it can go.
-        tired = Revival.Tired(air + Down, Big);
+        tired = Revival.Tired(air + Down + Looks(c), Big);
         reviving = Revival.Holding(tired, !float.IsNaN(Brook.Level(bank)));
         c.weak = Revival.Weak(tired);
         Catches[^1] = c;
@@ -1951,7 +1953,8 @@ public partial class Angler : MonoBehaviour
         // It lies a moment in the open hand and only plays its tail before it pushes off: on film a trout of a pound glides no more than its own length in the first 0.7 s. A minnow is gone at once.
         float wakes = Big ? 0.9f : Mathf.Lerp(0.12f, 0.75f, Mathf.InverseLerp(0.1f, 0.35f, fish.Length));
         float free = Swims, gone = free + (old ? 5.5f : Big ? 3 : 1.7f + wakes) + (Catches[^1].weak ? 2 : 0);
-        letting += dt;
+        letting += dt * Fumbling;
+        if (Unhooking < 0.1f) PutStickAway();
         float before = sunk;
         sunk = letting < gone ? Mathf.SmoothStep(0, 1, letting / Down) : 1 - Mathf.SmoothStep(0, 1, (letting - gone) / Up);
         eye.localPosition = Vector3.Lerp(upright, Knees(), sunk);
@@ -2059,6 +2062,7 @@ public partial class Angler : MonoBehaviour
         Hint.Once("notebook", Notebook.Told);
         if (InArms) retake = 1; // kneeling, the rod lay under the arm (PoseRod)
         (letting, sunk, Opened, gleam) = (-1, 0, 0, 0);
+        PutStickAway();
         if (!unhooked) { var outOfMouth = lipAt; NewRig(); Sim.Carry(outOfMouth, tip, waterAt); } // from the mouth, as when unhooked kneeling
     }
 

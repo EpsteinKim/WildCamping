@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Wall, Sign, Spoon, Woodfish, Rings, Window, Plumb } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Wall, Sign, Spoon, Woodfish, Rings, Window, Plumb, Disgorger } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
 
     public readonly struct Step
     {
@@ -72,6 +72,7 @@ public static class Gear
         new(Thing.Window, "바닥에 유리를 댄 나무 통, 창경 짜기", "남은 널빤지에 못을 치고 바닥에 판유리를 대어 송진으로 메웠다. 배에서 옆의 물을 내려다보고 E를 누르면 물속이 보인다", "배에서 열 마리쯤 낚고 나면 배 밑에 무엇이 있는지 보고 싶을 것이다", all => all.Count(Afloat) >= 10, Food.Pane, Food.Nails, Food.Resin, Food.Resin, Food.Cord),
         new(Thing.Window, "창경 안을 검게 칠하고 가죽 두르기", "안을 숯으로 검게 칠하고 얼굴 닿는 데에 가죽을 둘렀다. 유리에 번지던 빛이 없어져 더 깊은 바닥이 보인다", "창경으로 바닥을 다섯 군데쯤 보고 나면 안에서 번지는 빛이 거슬릴 것이다", _ => Beds.All.Count >= 5, Food.Coal, Food.Coal, Food.Oil, Food.Leather),
         // Let down from the boat at rest (Sounding): for the fourth week, where the box sees no bed any more.
+        new(Thing.Disgorger, "끝이 갈라진 바늘빼기 깎기", "끝을 갈라 바늘빼기를 깎았다. 바늘을 깊이 삼킨 물고기를 놓아줄 때 손에 잡힌다", "미끼를 깊이 삼킨 물고기를 세 번쯤 놓아주어 보면 손끝이 닿지 않는 바늘이 아쉬울 것이다", all => all.Count(c => c.released && Swallowed.Deep(c)) >= 3, Food.Twigs, Food.Oil),
         new(Thing.Plumb, "납을 부어 수심추 만들고 줄에 천 눈표 달기", "납을 녹여 수심추를 붓고 밑의 홈에 밀랍을 채웠다. 배 발치에 두었으니, 노를 거두고 추를 내려다보며 E로 내리세요", "검게 칠한 창경으로 일곱 군데쯤 보고 나면 더 깊은 바닥이 궁금할 것이다", _ => Level(Thing.Window) > 1 && Beds.All.Count >= 7, Food.Lead, Food.Thread, Food.Cord, Food.Cord),
         new(Thing.Plumb, "수심추 줄 잇고 가죽 눈표로 바꾸기", "줄을 두 배로 잇고 1 m마다 가죽 눈표를 달았다. 손끝으로 세니 밤에도 잴 수 있다", "추로 여섯 군데쯤 재어 보면 줄이 짧게 느껴질 것이다", _ => Beds.Sounded >= 6, Food.Thread, Food.Cord, Food.Cord, Food.Leather),
         // Stands behind the fire (ReflectorWall).
@@ -207,13 +208,13 @@ public static class Gear
     public static string Name(Thing thing) => thing switch
     {
         Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Wall => "불 뒤 통나무 벽", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", Thing.Woodfish => "나무 물고기", Thing.Rings => "낚싯대 실 고리", Thing.Window => "배: 창경", Thing.Plumb => "배: 수심추", _ => thing.ToString(),
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Wall => "불 뒤 통나무 벽", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", Thing.Woodfish => "나무 물고기", Thing.Rings => "낚싯대 실 고리", Thing.Window => "배: 창경", Thing.Plumb => "배: 수심추", Thing.Disgorger => "바늘빼기", _ => thing.ToString(),
     };
     /// Where it stands on the bench's sheet.
     public static Recipes.Group In(Thing thing) => thing switch
     {
         Thing.Line or Thing.Reel or Thing.Float or Thing.Rest or Thing.Grip or Thing.Loops or Thing.Bell or Thing.Sign or Thing.Rings => Recipes.Group.Tackle,
-        Thing.Trap => Recipes.Group.Bait, Thing.Spoon => Recipes.Group.Food, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp or Thing.Window or Thing.Plumb => Recipes.Group.Boat, _ => Recipes.Group.Camp,
+        Thing.Trap or Thing.Disgorger => Recipes.Group.Bait, Thing.Spoon => Recipes.Group.Food, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp or Thing.Window or Thing.Plumb => Recipes.Group.Boat, _ => Recipes.Group.Camp,
     };
     public static int Most(Thing thing) => Steps.Count(s => s.thing == thing);
 
@@ -251,6 +252,7 @@ public static class Gear
             Thing.Rings => $"낚싯대마다 실 고리 {n}개에서 {n + 1}개. 그날이 낚싯대에 남고, 낚시는 그대로다",
             Thing.Window => n == 0 ? $"배에서 물속을 {Beds.Sight(1):0} m 깊이까지 들여다본다. 물고기는 모르고, 낚시는 그대로다" : $"들여다보이는 깊이 {Beds.Sight(1):0} m에서 {Beds.Sight(2):0} m",
             Thing.Plumb => n == 0 ? $"배에서 {Beds.Reach(1):0} m 깊이까지 잰다. 잰 데가 늘면 공책에 깊이 선이 그려진다. 낚시는 그대로다" : $"재는 깊이 {Beds.Reach(1):0} m에서 {Beds.Reach(2):0} m, 밤에도 잰다",
+            Thing.Disgorger => $"깊이 걸린 바늘 빼기 {S(Half(2.75f + Swallowed.Fumbles))}에서 {S(Half(2.75f))}. 물고기가 물 밖에 덜 있는다",
             Thing.Spoon => "맛은 그대로다. 국을 젓고 떠먹을 때 쓴다",
             Thing.Sign => "들 때마다 보이는 내 낚싯대의 표다. 낚시는 그대로다",
             _ => "",
@@ -286,6 +288,7 @@ public static class Gear
             Thing.Trap => "불가에서 F로 들고, 개울에 저녁에 담갔다 아침에 걷음",
             Thing.Window => $"{Beds.Sight(2):0} m 깊이까지 보임" + (Beds.All.Count == 0 ? "" : $", 적어 둔 바닥 {Beds.All.Count}군데"),
             Thing.Plumb => $"{Beds.Reach(2):0} m 깊이까지 잼, 밤에도" + (Beds.Sounded == 0 ? "" : $", 잰 데 {Beds.Sounded}군데"),
+            Thing.Disgorger => "깊이 걸린 바늘도 금방 빠짐",
             Thing.Cradle => "배에서 찌를 던지고 F로 걸쳐 둠",
             Thing.Bowlamp => Level(thing) > 1 ? "뱃머리 장대에 걸린 등불이 절반 더 밝음" : "등불을 들고 타면 뱃머리에 높이 걸림",
             _ => "",

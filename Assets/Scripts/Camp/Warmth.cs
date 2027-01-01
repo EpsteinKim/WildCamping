@@ -77,6 +77,7 @@ public class Warmth : MonoBehaviour
         if ((breath += dt * Mathf.Lerp(0.24f, 0.7f, effort)) < 1) return;
         breath -= 1;
         float seen = Mathf.Clamp01(cold * 1.3f - 0.2f) * Mathf.Max(1 - 0.85f * Level, 1.3f * Wet);
+        seen *= seen; // it thickens fast with the cold: in a mild 08:00 a breath lay before the reel like a grey lump
         if (seen < 0.05f) return;
         vapour.transform.SetPositionAndRotation(eye.TransformPoint(0, -0.13f, 0.3f), eye.rotation);
         var puff = new ParticleSystem.EmitParams { startColor = new Color(0.9f, 0.92f, 0.95f, 0.22f * seen), applyShapeToPosition = true };

@@ -290,10 +290,6 @@ public partial class Angler : MonoBehaviour
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band
         line.numCapVertices = 0;
-        // Lit as the knotted rope and the drying cord are, with normals of their own (Climber, Drying): without them the transparent Lit line
-        // took its light from whatever the shader found there, and just after a strike, lying across the view, it fell into white and black dashes
-        // (Logs/polish/catch1231c, catch-066). shortcut: not yet seen in Unity (no licence on 2026-12-31); look at the line by day and at dusk before merging.
-        line.generateLightingData = inner.generateLightingData = true;
         // The fly line's leader, two metres and more of clear nylon from the line's end to the fly: drawn as the mono line is, a glint, not as
         // the end of the yellow line (Widen hands it the last pieces).
         leaderLine = new GameObject("Leader").AddComponent<LineRenderer>();
@@ -304,7 +300,6 @@ public partial class Angler : MonoBehaviour
         leaderSkin.SetColor("_BaseColor", new Color(0.7f, 0.72f, 0.7f, 0.3f));
         leaderSkin.SetFloat("_Smoothness", 0.92f);
         (leaderLine.sharedMaterial, leaderLine.shadowCastingMode, leaderLine.motionVectorGenerationMode, leaderLine.numCornerVertices, leaderLine.enabled) = (leaderSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
-        leaderLine.generateLightingData = true;
         // The float's slack line where it lies in the water, from where it comes down to the float's foot and on to the hook: wet nylon a few
         // centimetres under, hardly seen. Drawn on in the line's own glow it lay on the water from 7.5 m to the float at 12 as a white thread,
         // and seen from the eye the line in the air and that one made a sharp V under the float (float-lean-line-v, 19:54).
@@ -314,7 +309,6 @@ public partial class Angler : MonoBehaviour
         sunkSkin.SetColor("_BaseColor", new Color(0.32f, 0.36f, 0.36f, 0.35f));
         sunkSkin.SetFloat("_Smoothness", 0.6f);
         (sunkLine.sharedMaterial, sunkLine.shadowCastingMode, sunkLine.motionVectorGenerationMode, sunkLine.numCornerVertices, sunkLine.enabled) = (sunkSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
-        sunkLine.generateLightingData = true;
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();

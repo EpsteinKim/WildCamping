@@ -1916,7 +1916,9 @@ public partial class Angler : MonoBehaviour
         reviving = Revival.Holding(tired, !float.IsNaN(Brook.Level(bank)));
         c.weak = Revival.Weak(tired);
         Catches[^1] = c;
-        if (tired > 0.3f) Teach("revive", "오래 물 밖에 있던 물고기는 물속에서 한동안 받쳐 주어야 기운을 차린다", null);
+        // At once: words that wait (Hint.Once) do so till the hands are free, and the fish is gone by then. The other ones have their turn with the next fish.
+        if (swallowed && !sticks && !Hint.Told("swallowed")) Teach("swallowed", "바늘이 깊이 걸려 손끝이 잘 닿지 않습니다. 이런 물고기를 또 만나면 바늘빼기를 깎을 수 있습니다");
+        else if (tired > 0.3f) Teach("revive", "오래 물 밖에 있던 물고기는 물속에서 한동안 받쳐 주어야 기운을 차린다", null);
         walker.Seated = true;
         upright = eye.localPosition;
         snout = Mouth;

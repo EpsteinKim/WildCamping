@@ -20,15 +20,7 @@ public partial class Angler
     }
 
     /// How fast the work at the hook goes on: after the fish has kicked the bare fingers are off the shank, and feel for it a good while.
-    float Fumbling
-    {
-        get
-        {
-            if (!swallowed || sticks || letting < Hookless - 0.57f || letting > Hookless - 0.53f) return 1;
-            Hint.Once("swallowed", "바늘이 깊이 걸려 손끝이 잘 닿지 않습니다. 이런 물고기를 또 만나면 바늘빼기를 깎을 수 있습니다");
-            return 0.04f / Swallowed.Fumbles;
-        }
-    }
+    float Fumbling => !swallowed || sticks || letting < Hookless - 0.57f || letting > Hookless - 0.53f ? 1 : 0.04f / Swallowed.Fumbles;
 
     /// From the hand that holds it (Hands.TakeHook): the place between the fingertips, and z towards the hook.
     public void Wield(Vector3 at, Quaternion turn)

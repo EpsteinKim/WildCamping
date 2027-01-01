@@ -30,6 +30,8 @@ public partial class Angler
     Vector3 alongside; // that place in the boat's own space: she drifts
     bool ashore, fromNet, tailFirst, toKeep; // drawn to the feet; pressed before it was in the hands
     float reaching;
+    float swungY; // the small one's height on its way in
+    Vector3 landedAt; // where it was when landed: it comes in from there
     Vector3 toFeet; // what a fish drawn ashore still has to come
     Vector3 heldFrom; Quaternion lainFrom; // the point it is held by, and how it lay, when the hand closed
 
@@ -37,6 +39,8 @@ public partial class Angler
     void Brought()
     {
         (InHand, Grasped, toKeep, reaching, StillToCome) = (false, false, false, 0, Vector3.zero);
+        landedAt = Sim.FishPosition + Vector3.up * raised;
+        swungY = float.MinValue;
         // A fly rod lifts no fish for two hands: it stays in the water, led to the hand that goes down to it (hwX8vfjP_60, 15 to 38 s). Up on the line, the hand went past before it and came back from the side.
         aboard = Rower.Under && (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && Bank(out bank);
         ashore = aboard || (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
@@ -70,7 +74,7 @@ public partial class Angler
         var hold = TailFirst ? fish.Stem.position : body.TransformPoint(0, 0, Eel ? 0 : Belly);
         // Up on the line within reach in 0.8 s (a big one 1.1 s), the rod lifting it: in 0.66 s the mouth came up 1.3 m in a quarter of a second (RodLiftTip).
         if (aboard && lift < 1) LeanOut();
-        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : aboard ? 2.2f : 1.33f));
+        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : aboard ? 2.2f : netted || ashore ? 1.33f : 1.33f * Mathf.Clamp(Vector3.Distance(landedAt, eye.position) / 3.5f, 1, 1.4f))); // a small one swung in from 4 m: drawn over the water at 6 m/s it was at the hand in 0.6 s (m0101)
         else if (!InHand)
         {
             InHand = TailFirst ? Carried >= 1 : Grasped || reaching > 1.2f;
@@ -123,9 +127,23 @@ public partial class Angler
             // 0.3 s as the hop over it died away (RodLiftTip, second row).
             // Up first, then in: lifted out it rises to the height of the hands while still out over the water, and comes in at that height. Drawn
             // in and up together it was 0.9 m under the eye 1.4 m off, below the view for 0.3 s (RodLiftTip, second row).
-            Vector3 from = Sim.FishPosition, to = eye.TransformPoint(Hung);
+            // From where it was landed, not from the sim's fish, which the raised line throws up over two metres (m0101 landsmall: 2.61 m at 0.5 s).
+            Vector3 from = landedAt, to = eye.TransformPoint(Hung);
             var swung = Vector3.Lerp(from, to, up);
-            if (!Rower.Under) swung.y = Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3));
+            if (!Rower.Under)
+            {
+                if (Big) swung.y = Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3));
+                else
+                {
+                    // A small one comes over the surface, then up to the hand from some 2.6 m off, never over it (as filmed: drawn in skimming, lifted the last of the way).
+                    // Over the gravel of the beach it hangs on the line above the stones, not through them; and it rises at most 3.5 m/s: from 1.5 m it jumped 1.5 m in 0.2 s.
+                    float left = Vector2.Distance(new Vector2(swung.x, swung.z), new Vector2(to.x, to.z)), rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.6f, 0.25f, left));
+                    float ground = GroundAt(swung), low = Mathf.Max(from.y, waterAt + 0.02f, ground + 0.05f);
+                    swungY = Mathf.MoveTowards(Mathf.Max(swungY, low), Mathf.Min(to.y, Mathf.Lerp(low, to.y, rise)), 3.5f * dt);
+                    swung.y = Mathf.Min(to.y, swungY);
+                    if (ground < waterAt - 0.02f && swung.y < waterAt + 0.08f && life && (skimIn -= dt) < 0) { skimIn = 0.14f; life.Get<global::Rings>().Drop(new Vector3(swung.x, waterAt, swung.z), 0.35f + fish.Length, 0.5f); } // skimming it cuts and skips over the top
+                }
+            }
             else swung += Vector3.up * (0.6f * Mathf.Sin(up * Mathf.PI));
             // It hangs from the tip on the line: never up beside it or over it, where the line ran up from the tip to the mouth (RodLiftTip 0.55 s).
             if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.12f - 0.5f * fish.Length);

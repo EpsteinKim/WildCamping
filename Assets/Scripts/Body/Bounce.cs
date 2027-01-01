@@ -132,7 +132,8 @@ public class Bounce : MonoBehaviour
         float deep = Mathf.InverseLerp(-0.14f, -0.19f, sunk) * away; // the sun 8 to 11 degrees down
         // The sky's share is taken from sunset on, as OpenNight takes it from the stones: in the dusk the hands had three times theirs and shone chalk white over a dark ground.
         float dim = Mathf.InverseLerp(0.01f, -0.035f, sunk) * away;
-        float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, Mathf.Max(0.24f, 2.2f / Day.Raise) * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(-0.27f, -0.16f, sunk))), dim), under, wood); // skin is twice as pale as stone, and the twilight's own sky still strong
+        float Shared(float pale) => Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, Mathf.Max(0.24f, 2.2f / Day.Raise) * Mathf.Lerp(1, pale, Mathf.InverseLerp(-0.27f, -0.16f, sunk))), dim), under, wood);
+        float share = Shared(0.5f); // skin is twice as pale as stone, and the twilight's own sky still strong
         float afar = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood); // what lies out on the water keeps more of it: float and fly must be found there
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
@@ -184,8 +185,8 @@ public class Bounce : MonoBehaviour
         if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed, 0.3f) && Mathf.Abs(reds - redden) < 0.08f && Alike(light, given)) return;
         fresh = false;
         (given, shared, burnt, warmed, redden) = (light, share, bears, heat, reds);
-        // The olive of the sleeve turned bottle green in the light that is right for skin.
-        SphericalHarmonicsL2 dusk = Paler(light, 1 - 0.4f * dim * Day.Twilight) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
+        // The olive of the sleeve turned bottle green in the light that is right for skin. With skin's half of the twilight it was a black shape without folds, with all of it paler than the wet stones.
+        SphericalHarmonicsL2 dusk = Paler(light, 1 - 0.4f * dim * Day.Twilight) * share, sleeve = Paler(light, 0.35f) * Shared(0.75f), near = default, warm = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
@@ -208,10 +209,11 @@ public class Bounce : MonoBehaviour
         var clothes = warm;
         if (!hearth && lamp == Color.black)
         {
-            clothes.AddAmbientLight(thrown * 0.06f);
+            clothes.AddAmbientLight(thrown * 0.02f);
             clothes.AddDirectionalLight(level, thrown * 0.25f, 0.5f);
+            // A lantern at the feet lights a sleeve from below, and its upper side, which is what one sees, lay in an even light without a fold: there too the lit bank throws some up, aslant.
             // Wet cloth is a fifth to a half as bright as dry, in photographs too, but its folds show. Under water it was one flat black: there it has more from the lamp's side, which the lit water and bed spread round it.
-            clothes.AddDirectionalLight((Vector3.up - Vector3.ProjectOnPlane(from, Vector3.up).normalized).normalized, thrown * (1.2f * dipped), 0.5f);
+            clothes.AddDirectionalLight((Vector3.up - Vector3.ProjectOnPlane(from, Vector3.up).normalized).normalized, thrown * Mathf.Lerp(0.5f, 1.2f, dipped), 0.5f);
         }
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         // The picture keeps a thing's own colour in 8 bits. Turned down to 0.04 skin had so few steps left that it came out in yellow patches: before the hearth it keeps 0.15, and lets as much less of the fire through.

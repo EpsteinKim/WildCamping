@@ -104,6 +104,7 @@ public static class TraderBuilder
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + name + "_d.jpg"));
         m.SetTexture("_NormalMap", Picture<Texture2D>(normals, i => i.textureType = TextureImporterType.NormalMap));
         m.SetTexture("_MaskMap", Picture<Texture2D>(name + "_m.png", i => i.sRGBTexture = false));
+        m.SetFloat("_Thickness", 0.45f); // the mark by which Wet.hlsl takes back the raised sky after sunset, as from the hull: at dusk his dark trousers were paler than the thwart
         HDMaterial.ValidateMaterial(m);
         m.shader = Shader.Find("WildCamping/Wet"); // made after RainBuilder has given it to all others
         EditorUtility.SetDirty(m);

@@ -215,9 +215,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
 #else
+    if (abs(_Thickness - 0.45) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // the trader and his wares (TraderBuilder.Skin), like the hull they sit in
     if (abs(_Thickness - 0.25) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // stones at the edge of a scree (PlacesBuilder.Fringe): by the plain sky they were snow on the evening's meadow
     if (abs(_Thickness - 0.38) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(input.texCoord0.y > 0.36 ? 0.7 : 1); // the trail signs, as white as the tent after sunset: the post like all old wood, the boards (the picture's upper rows) a little paler, for one must read them
-    if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.5); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
+    if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // the tent, and the tarpaulin on the trader's chest: mint white by all the raised sky, and by half of it still three times the boat's planks. Pale cloth is found without more
 #endif
     // The bleached dead firs stood chalk white in the lake by night, brighter than the sky: by all its raised light under cloud, by the moon itself on clear nights. A quarter of the moon leaves them just under the moonlit rock; taken only from afar, they lit up as one came near.
 #ifdef _TWIGS

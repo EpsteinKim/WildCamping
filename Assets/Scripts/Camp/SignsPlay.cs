@@ -14,7 +14,52 @@ public static partial class CampLifePlay
     {
         /// `splash` (clear noon), `splash2` (overcast): the white a shallow hooked fish throws as it turns hard, brought about at once (Angler.SplashNow) 3.5 and 6 m off,
         /// a picture every 0.05 s for 0.6 s, the whole view, a crop at full size and what moved.
-        IEnumerator Splashes(string light, bool overcast)
+        /// `landsmall`: a 0.15 kg crucian wound in on the float rod and brought to the hand, as the player sees it at a clear noon: a picture every 0.1 s from the
+        /// moment it is landed (Sim) for 3 s, the whole view and a crop round the fish. landsmall-<00..29>.jpg, landsmall.txt with lift, height over the water and distance.
+        IEnumerator LandSmall()
+        {
+            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
+            day.Show(24 + 12); yield return Wait(0.5f);
+            var (stand, water) = Beach();
+            if (stand == Vector3.zero) yield break;
+            angler.bot = true;
+            int pick = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + 12) is var w && w.Rain <= 0 && w.Cloud < 0.15f);
+            day.Show(pick * 24 + 12);
+            var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
+            yield return Go(stand, stand + way * 4); yield return Wait(3);
+            if (angler.Way != Tackle.Float) { angler.Change(Tackle.Float); yield return Wait(1.6f); }
+            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            typeof(Angler).GetMethod("NewRig", flags)?.Invoke(angler, null);
+            typeof(Angler).GetMethod("Be", flags).Invoke(angler, new object[] { Species.Of("붕어"), 0.15f });
+            foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags).SetValue(angler, true);
+            float level = Of<float>(angler, "waterAt");
+            // Hooked out in the water, 2.5 m past the edge, not on the beach: at 4.5 m from the stand it lay on gravel and came in under the view.
+            float edge = 0; while (edge < 30 && Ground(stand + way * edge) > level - 0.05f) edge += 0.25f;
+            var at = stand + way * (edge + 2.5f); at.y = Mathf.Max(level - 0.4f, Ground(at) + 0.1f);
+            Log($"      the water's edge {edge:0.0} m off, the fish {edge + 2.5f:0.0} m");
+            Expect(angler.Sim.Hook(at, 0.15f, 11 * 0.15f), "a 0.15 kg crucian on");
+            float began = Time.time;
+            while (angler.Sim.Fish == FishState.Hooked && Time.time - began < 40) { angler.Reel = angler.Sim.Tension < 7; Look(angler.Sim.FishPosition); yield return null; }
+            angler.Reel = false;
+            Expect(angler.Sim.Fish == FishState.Landed, $"landed after {Time.time - began:0.0} s");
+            var notes = new System.Text.StringBuilder();
+            before = null;
+            float landed = Time.time;
+            var aim = Vector3.zero;
+            for (int k = 0; k < 30; k++)
+            {
+                while (Time.time - landed < k * 0.1f) yield return null;
+                var fish = Of<Fish>(angler, "fish");
+                if (k == 0) aim = Eye.position + way * 4 + Vector3.down * 1.2f; // out over the water it was hooked in, a little down, as one winding in looks
+                Look(aim); // held there: turned after the fish as it came close, the view swung round to the land
+                yield return Capture($"landsmall-{k:00}", fish.transform.position);
+                notes.AppendLine($"{k:00} {Time.time - landed:0.00} s: lift {angler.Lifted:0.00}, fish {fish.transform.position.y - level:+0.00;-0.00} m over the water, {Vector3.SignedAngle(way, Vector3.ProjectOnPlane(fish.transform.position - Eye.position, Vector3.up), Vector3.up):0} deg from the water's way, {Vector3.Distance(fish.transform.position, Eye.position):0.00} m from the eye, in hand {angler.InHand}");
+            }
+            File.WriteAllText(Path.Combine(folder, "landsmall.txt"), notes.ToString());
+            Log("      30 pictures from landed");
+        }
+
+        IEnumerator Splashes(string light, bool overcast, float hour = 12, bool lantern = false)
         {
             // Four throws one after another at one spot 6 m off, 1.2 s apart, the rod to one side and nothing wound: as the game throws it now (the wild rise's
             // numbers), a heavier heft, larger and longer sheets, and as the film has it (CF79Frposak 144 to 145 s: a low ragged sheet 30 to 50 cm wide and 15 to
@@ -24,9 +69,9 @@ public static partial class CampLifePlay
             var (stand, water) = Beach();
             if (stand == Vector3.zero) yield break;
             angler.bot = true;
-            int pick = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + 12) is var w && w.Rain <= 0 && (overcast ? w.Cloud > 0.8f : w.Cloud < 0.15f));
-            Expect(pick > 0, $"{(overcast ? "an overcast" : "a clear")} noon on day {pick}");
-            day.Show(pick * 24 + 12);
+            int pick = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + hour) is var w && w.Rain <= 0 && (overcast ? w.Cloud > 0.8f : w.Cloud < 0.15f));
+            Expect(pick > 0, $"{(overcast ? "an overcast" : "a clear")} {hour:0.0} h on day {pick}");
+            day.Show(pick * 24 + hour);
             var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
             var side = Vector3.Cross(way, Vector3.up);
             // Over open water 6 m off, with nothing of the shore's rocks between (the overcast 3.5 m lay behind one in w0102).
@@ -34,7 +79,13 @@ public static partial class CampLifePlay
             if (spot == Vector3.zero) spot = stand + way * 6;
             var rings = FindAnyObjectByType<Wildlife>().Get<global::Rings>();
             float level = Of<float>(angler, "waterAt"); spot.y = level;
-            yield return Go(stand, spot); Look(spot - side * 0.7f); yield return Wait(4); // the rod, held on the right, off the spot
+            if (lantern)
+            {
+                var lamp = On<Lantern>();
+                lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); yield return Wait(0.3f);
+                typeof(Lantern).GetMethod("Drop", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { new Pose(On(stand + side * 1.2f + way * 0.6f), Quaternion.identity) });
+            }
+            yield return Go(stand, spot); Look(spot - side * 0.7f); yield return Wait(lantern || hour > 19 ? 6 : 4); // the rod, held on the right, off the spot; the eye used to the dark
             // Three sizes by the game's own Splash: the whole 0.5, 0.8 and 1.1 m (for the 20 cm crucian it throws 0.5).
             var drawn = Of<Fish>(angler, "fish"); float small = Mathf.Lerp(0.5f, 1.1f, Mathf.InverseLerp(0.2f, 0.5f, drawn ? drawn.Length : 0.2f));
             var throws = new (string name, System.Action throw_)[]
@@ -48,7 +99,7 @@ public static partial class CampLifePlay
             {
                 throw_();
                 float begun = Time.time;
-                foreach (float at in new[] { 0.05f, 0.15f, 0.3f, 0.6f, 1.2f })
+                foreach (float at in Enumerable.Range(1, 12).Select(k => k * 0.1f))
                 {
                     while (Time.time - begun < at) yield return null;
                     yield return Capture($"splash-{light}-{name}-{at:0.00}s", spot);

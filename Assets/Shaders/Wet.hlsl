@@ -3,6 +3,7 @@
 #include "Assets/Shaders/Fire.hlsl"
 #include "Assets/Shaders/Lamp.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
+float _InHand; // 1 for what Bounce.cs lights as held: the raised sky is already taken from it
 float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
 
 // What the water in the bottom of the boat sees from `at` along `way`, in the boat's own metres: 1 the sky, 0 its own side or the underside of a thwart. The side leans outwards, so where the ray passes the height of the rail tells it all.
@@ -224,9 +225,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef _TWIGS
     if (abs(_Thickness - 1) < 0.01) { builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); surfaceData.baseColor *= pow(0.25, night); }
 #else
+    // All that carries no mark of its own: thermos, pegs, pots, stump, hut, animals. By the whole raised sky the thermos shone mint and the lantern salmon between dark stones.
+    if (abs(_Thickness - 1) < 0.01 || abs(_Thickness - 3) < 0.1) builtinData.bakeDiffuseLighting *= lerp(OpenNight(1), 1, _InHand);
     if (abs(_Thickness - 0.42) < 0.01) builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); // the trunks that came down (PlacesBuilder.Bay), brown enough for all of the moon
 #endif
-    if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, abs(_Thickness) < 0.02 ? 0 : 0.5, night)); // the cairns keep all of it: seen against the moon they were blacker than the path they mark
+    if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, 0.35, night)); // the cairns keep more than half of it: with none they were blacker than the path they mark, seen against the moon, with all of it lamps in the dusk
     UNITY_BRANCH if (abs(_Thickness) < 0.02 && night < 1) builtinData.bakeDiffuseLighting *= lerp(1, Crowded(), Among(GetAbsolutePositionWS(posInput.positionWS).xz, 1).y * (1 - night)); // under firs no more of the sky than the trunks get
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.
     if (_Thickness < -0.5) builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.14 * saturate(_SunWay.y * 4));
@@ -238,7 +241,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 flame = GetCameraRelativePositionWS(_LanternFlame.xyz) - posInput.positionWS;
         float far2 = dot(flame, flame), facing = dot(surfaceData.normalWS, flame) / sqrt(far2), turned = saturate(facing * 6 + 0.3);
         builtinData.emissiveColor += surfaceData.baseColor * float3(1, 0.47, 0.16) * (_LanternFlame.w * 0.013 * saturate(facing * 0.85 + 0.15) / (far2 + 0.0008));
-        builtinData.bakeDiffuseLighting *= Taken(1); // beside its flame the night's raised sky made blue enamel of it
         surfaceData.baseColor *= 1 - turned;
         surfaceData.metallic = max(surfaceData.metallic, turned); // black metal mirrors nothing
     }

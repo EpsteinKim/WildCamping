@@ -2177,8 +2177,9 @@ public partial class Angler : MonoBehaviour
         shading = true;
     }
     /// The white a shallow fish turning hard throws: every third such turn (Cut), and for the checks at once.
-    void Splash(global::Rings rings, Vector3 over) => rings.Spray(over, 5 + (int)(8 * fish.Length), Mathf.Max(0.55f, global::Rings.Heft(kg, 1))); // as a wild one breaking the surface (Risers): under 4 drops or a heft of 0.5 Spray throws no white at all
+    void Splash(global::Rings rings, Vector3 over) { rings.Sheet(over, 0.5f, 0.25f, 6, 10); rings.Drop(over, 1.3f, 0.8f); } // as filmed (CF79Frposak 144 s): low torn sheets 50 cm wide, 25 cm high, drops beyond, gone in a third of a second; chosen in HandsCheck.Splash (Logs/hands/26, 3.5 m)
     public void SplashNow() { if (life) Splash(life.Get<global::Rings>(), new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z)); }
+    public void SplashNow(Vector3 at) { if (life) Splash(life.Get<global::Rings>(), at); }
 
     void Unshade()
     {

@@ -16,12 +16,22 @@ public static partial class HandsCheck
         void Sky() { Object.FindAnyObjectByType<Day>().Show(hour); Weather.Now = new Weather.Sky { Cloud = cloud, Wind = 1 }; }
         var life = Object.FindAnyObjectByType<Wildlife>();
         var rings = life.Get<global::Rings>();
+        // The saved scene is older than the torn sheets (Sheets under Spray): made as WildlifeBuilder makes them, for this run only.
+        var sprayAt = life.transform.Find("Spray");
+        if (sprayAt && !sprayAt.Find("Sheets"))
+        {
+            var spare = new GameObject("spare");
+            WildlifeBuilder.Spray(spare.transform);
+            var made = spare.transform.Find("Spray/Sheets");
+            made.SetParent(sprayAt, false);
+            Object.DestroyImmediate(spare);
+            typeof(global::Rings).GetField("sheets", Own).SetValue(rings, made.GetComponent<ParticleSystem>());
+            Debug.Log("SPLASH the scene had no Sheets: made for this run");
+        }
         var throws = new (string name, System.Action<Vector3> throw_)[]
         {
-            ("now", at => rings.Spray(at, 6, Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)))),
-            ("low40", at => rings.Sheet(at, 0.4f, 0.2f, 4, 8)),
-            ("low50", at => rings.Sheet(at, 0.5f, 0.25f, 6, 10)),
-            ("low30crown", at => { rings.Sheet(at, 0.3f, 0.15f, 3, 6); rings.Spray(at, 5, 0.85f); }),
+            ("before", at => rings.Spray(at, 6, Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)))),
+            ("game", at => angler.SplashNow(at)),
         };
         var crops = new System.Collections.Generic.List<Texture2D>();
         foreach (float far in new[] { 3.5f, 6f, 10f })
@@ -41,6 +51,12 @@ public static partial class HandsCheck
                 {
                     for (; t < when - 1e-4f; t += 1 / 120f) foreach (var p in systems) p.Simulate(1 / 120f, false, false, false);
                     Sky(); Shot(null, null, 60);
+                    if (when == 0.15f) foreach (var p in systems.Where(p => p.particleCount > 0))
+                    {
+                        var dots = new ParticleSystem.Particle[p.particleCount]; p.GetParticles(dots);
+                        var r = p.GetComponent<ParticleSystemRenderer>();
+                        Debug.Log($"SPLASH {far} m {name} 0.15 s: {p.name} {p.particleCount}, first at {dots[0].position} size {dots[0].GetCurrentSize3D(p)}, renderer on {r.enabled} bounds {r.bounds.center} {r.bounds.size}, spot {at}, eye {cam.transform.position}, view {cam.WorldToViewportPoint(dots[0].position)}");
+                    }
                     (cam.targetTexture, cam.fieldOfView) = (rt, 60); var sp = cam.WorldToScreenPoint(at); cam.targetTexture = null;
                     int w = 160, h = 90, x = Mathf.Clamp((int)sp.x - w / 2, 0, Wide - w), y = Mathf.Clamp((int)sp.y - h / 3, 0, High - h);
                     var src = panels[^1].GetPixels(x, y, w, h); var dst = new Color[Wide * High];

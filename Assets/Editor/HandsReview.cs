@@ -955,6 +955,28 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `StruckSides`: strike and hold with the fish to the left, ahead and to the right, a row each, every 0.2 s from the moment before; then the same wound. NEAREST: the winding hand from the eye.
+    static void StruckSides() { StruckSides(Tackle.Float); StruckSides(Tackle.Lure); }
+    static void StruckSides(Tackle way) => Run(() =>
+    {
+        FilmSize(); Columns = 10;
+        foreach (float side in new[] { -5f, 0, 5 })
+        {
+            UnityEngine.Random.InitState(1); Call(angler, "NewRig"); Step(1); Thrown(way); Step(0.5f);
+            float near = 9; Transform knuckle = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1");
+            for (int i = 0; i < 20; i++)
+            {
+                if (i == 1) { Hooked(1.2f, 9, side); angler.Hold = true; Step(Dt); angler.Hold = false; }
+                angler.Reel = i > 9;
+                for (int k = 0; k < 12; k++) { Step(Dt); near = Mathf.Min(near, Vector3.Distance(cam.transform.position, knuckle.position)); }
+                if (i < 10 || i % 2 == 1 && i > 9) Seen(Eyes);
+            }
+            while (panels.Count % Columns != 0) Seen(Eyes);
+            angler.Reel = false; Debug.Log($"NEAREST {way} {side}: {near * 100:0} cm");
+        }
+        Sheet($"struck-{way}".ToLower()); Columns = 5;
+    });
+
     /// `Strikes`: float and spinning rod, five seeds, no pictures: the line's pull every 0.1 s for 2 s after a strike with a fish on. STRIKE lines, to set two versions of the pose against each other.
     static void Strikes()
     {

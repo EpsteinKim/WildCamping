@@ -1043,10 +1043,12 @@ public class Hands : MonoBehaviour
             float hang = angler.Loading ? 0 : Mathf.Max(angler.Casting ? 1 : 0, Mathf.InverseLerp(8, 40, Mathf.Abs(angler.Trailing)));
             var down = (easy - pose.Wrist) / HandShape.Forearm;
             float over = Mathf.InverseLerp(0.22f, 0.02f, (Quaternion.Inverse(ahead) * (pose.Wrist - eye.position)).x); // the hand led across to the left: the elbow comes in under it, or the sleeve lay over half the view
-            float drop = angler.Loading ? down.y : Mathf.Min(down.y, Mathf.Lerp(angler.Way == Tackle.Fly ? -0.35f : Mathf.Lerp(0.05f, Mathf.Lerp(-0.25f - 0.2f * load, -0.88f, over), brace), -0.6f, hang)); // at rest too: the fly rod lies so low that the sleeve lay level. With a reel an elbow under the hand only bends the wrist
+            float drop = angler.Loading ? down.y : Mathf.Min(down.y, Mathf.Lerp(angler.Way == Tackle.Fly ? -0.35f : Mathf.Lerp(0.05f, Mathf.Lerp(-0.35f - 0.3f * load, -0.88f, over), brace), -0.6f, hang)); // at rest too: the fly rod lies so low that the sleeve lay level. With a reel an elbow under the hand only bends the wrist
             easy = pose.Wrist + (new Vector3(down.x, 0, down.z).normalized * Mathf.Sqrt(1 - drop * drop) + Vector3.up * drop) * HandShape.Forearm;
+            // With a fish on, from the lower right as filmed (TSUUmWgg2oA, xbeaWxipvXg): the elbow out beside the ribs, not under the hand.
+            if (angler.Way != Tackle.Fly) easy = pose.Wrist + Vector3.Slerp((easy - pose.Wrist).normalized, ahead * new Vector3(0.62f, -0.55f, -0.56f), brace * (1 - over)) * HandShape.Forearm;
         }
-        if (load > 0) easy = pose.Wrist + (easy - pose.Wrist + ahead * new Vector3((angler.Way == Tackle.Fly ? -0.05f : 0.04f) * load + 0.09f * Works(51), 0.07f * Works(52), 0)).normalized * HandShape.Forearm;
+        if (load > 0) easy = pose.Wrist + (easy - pose.Wrist + ahead * new Vector3(-0.05f * load + 0.09f * Works(51), 0.07f * Works(52), 0)).normalized * HandShape.Forearm;
         // A throw cocks the wrist instead of lifting the elbow over the eyes. It has weight: it comes after the hand and swings a little past.
         var to = Quaternion.Inverse(ahead) * (easy - eye.position);
         // Going down on the knees the hand sinks fast, and the elbow, left behind over it, stood up in the view like a knee (Logs/hands/375).

@@ -210,6 +210,8 @@ public class Bounce : MonoBehaviour
         {
             clothes.AddAmbientLight(thrown * 0.06f);
             clothes.AddDirectionalLight(level, thrown * 0.25f, 0.5f);
+            // Wet cloth is a fifth to a half as bright as dry, in photographs too, but its folds show. Under water it was one flat black: there it has more from the lamp's side, which the lit water and bed spread round it.
+            clothes.AddDirectionalLight((Vector3.up - Vector3.ProjectOnPlane(from, Vector3.up).normalized).normalized, thrown * (1.2f * dipped), 0.5f);
         }
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         // The picture keeps a thing's own colour in 8 bits. Turned down to 0.04 skin had so few steps left that it came out in yellow patches: before the hearth it keeps 0.15, and lets as much less of the fire through.

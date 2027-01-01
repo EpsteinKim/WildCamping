@@ -108,9 +108,9 @@ public partial class Angler : MonoBehaviour
     /// The hand that holds the fish: it closes hard as that kicks, its thumb slips and finds its place again.
     public float Clenched => Near ? ToHook(-0.76f, -0.64f) - 0.75f * ToHook(-0.4f, 0) + 0.35f * (ToHook(-0.2f, -0.05f) - ToHook(0.05f, 0.4f)) : 0;
     public float Slipped => Near ? ToHook(-0.72f, -0.6f) - 0.8f * ToHook(-0.46f, -0.1f) : 0;
-    /// Which way the shank of a small fish's hook stands out of its mouth, and the forearm that comes to it: level from the right, the elbow out. The hand rolls about the forearm.
-    public Vector3 Shank => Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.51f, 0.61f, -0.61f);
-    public Vector3 Forearm => Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.88f, -0.15f, -0.45f);
+    /// Which way the shank of a small fish's hook stands out of its mouth, and the forearm that comes to it, from the lower right: level, it lay across half the picture at the height of the head. The hand rolls about the forearm.
+    public Vector3 Shank => Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.62f, 0.35f, -0.7f);
+    public Vector3 Forearm => Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.7f, -0.52f, -0.49f);
     public Quaternion Wrung => Quaternion.AngleAxis(45 * Loosened, Forearm);
     /// As it comes free the hand goes on by what it pulled, metres.
     float Gives => Near && letting > Hookless - 0.05f ? 0.045f * (letting - Hookless + 0.05f) / 0.14f * Mathf.Exp(1 - (letting - Hookless + 0.05f) / 0.14f) : 0;

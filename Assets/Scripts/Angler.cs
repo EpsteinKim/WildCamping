@@ -2094,13 +2094,13 @@ public partial class Angler : MonoBehaviour
         var lies = new Vector2(at.x, at.z) - (sinA > 1e-4f ? flat / sinA : Vector2.zero) * (drop * tanW);
         var way = new Vector2(fish.transform.forward.x, fish.transform.forward.z);
         way = way.sqrMagnitude > 1e-4f ? way.normalized : Vector2.up;
-        Shader.SetGlobalVector(ShadeId, new Vector4(lies.x, lies.y, 0.6f * fish.Length + 0.02f, strength));
-        Shader.SetGlobalVector(ShadeWayId, new Vector4(way.x, way.y, 0.22f * fish.Length + 0.02f, 0));
+        Shader.SetGlobalVector(ShadeId, new Vector4(lies.x, lies.y, 0.9f * fish.Length + 0.04f, strength));
+        Shader.SetGlobalVector(ShadeWayId, new Vector4(way.x, way.y, 0.35f * fish.Length + 0.03f, 0));
         shading = true;
     }
     void Unshade() { if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false; }
     /// How dark the shadow is at most (a clear noon, just under the surface).
-    public static float ShadeStrength = 0.6f;
+    public static float ShadeStrength = 0.7f; // with 0.6 and the fish's own size it was found in a crop, not in the whole view (Logs/hands/20)
 
     float raised, beaten, slapIn, gleam;
     /// 0 to 1: how far the light there is a standing lantern's or the fire's, not the sky's.

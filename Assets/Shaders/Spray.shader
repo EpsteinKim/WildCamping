@@ -24,7 +24,7 @@ Shader "WildCamping/Spray"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
 
-            float _Foam;
+            CBUFFER_START(UnityPerMaterial) float _Foam; CBUFFER_END // its one material value, where the SRP Batcher looks for it (BatcherCheck)
             float4 _SunLight;
             float4 _SunWay;
             float4 _Hearth, _HearthTint; // the fire's place and candela, its colour (Campfire)

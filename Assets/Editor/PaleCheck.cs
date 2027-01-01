@@ -15,6 +15,10 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (960, 720, 4);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         if (!player.TryGetComponent(out Trader trader)) { TraderBuilder.Add(player, ground); trader = player.GetComponent<Trader>(); }
+        var paper = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).FirstOrDefault(r => r.name == "Page 1");
+        var rest = GameObject.Find("Rod rest");
+        if (paper) PlacesBuilder.Outdoors(paper.sharedMaterial);
+        if (rest) TackleBuilder.Corks(rest.transform);
         RainBuilder.Soakable(); // as in the built world: a material made anew here is dry, and its poles shone
         camper.Begin(); trader.Begin(camper); trader.boat.gameObject.SetActive(true);
         player.GetComponent<Hands>().enabled = false;
@@ -43,6 +47,8 @@ public static partial class HandsCheck
         Shot(In(0.3f, 1.6f, 2.4f), In(0, 0.5f, -1), 50);
         Shot(In(0.9f, 1.3f, -3), In(0, 0.7f, -1.5f), 35);
         Shot(In(-1.5f, 1.3f, -2.4f), In(0, 0.7f, -1.5f), 35);
+        if (paper) Shot(paper.bounds.center + Vector3.ProjectOnPlane(fire - paper.bounds.center, Vector3.up).normalized * 2.5f + Vector3.up * 1.1f, paper.bounds.center, 50);
+        if (rest) Shot(rest.transform.position + Vector3.ProjectOnPlane(fire - rest.transform.position, Vector3.up).normalized * 2 + Vector3.up * 1.5f, rest.transform.position + Vector3.up * 0.3f, 50);
         Sheet("pale-" + name);
         (Wide, High, Columns) = (800, 600, 4);
     });

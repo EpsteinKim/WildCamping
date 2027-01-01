@@ -474,10 +474,33 @@ public static class TackleBuilder
         AssetDatabase.DeleteAsset(meshes);
         for (int i = 0; i < made.Count; i++) if (i == 0) AssetDatabase.CreateAsset(made[i], meshes); else AssetDatabase.AddObjectToAsset(made[i], meshes);
         made.Clear();
+        Corks(rest);
         rods.resting[0].SetActive(false); // in the hand
         Debug.Log($"ROD REST {rest.position} from the fire {rest.position - camp.position}");
     }
     const float Bar = 1.02f;
+
+    /// The cork of the rods on the rest lies out in dusk and rain like the thermos (Wet.hlsl). That of the rod in the hand is given its light by Bounce: in the same skin these glowed orange after sunset.
+    internal static void Corks(Transform rest)
+    {
+        foreach (var r in rest.GetComponentsInChildren<MeshRenderer>(true))
+            r.sharedMaterials = r.sharedMaterials.Select(m => m && m.name.EndsWith("cork") && m.shader.name == "HDRP/Lit" ? Out(m) : m).ToArray();
+
+        static Material Out(Material held)
+        {
+            string path = Art + "rest_" + held.name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m) AssetDatabase.CreateAsset(m = new Material(held), path);
+            m.shader = held.shader; // ValidateMaterial knows only HDRP's own
+            m.CopyPropertiesFromMaterial(held);
+            HDMaterial.SetSurfaceType(m, false); // in the hand it is drawn after the water (MirrorBuilder.AfterWater), as something one sees through
+            HDMaterial.ValidateMaterial(m);
+            m.SetColor("_BaseColor", held.GetColor("_BaseColor") * new Color(0.68f, 0.7f, 0.76f)); // as much paler than its surroundings as Bounce lets the one in the hand be
+            m.shader = Shader.Find("WildCamping/Wet");
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+    }
 
     /// World, tackle and a player.
     public static void All()

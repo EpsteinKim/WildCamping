@@ -34,11 +34,12 @@ public static partial class HandsCheck
             {
                 cam.transform.rotation = Quaternion.LookRotation(spot - cam.transform.position);
                 Sky(); Shot(null, null, 60);
-                row += $" [{i * 0.1f:0.0}s under {Of<float>(angler, "waterAt") - angler.Sim.FishPosition.y:0.00} N {angler.Sim.Tension:0.0} cut {angler.Cutting:0.0} flash {Of<Fish>(angler, "fish").Flash:0.00} off {Vector3.Distance(angler.Sim.FishPosition, player.transform.position):0.0}]";
+                row += $" [{i * 0.1f:0.0}s under {Of<float>(angler, "waterAt") - angler.Sim.FishPosition.y:0.00} N {angler.Sim.Tension:0.0} cut {angler.Cutting:0.0} flash {Of<Fish>(angler, "fish").Flash:0.00} off {Vector3.Distance(angler.Sim.FishPosition, player.transform.position):0.0} rings {Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterDecal>(FindObjectsSortMode.None).Count(d => d.isActiveAndEnabled)}]";
                 for (float t = 0; t < 0.1f - 1e-4f; t += Dt) Go(Dt);
             }
             panels.Remove(settled); Object.DestroyImmediate(settled);
-            Debug.Log($"SIGNS {light} {far} m {tag}: sun {Weather.Now.Sun:0.00}{row}");
+            var lake = Object.FindAnyObjectByType<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+            Debug.Log($"SIGNS {light} {far} m {tag}: sun {Weather.Now.Sun:0.00}, lake deformation {(lake ? lake.deformation : false)}, time {(lake ? lake.timeMultiplier : 0)}{row}");
             Sheet($"signs-{light}-{far:0.0}m-{tag}");
             angler.Reel = false;
             if (lamp) Call(lantern, "Light", false);

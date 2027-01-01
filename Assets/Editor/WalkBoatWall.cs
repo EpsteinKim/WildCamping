@@ -493,12 +493,31 @@ public static partial class WalkCheck
         {
             Save.Clock = () => 33;
             if (!player.GetComponent<Trader>()) TraderBuilder.Add(player, ground); // the saved scene may be from before the trader
-            var trader = player.GetComponent<Trader>(); trader.Begin(camper); trader.boat.gameObject.SetActive(true);
+            var trader = player.GetComponent<Trader>(); trader.Begin(camper); trader.boat.gameObject.SetActive(true); Trade.Restore(null);
+            typeof(Guide).GetField("things", any).SetValue(guide, Object.FindObjectsByType<CampSpot>(FindObjectsInactive.Include)); // it came after the guide had looked round
             Is(Look().trader, "the trader lies there and is asked for");
             trader.Draw(new UnityEngine.UIElements.VisualElement(), true); Is(!Look().trader && !Hint.Told("trader"), "seen with empty hands: quiet on this visit");
             Save.Clock = () => 81; Is(Look().trader, "and asked for again on the next");
             camper.GiveFish(0.5f, "붕어"); trader.Draw(new UnityEngine.UIElements.VisualElement(), true); Is(Look().trader, "looked at with a fish and nothing bartered: it stands");
-            camper.TakeFish(); Save.Clock = () => Day.Hour;
+            camper.TakeFish();
+            // The ledger of one who brings nothing, on the first visit and, the longest, on the second.
+            var at = trader.boat.position + trader.boat.forward * 2.9f + Vector3.up * 1.6f;
+            cam.transform.rotation = Quaternion.LookRotation(Quaternion.Euler(0, -30, 0) * (trader.boat.position + Vector3.up * 0.4f - at)); cam.transform.position = at;
+            (W, H) = (1920, 1080); Shot("boat"); (W, H) = (1280, 720);
+            var behind = new Texture2D(2, 2); behind.LoadImage(File.ReadAllBytes($"{folder}/boat.jpg"));
+            var paper = player.GetComponent<LastPage>(); var hand = paper.panel;
+            Trade.Restore(null); Trade.Moor(1);
+            foreach (int day in new[] { 1, 3 })
+            {
+                Save.Clock = () => day * 24 + 9; if (day == 3) Trade.Moor(3);
+                foreach (bool pad in new[] { false, true })
+                {
+                    ByPad(pad); paper.panel = FrameBuilder.Panel();
+                    NotebookCheck.Picture(paper, root => { var all = LastPage.Box(root, 0, 0, 1920, 1080); all.style.backgroundImage = behind; trader.Draw(global::Page.Add(all, "all"), true); }, $"{folder}/ledger-{day}-{(pad ? "pad" : "keys")}.jpg", LastPage.Blank(1920));
+                    paper.panel = hand;
+                }
+            }
+            ByPad(false); Trade.Restore(null); Save.Clock = () => Day.Hour;
         });
         Part("corner", () =>
         {
@@ -520,7 +539,7 @@ public static partial class WalkCheck
                 void Strip(Texture2D on, int row, float top, System.Action draw)
                 {
                     Graphics.Blit(bare, rt); RenderTexture.active = rt; Ink.Begin(W, H); draw(); Ink.End();
-                    on.ReadPixels(new Rect(0, SystemInfo.graphicsUVStartsAtTop ? top : H - top - High, W, High), 0, on.height - High * (row + 1));
+                    on.ReadPixels(new Rect(0, H - top - High, W, High), 0, on.height - High * (row + 1));
                 }
                 for (int i = 0; i < says.Length; i++)
                 {

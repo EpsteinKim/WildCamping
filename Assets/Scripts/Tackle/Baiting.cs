@@ -21,6 +21,7 @@ public class Baiting : Chore
     Grip grip;
     Food food;
     float t = -1;
+    Quaternion rolled; // how far the right hand has turned about the bait
     Material steel;
 
     public static bool Is(Food food) => food is > Food.Fish and <= Food.Scrap;
@@ -71,15 +72,21 @@ public class Baiting : Chore
     {
         if (t < 0) return;
         t += dt * Gear.Loose;
-        float gone = Ease(Long - 0.45f, Long, t), on = Ease(Arrive, Through, t);
-        grip.Hold(dt, new Vector3(-0.03f, -0.045f - 0.4f * gone, 0.36f), Upright);
-        float length = bait.Long, step = length / (BaitLine.Points - 1), limp = food == Food.Worm ? 1 : 0.3f, come = Ease(0.05f, Arrive, t);
+        float gone = Ease(Long - 0.45f, Long, t), on = Ease(Arrive, Through, t), come = Ease(0.05f, Arrive, t);
+        // Both hands do it: with each of the three pulls the hook is tipped up into the bait, and the other hand rolls against it. Done, it is lifted for a look. Held dead still, the left hand was a stand for the hook.
+        float pull = 0.5f - 0.5f * Mathf.Cos(on * 6 * Mathf.PI), look = Ease(Through + 0.15f, Through + 0.45f, t) * (1 - gone), busy = come * (1 - gone);
+        float Stray(float seed) => (Mathf.PerlinNoise(t * 1.3f, seed) - 0.5f) * busy;
+        grip.Hold(dt, new Vector3(-0.03f + 0.005f * pull + 0.014f * Stray(3), -0.045f - 0.4f * gone + 0.006f * pull + 0.018f * look + 0.014f * Stray(17), 0.36f - 0.02f * look),
+            Quaternion.Euler(10 * Stray(31), 14 * look, 9 * pull + 12 * Stray(47) - 10 * look) * Upright);
+        rolled = Quaternion.Euler(5 * pull, 0, -8 * pull + 10 * Stray(61));
+        float length = bait.Long, step = length / (BaitLine.Points - 1), limp = food == Food.Worm ? 1 : 0.3f;
         if (Stiff(food)) Pierce(come, on);
         else Thread(come, on, length, step, limp);
         Vector3 eyelet = hook.position, up = eye.TransformPoint(-0.2f, 0.65f, 0.75f);
         for (int i = 0; i < 12; i++) { float u = i / 11f; leader.SetPosition(i, Vector3.Lerp(eyelet, up, u) + Vector3.down * (0.12f * 4 * u * (1 - u))); }
 
-        onMorsel.Closed = 1 - Mathf.InverseLerp(Through + 0.05f, Through + 0.4f, t);
+        // Between two pulls the fingertips ease and take hold anew.
+        onMorsel.Closed = t < Through ? 1 - 0.3f * (1 - pull) * Mathf.Sin(on * Mathf.PI) : 1 - Mathf.InverseLerp(Through + 0.05f, Through + 0.4f, t);
         camper.Held[0] = onHook;
         if (t < Through + 0.4f) camper.Held[1] = onMorsel;
         if (t < Long) return;
@@ -97,7 +104,7 @@ public class Baiting : Chore
         Vector3 Out(Vector3 at) => hook.TransformPoint(at);
         var point = Out(BaitLine.Wire(Size, 0).at);
         float loose = BaitLine.Held * length - BaitLine.In * length - drawn; // between the point and the fingers
-        fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(0.26f, -0.42f, 0.28f), point + eye.rotation * Over * Mathf.Max(0.008f, loose * 0.86f + 0.004f), come) + eye.up * (0.02f * Mathf.Sin(come * Mathf.PI)), eye.rotation);
+        fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(0.26f, -0.42f, 0.28f), point + eye.rotation * Over * Mathf.Max(0.008f, loose * 0.86f + 0.004f), come) + eye.up * (0.02f * Mathf.Sin(come * Mathf.PI)), eye.rotation * rolled);
 
         // In the fingers alone: the end that will be pierced hangs out in front of them.
         int held = Mathf.RoundToInt(BaitLine.Held * (BaitLine.Points - 1));

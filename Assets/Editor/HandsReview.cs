@@ -2464,7 +2464,7 @@ public static partial class HandsCheck
         if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         (cam, player) = (Camera.main, GameObject.Find("Player"));
         (hands, camper, ground) = (player.GetComponent<Hands>(), player.GetComponent<Camper>(), GameObject.Find("Ground").GetComponent<Terrain>());
-        Set(player.GetComponent<Bather>(), "life", null); // no wildlife wakes in the editor
+        if (player.TryGetComponent(out Bather bather)) Set(bather, "life", null); // no wildlife wakes in the editor
         FoodBuilder.Add(player.GetComponent<HotStone>(), player.GetComponent<Kettle>().pot); // the saved world may be older than the fillets
     }
 

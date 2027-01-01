@@ -51,11 +51,12 @@ public partial class Angler
 
     /// Half of how thick the green twig is that it is cut from, without the bark.
     internal const float Green = 0.006f;
+    internal const int StickRing = 13; // points round one half, the first on the seam
     /// Stick and fork of one piece: two halves that meet along the middle, and part from the cut on. Flat, widest towards its rounded end.
     /// `green`: the round twig before the knife, so thick, one piece still (Paring).
     internal static Mesh Split(float green = 0)
     {
-        const int rows = 44, round = 10, ring = round + 3;
+        const int rows = 44, round = 10, ring = StickRing;
         const float cut = ForkDeep;
         var (at, out_, uv, tris) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<int>());
         foreach (int side in new[] { -1, 1 })
@@ -93,7 +94,7 @@ public partial class Angler
     }
 
     static Texture2D grain;
-    /// Oiled willow: long fibres, a few darker ones, and darker where the fingers hold it.
+    /// Willow fresh from the knife, as pale as its shavings nearly: long fibres, a few a little darker.
     static Texture2D Grain()
     {
         if (grain) return grain;
@@ -105,8 +106,7 @@ public partial class Angler
             {
                 float y = j / (float)high, x = i + 2.5f * Mathf.Sin(y * 5 + 0.6f);
                 float fibre = Mathf.PerlinNoise(x * 0.43f + 5, y * 9 + 2), fine = Mathf.PerlinNoise(x * 0.9f + 60, y * 30 + 7), vein = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.62f, 0.8f, Mathf.PerlinNoise(x * 0.27f + 31, y * 4 + 11)));
-                float held = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.5f, y)) * 0.16f;
-                dots[j * wide + i] = Color.Lerp(new Color(0.25f, 0.195f, 0.13f), new Color(0.42f, 0.34f, 0.235f), fibre * 0.65f + fine * 0.35f) * (1 - 0.3f * vein - held);
+                dots[j * wide + i] = Color.Lerp(new Color(0.5f, 0.41f, 0.285f), new Color(0.64f, 0.54f, 0.39f), fibre * 0.65f + fine * 0.35f) * (1 - 0.1f * vein);
             }
         grain.SetPixels(dots);
         grain.Apply(true, true);

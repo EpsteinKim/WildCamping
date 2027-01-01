@@ -26,7 +26,7 @@ public static class WorkbenchPage
             if (r.can) paper.Write(row, 820, 10, 200, "지금", 54);
         }
         if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 90, board.note, 48); // clear of the thumb
-        Keys(paper, left, Side + 110, 1300, "휠  고르기     F  갈래     N  덮기", 48);
+        Keys(paper, left, Side + 110, 1290, "휠  고르기     F  갈래     N  덮기", 64);
         if (board.Picked is not { } it) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, it.key, 374, 340, it.learnt ? 1 : 0.8f);
         paper.Write(right, Side, 390, 640, it.name, 88);
@@ -63,16 +63,17 @@ public static class WorkbenchPage
     {
         paper.Write(left, Side, 50, Broad, title, 76);
         float x = Side;
+        int size = Fit(paper, string.Concat(names), 64, Broad + 20 - 26 * (names.Length - 1)); // as large as the list, where they all fit
         for (int g = 0; g < names.Length; g++)
         {
             string name = names[g];
             bool here = g == at;
-            float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 50;
-            var tab = LastPage.Box(left, x, 168, wide + 20, 68);
+            float wide = Inked(paper.hand, name, size);
+            var tab = LastPage.Box(left, x, 218 - size, wide + 20, size * 1.3f);
             if (!here) tab.style.opacity = 0.85f;
-            paper.Write(tab, 0, 0, wide + 60, name, 50);
-            if (here) LastPage.Box(left, x, 236, wide, 6).style.backgroundColor = Ink;
-            x += wide + 22;
+            paper.Write(tab, 0, 0, 600, name, size);
+            if (here) LastPage.Box(left, x, 244, wide, 6).style.backgroundColor = Ink;
+            x += wide + (names.Length > 4 ? 26 : 60);
         }
     }
 
@@ -94,8 +95,8 @@ public static class WorkbenchPage
         if (from > 0) paper.Write(left, 940, 236, 60, "↑", 44);
         if (from + Shown < all.Rows.Count) paper.Write(left, 940, 1160, 60, "↓", 44);
         if (all.Rows.Count == 0) paper.Write(left, Side, 300, Broad, all.At == Belongings.Group.Pouch ? "비어 있다. 숲과 물가에서 주운 것이 여기에 담긴다." : all.At == Belongings.Group.Gear ? "아직 손본 것이 없다. 불가의 작업대에서 만든다." : "아직 모아 둔 것이 없다.", 64);
-        paper.Write(left, Side + 110, 1210, Broad - 90, all.Note, 48); // clear of the thumb
-        Keys(paper, left, Side + 110, 1300, "휠  고르기     F  갈래     I  덮기", 48);
+        paper.Write(left, Side + 110, 1196, 1200, all.Note, Fit(paper, all.Note, 60, Broad - 110)); // clear of the thumb
+        Keys(paper, left, Side + 110, 1290, "휠  고르기     F  갈래     I  덮기", 64);
         if (all.Picked is not { } one) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, one.key, 374, 340, 1);
         paper.Write(right, Side, 390, Broad, one.name + (one.many == "" ? "" : $" ({one.many})"), LastPage.Long(one.name + one.many, 88) > 800 ? 64 : 88);
@@ -114,6 +115,9 @@ public static class WorkbenchPage
         foreach (char c in words) if (font.GetCharacterInfo(c, out var sign, size)) wide += sign.advance;
         return wide;
     }
+
+    /// The size at which the words take no more than so much of the line, at most `size`.
+    static int Fit(LastPage paper, string words, int size, float wide) => Mathf.Min(size, (int)(size * wide / Mathf.Max(1, Inked(paper.hand, words, size))));
 
     /// One line with the keys drawn as they are on the screen (Ink.Line): a letter in its cap, the mouse with its button dark.
     static void Keys(LastPage paper, VisualElement on, float x, float y, string text, int size)
@@ -157,7 +161,7 @@ public static class WorkbenchPage
                 int to = signs.IndexOfAny(new[] { PadMap.Cap, PadMap.Mouse }, i);
                 string piece = signs[i..(to < 0 ? signs.Length : to)], words = piece.Trim();
                 x += (piece.Length - piece.TrimStart().Length) * size * 0.16f;
-                if (words != "") { paper.Write(on, x, y, 900, words, size); x += LastPage.Long(words, size); }
+                if (words != "") { paper.Write(on, x, y, 900, words, size); x += Inked(paper.hand, words, size); }
                 x += (piece.Length - piece.TrimEnd().Length) * size * 0.16f;
                 i += piece.Length;
             }

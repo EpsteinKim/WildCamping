@@ -55,6 +55,7 @@ public static class Crafts
         (Gear.Thing.Sign, _ => true, "손잡이에 숯으로 물고기를 새겨 둘 수 있습니다"),
         (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
         (Gear.Thing.Window, _ => true, "바닥에 유리를 댄 창경을 짜면 배에서 물속이 보입니다"),
+        (Gear.Thing.Disgorger, _ => true, "깊이 걸린 바늘을 빼 줄 바늘빼기를 깎을 수 있습니다"),
         (Gear.Thing.Plumb, _ => true, "수심추를 부으면 창경이 닿지 않는 데도 깊이를 잽니다"),
         (Gear.Thing.Rings, _ => true, "물의 하루나 늙은 놈을 낚싯대에 실 고리로 남깁니다"),
     };

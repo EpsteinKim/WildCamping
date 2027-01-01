@@ -327,3 +327,10 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 생김새는 사진을 보고 만들었다(2027-01-01): 위키미디어 공용의 Portable Antiquities FindID 709532(2.5 kg, 여덟 모, 불거진 밑, 납작한 귀와 둥근 구멍, 돌에 팬 자국)와 마드리드 해군 박물관의 추 둘. 밑의 홈과 눈표 달린 줄이 보이는 사진은 찾지 못해, 그 둘은 글(navyandmarine.org, yachtingmonthly.com)을 따랐다. 홈의 너비, 1 m마다의 눈표, 우리 민물에서 쓴 일은 짐작이다.
 - 닿는 순간은 `Act.Feel`: 손이 조금 들리고 줄이 1.3초 늘어졌다가, 들어 보면 팽팽해지고, 다시 대면 늘어진다(`Draw`의 `Limp`).
 - 그림: `WalkCheck.LeadHands`, `WalkCheck.LeadPage`. 빌드 단계 `plumb plumb2`(`Camp/SoundingPlay.cs`).
+
+## 바늘빼기 (2027-01-01)
+- `Fishing/Swallowed.cs`: 둘째 날부터 미끼(`bait:`, `ledger:`)로 낚은 0.5 kg 아래 물고기 넷 가운데 하나는 바늘을 깊이 삼킨다. 잡은 기록의 시각에서 셈하므로 저장할 것이 없다. 입질, 챔질, 힘은 그대로다.
+- `Tackle/Disgorger.cs`(Angler의 한 부분): 맨손이면 물고기가 몸을 튼 뒤 손끝이 2.6초 더 더듬고(`Fumbling`), 그만큼 물 밖에 더 있는 것으로 친다(`Looks`). 바늘빼기가 있으면 오른손이 그것을 쥐고(`Hands.TakeHook`, `Wield`) 전과 같은 시간에 뺀다.
+- 깊이 삼킨 것을 세 번 놓아주면 열린다. 잔가지와 기름. 작업대에서는 "미끼와 루어" 묶음(낚시 도구는 열 줄이 다 찼다).
+- 모양은 Blaine 1858, 988쪽의 그림(위키미디어 공용). 길이 15 cm와 넷에 하나는 짐작이다.
+- 그림: `Logs/hands/what.txt`에 Disgorge, `HandsCheck.Some`. 빌드 단계는 아직 없다.

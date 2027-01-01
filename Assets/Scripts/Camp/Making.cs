@@ -81,7 +81,7 @@ public class Making : Chore
         many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : what.thing == Gear.Thing.Rings ? 12 : Gear.Level(what.thing) > 0 ? 6 : 9; // the thread is laid a turn in some 0.9 s: at 6 the hands raced
         bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
-        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;
+        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall or Gear.Thing.Disgorger;
         if (twig) Twig(look);
         if (hung) lantern.Aside(true);
         var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch

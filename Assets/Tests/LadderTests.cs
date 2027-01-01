@@ -35,7 +35,7 @@ public class LadderTests
                 foreach (var good in Trade.Goods.Where(g => Stuff.Of(g.ware) != null).OrderBy(g => things.Any(t => Gear.Next(t) is { } s && s.Learnt(all) && s.needs.Contains(Stuff.Of(g.ware).Value)) ? 0 : 1)) while (Trade.Take(good)) { }
             }
             var fish = Fish(day);
-            for (int i = 0; i < fish.Length; i++) all.Add(new Catch { kind = fish[i].kind, kg = fish[i].kg, where = fish[i].where, hours = day * 24 + (day == 0 ? 18.5f + i * 2.5f : 9 + i * 4.2f) }); // the last one by night
+            for (int i = 0; i < fish.Length; i++) all.Add(new Catch { kind = fish[i].kind, kg = fish[i].kg, where = fish[i].where, released = i == 0, by = i == 0 ? "bait:6" : "float", hours = day * 24 + (day == 0 ? 18.5f + i * 2.5f : 9 + i * 4.2f) }); // the last one by night
             foreach (var (food, many) in new[] { (Food.Twigs, twigs), (Food.Hair, hair), (Food.Feather, feathers), (Food.Scrap, scraps) })
                 for (int i = 0; i < (day == 0 ? (many + 1) / 2 : many) && pouch.Values.Sum() < Gear.Room; i++) if (pouch[food] < (food is Food.Scrap or Food.Feather ? 3 : 6)) pouch[food]++; // no strip is cut beyond three, no fourth feather picked up (five and five twigs left no room for the hair), and nobody fills the pouch with twigs
             Stuff.Ash = day > 0;
@@ -82,7 +82,7 @@ public class LadderTests
     {
         foreach (var (name, twigs, hair, feathers, scraps) in new[] { ("usual", 4, 2, 2, 3), ("lean", 2, 1, 1, 2) })
         {
-            var (steps, free) = Play(twigs, hair, feathers, scraps, 24);
+            var (steps, free) = Play(twigs, hair, feathers, scraps, 27);
             Console.WriteLine($"{name}: evenings with nothing made {string.Join(" ", free.Select(d => d + 1))}");
             foreach (var s in steps) Console.WriteLine($"  open {s.opened + 1} made {s.made + 1} waited {s.made - s.opened} {s.does} [{s.wanted}]");
             if (name != "usual") continue;

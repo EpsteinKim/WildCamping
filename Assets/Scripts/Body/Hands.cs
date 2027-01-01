@@ -606,14 +606,18 @@ public class Hands : MonoBehaviour
         beat += 3.1f * step;
         float drawn = angler.Drawing, slips = 1 - angler.Pinches;
         float Works(float seed) => (Mathf.PerlinNoise(beat, seed) - 0.5f) * 2 * (1 - drawn);
-        on = angler.Wrung * Quaternion.AngleAxis(9 * Works(63), angler.Forearm) * Quaternion.AngleAxis(8 * Works(61), into) * on;
+        float stick = angler.Stick; // held at its end it is turned about itself: about the forearm its fork would swing out of the mouth
+        on = stick > 0 ? Quaternion.AngleAxis(50 * angler.Loosened + 5 * Works(61), into) * on : angler.Wrung * Quaternion.AngleAxis(9 * Works(63), angler.Forearm) * Quaternion.AngleAxis(8 * Works(61), into) * on;
         // Feeling for the shank, up and down before the mouth.
-        var at = angler.HookAt - into * (0.004f * Works(64) + 0.018f * slips) + eye.up * (0.009f * slips * Mathf.Sin(beat * 2.6f)) + on * held.Wrist;
+        var at = angler.HookAt - into * (0.004f * Works(64) + 0.018f * slips + stick - 0.01f * angler.Pushed) + eye.up * (0.009f * slips * Mathf.Sin(beat * 2.6f)) + on * held.Wrist;
         float open = Mathf.Sin(Mathf.PI * Mathf.Min(1, drawn > 0 ? 1.6f * t : t)); // it goes off with the hook still between the fingers
         to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.05f, 0.03f, 0) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, on * held.Rotation, t);
         to.Fingers(to, held, t);
         Open(to, Mathf.Max(open, 0.6f * slips * t));
+        if (stick <= 0) return;
+        var turned = to.Rotation * Quaternion.Inverse(held.Rotation);
+        angler.Wield(to.Wrist - turned * held.Wrist, turned);
     }
 
     /// The fist round an eel behind its head, thumb and index finger towards it. It opens to let go.

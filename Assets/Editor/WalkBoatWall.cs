@@ -524,7 +524,9 @@ public static partial class WalkCheck
     /// The sounding lead (Sounding): before the feet, let down and hauled up every 0.3 s, its foot before the eyes over silt, grit, weed and a rock; the notebook's drawing after a grid of soundings (LeadPage).
     public static void LeadHands() => Lead(false);
     public static void LeadPage() => Lead(true);
-    static void Lead(bool page)
+    /// Only the lead stopped on its way, without pictures.
+    public static void LeadStop() => Lead(false, true);
+    static void Lead(bool page, bool stop = false)
     {
         Ready(12, 2); (W, H) = (1280, 720);
         const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -565,7 +567,7 @@ public static partial class WalkCheck
         var w = weeds.stands.Where(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y < -1.5f).Select(s => new Vector2(s.at.x, s.at.z)).ToArray();
         To(new(963, 107)); Play(1); if (rower.Busy) rower.Use(null); Play(4);
         int shot = 0;
-        foreach (var (name, p) in new (string, Vector2)[] { ("silt", new(963, 107)), ("weed", w[w.Length / 2]), ("rock", Haunt(Shallows.Holds.Stones)), ("grit", new(1002, 25)) })
+        if (!stop) foreach (var (name, p) in new (string, Vector2)[] { ("silt", new(963, 107)), ("weed", w[w.Length / 2]), ("rock", Haunt(Shallows.Holds.Stones)), ("grit", new(1002, 25)) })
         {
             To(p); angler.Reel = true; Play(3); Until(() => rower.Loose, 20); angler.Reel = false;
             Look(boat.transform.TransformPoint(0.05f, 0.02f, 0.34f)); Is(Until(() => sounding.Over(), 15), $"offered over {name}, {Deep(p):0.0} m");
@@ -576,10 +578,17 @@ public static partial class WalkCheck
             {
                 Play(0.3f);
                 bool show = typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Show" && (float)typeof(Sounding).GetField("t", any).GetValue(sounding) > 1.9f && showed++ == 0;
-                if (shot == 1 && (i % 3 == 0 || typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() is "Feel" or "Haul") || show) Shot($"{name}-{i:00}");
+                if (shot == 1 && (i % 3 == 0 || typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Feel") || show) Shot($"{name}-{i:00}");
             }
             Debug.Log($"WALK eight {name}: {Beds.Sounded} noted, {Beds.All.LastOrDefault()?.foot} {Beds.All.LastOrDefault()?.deep:0.0} over {Beds.All.LastOrDefault()?.over}; {told}");
         }
+        if (!stop) return;
+        // Stopped with E over water deeper than the line: nothing was found, and nothing may be noted.
+        int had = Beds.Sounded;
+        To(new(930, 60)); angler.Reel = true; Play(3); Until(() => rower.Loose, 20); angler.Reel = false;
+        Look(boat.transform.TransformPoint(0.05f, 0.02f, 0.34f)); Is(Until(() => sounding.Over(), 15), "offered over the deep");
+        sounding.Use(null); Play(4); sounding.Use(null); Until(() => !sounding.Busy, 20);
+        Is(Beds.Sounded == had, $"stopped on its way over {Deep(new(930, 60)):0.0} m: {Beds.Sounded - had} noted");
     }
 
     /// The box with the glass bottom (Peering): made by both hands, in the boat, on its way over the side every 0.3 s, then the bed through it over weed, wood, a great rock, a lip and the deep, before and after it is blacked; the page. In two runs, for the memory: Tools/unity.sh WalkCheck.GlassBox "WALKED", and WalkCheck.GlassBeds

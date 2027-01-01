@@ -296,7 +296,7 @@ public class Sounding : Chore
     {
         outAtFirst = Mathf.Max(0.1f, boat.Sim.At.y - lead.position.y);
         (act, t, hauled) = (Act.Haul, 0, 0);
-        if (!touched) stuck = null;
+        if (!touched) (stuck, over) = (null, false); // stopped on its way it has found nothing, not even that the line is too short
         BoatSounds.Anchor(false, boat.transform.TransformPoint(Low), outAtFirst);
     }
 

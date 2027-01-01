@@ -25,7 +25,7 @@ public static partial class CampLifePlay
             {
                 for (int i = 0; i < 2; i++) { boat.Sim.Put(place + boat.transform.right * 0.9f, boat.Sim.Yaw); yield return Wait(0.5f); }
                 angler.bot = angler.Reel = true;
-                for (float t = 0; !rower.Loose && t < 15; t += Time.deltaTime) yield return null;
+                for (float t = 0; !rower.Loose && t < 40; t += Time.deltaTime) { angler.Reel = t % 6 < 4; yield return null; } // wound in, and time for the last of it to come to rest
                 angler.bot = angler.Reel = false;
                 Look(boat.transform.TransformPoint(0.05f, 0.02f, 0.34f)); yield return Wait(0.3f);
                 Expect(sounding.Over(), $"the lead can be taken, over {Deep(place):0.0} m: aboard {rower.Aboard}, oars {rower.Busy}, line in {rower.Loose}, hands full {On<Walker>().HandsFull}");
@@ -49,7 +49,8 @@ public static partial class CampLifePlay
             Expect(rower.Aboard, "sits in the boat");
             if (rower.Busy) { yield return Press(Key.E); yield return Wait(2); }
 
-            Vector3 seen = new(950, 0, 95); // one only looked at through the box: it must not come back from the save as a sounding
+            // One only looked at through the box: it must not come back from the save as a sounding. Well away from the others, or it is the same place as one of them (Beds.Apart).
+            var seen = Enumerable.Range(0, 60 * 90).Select(i => new Vector3(840 + i % 60 * 3, 0, 20 + i / 60 * 3)).Where(p => Deep(p) is > 2 and < 6 && new[] { first, second, third, deep }.All(o => (p - o).sqrMagnitude > 400)).OrderBy(p => (p - first).sqrMagnitude).First();
             Beds.Note(seen.x, seen.z, Deep(seen), "자갈 바닥", null, 0, Save.Clock());
 
             yield return Over(first);
@@ -69,6 +70,7 @@ public static partial class CampLifePlay
             yield return Over(third); yield return Press(Key.E); yield return Done(3, "the third", "");
             yield return Over(deep); yield return Press(Key.E);
             yield return Wait(4.5f); yield return Press(Key.E); yield return Done(3, "stopped on its way", "");
+            Expect(Beds.All.Count == 4, $"{Beds.All.Count} places so far, one of them through the box only");
 
             Gear.Made(Gear.Thing.Plumb);
             day.Show(clear * 24 + 23.5f); yield return Wait(4);

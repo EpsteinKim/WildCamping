@@ -326,7 +326,7 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 재료: 상인의 납 한 덩이(12푼, `Ware.Lead`, `Food.Lead`). `LadderTests`의 보통 걸음으로 21일째와 24일째.
 - 생김새는 사진을 보고 만들었다(2027-01-01): 위키미디어 공용의 Portable Antiquities FindID 709532(2.5 kg, 여덟 모, 불거진 밑, 납작한 귀와 둥근 구멍, 돌에 팬 자국)와 마드리드 해군 박물관의 추 둘. 밑의 홈과 눈표 달린 줄이 보이는 사진은 찾지 못해, 그 둘은 글(navyandmarine.org, yachtingmonthly.com)을 따랐다. 홈의 너비, 1 m마다의 눈표, 우리 민물에서 쓴 일은 짐작이다.
 - 닿는 순간은 `Act.Feel`: 손이 조금 들리고 줄이 1.3초 늘어졌다가, 들어 보면 팽팽해지고, 다시 대면 늘어진다(`Draw`의 `Limp`).
-- 그림: `WalkCheck.LeadHands`, `WalkCheck.LeadPage`. 빌드 단계 `plumb plumb2`(`Camp/SoundingPlay.cs`).
+- 그림: `WalkCheck.LeadHands`, `WalkCheck.LeadPage`. 그만두기만: `WalkCheck.LeadStop`(그림 없음). LeadHands에 그림을 더 넣으면 12 GB 제한에 걸린다. 빌드 단계 `plumb plumb2`(`Camp/SoundingPlay.cs`).
 
 ## 바늘빼기 (2027-01-01)
 - `Fishing/Swallowed.cs`: 둘째 날부터 미끼(`bait:`, `ledger:`)로 낚은 0.5 kg 아래 물고기 넷 가운데 하나는 바늘을 깊이 삼킨다. 잡은 기록의 시각에서 셈하므로 저장할 것이 없다. 입질, 챔질, 힘은 그대로다.

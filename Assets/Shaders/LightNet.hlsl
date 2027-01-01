@@ -68,7 +68,17 @@ float Netted(float2 at, float deep, float away)
 }
 // Ripples gather light, they add none: drawn this strong the net made the bed 1.54 times as bright on the whole at 30 cm, 1.22 at 2 m (counted over 15,000 places), and at noon sunken stones lay chalky beside the wet ones at the edge. Divided by that mean.
 // What still water does to the colour of a thing under it: a little darker and greener, and with the net on it. The water asks for it (WaterLighting.compute) for all it is looked through at: bed, pebbles, hand and fish.
-float3 NetLight(float2 at, float deep, float away) { return lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away) / (1 + NetShare(at, deep, away) * max(0, 0.6 - 0.19 * deep)); }
+// The shadow of a hooked fish on the bed in sun (Angler.Shade): where an angler finds it first in clear water. xy where it lies, z half its length, w how dark;
+// the second: xy along the fish, z half its width. A soft ellipse, a little larger than life; w 0 when no fish is on.
+float4 _FishShade, _FishShadeWay;
+float FishShade(float2 at)
+{
+    UNITY_BRANCH if (_FishShade.w <= 0) return 1;
+    float2 d = at - _FishShade.xy;
+    float r = length(float2(dot(d, _FishShadeWay.xy) / _FishShade.z, dot(d, float2(-_FishShadeWay.y, _FishShadeWay.x)) / _FishShadeWay.z));
+    return 1 - _FishShade.w * smoothstep(1, 0.3, r);
+}
+float3 NetLight(float2 at, float deep, float away) { return FishShade(at) * lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away) / (1 + NetShare(at, deep, away) * max(0, 0.6 - 0.19 * deep)); }
 
 // How the same ripples, from 47 cm down, tilt the water at one's feet, where HDRP's own have none so fine. `wide`: metres a pixel covers. Gone 6 m off, where a float has to be found among them.
 float2 Rippled(float2 at, float wide, float away)

@@ -1729,7 +1729,7 @@ public partial class Angler : MonoBehaviour
         bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
         if (alive && (!fish.gameObject.activeSelf || swimsOff == fish)) { swimsOff = null; fish.Weigh(kg); (lift, InHand) = (0, false); } // the one swimming off is wanted again
         if (swimsOff != fish) fish.gameObject.SetActive(alive || Following || Keeping);
-        if (!alive) return;
+        if (!alive) { Unshade(); return; }
         if (!landed)
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
@@ -1747,12 +1747,24 @@ public partial class Angler : MonoBehaviour
                 // not a lamp: by day, little under cloud, none by night but by a lamp; less through the water above it, none through murk or where it is hidden.
                 float light = Mathf.Max(Mathf.Clamp01(life.Sunward.y * 4) * Mathf.Lerp(0.25f, 1, Weather.Now.Sun), 0.5f * lamped);
                 float flank = Flashes ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.75f, fish.Flash)) * FlankGleam * light * (1 - hidden) * Mathf.Exp(-Mathf.Max(0, under) / 1.2f) * (1 - murk) : 0;
-                Veiled = (hidden, murk, Sim.Bottom, top, flank);
-                fish.Veil(hidden, murk, Sim.Bottom, Mathf.Max(top, flank));
+                // A hooked one is looked for: as anglers find fish, a dark moving back over the paler stones, not stones' colour. Its veil (a fish lost in the
+                // water's colours, Wary.Sight) is kept for the wild ones; this one is veiled a third as much and its back drawn darker, while under the water
+                // and not turning its flank to the light or lying at the top. (A 0.4 kg crucian 3.5 m off at noon was as good as invisible: Logs/hands/17.)
+                float rawHidden = hidden, rawTop = top;
+                if (Sim.Fish == FishState.Hooked && Looked)
+                {
+                    hidden *= 0.15f;
+                    float down = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.02f, 0.15f, under)) * (1 - AtTop);
+                    top = Mathf.Lerp(top, -DarkBack * (1 - murk), down); // at the top it keeps the sky on its wet flank
+                }
+                Veiled = (hidden, murk, Sim.Bottom, top, flank, rawHidden, rawTop);
+                fish.Veil(hidden, murk, Sim.Bottom, flank > 0.02f ? flank : top);
             }
-            if (life && Sim.Fish == FishState.Hooked) Cut(dt);
+            if (life && Sim.Fish == FishState.Hooked) { Cut(dt); Shade(); }
+            else Unshade();
             return;
         }
+        Unshade();
         fish.Led = 0;
         fish.Veil(0, 0, 9, gleam);
         // Water runs off a fish just out of the lake, fast at first, then a drop now and then; after half a minute it is only damp.
@@ -2038,6 +2050,12 @@ public partial class Angler : MonoBehaviour
             shakeIn = 0.22f;
             rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
         }
+        // Under the sky's mirror a turn near the top stirs the surface: a swirl of rings over it, a little larger than life.
+        if (under is > 0.02f and < 0.7f && fish.Flash > 0.55f && (swirlIn -= dt) < 0)
+        {
+            swirlIn = Random.Range(0.5f, 1.1f);
+            rings.Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 0.35f + fish.Length, Mathf.Lerp(0.6f, 0.25f, under / 0.7f));
+        }
         bool top = AtTop > 0.9f;
         if (top && (slapIn -= dt) < 0)
         {
@@ -2059,6 +2077,31 @@ public partial class Angler : MonoBehaviour
         }
     }
 
+    static readonly int ShadeId = Shader.PropertyToID("_FishShade"), ShadeWayId = Shader.PropertyToID("_FishShadeWay");
+    bool shading;
+    /// Its shadow on the bed in sun, drawn by what is seen through the water (LightNet.hlsl FishShade): a soft ellipse a little larger than the fish, along it,
+    /// where the sun's ray through its middle meets the bed, bent by the water. Less with depth, murk and cloud; none by night or at the top.
+    void Shade()
+    {
+        var sun = life ? life.Sunward : Vector3.zero;
+        float under = waterAt - fish.transform.position.y;
+        float strength = ShadeStrength * Mathf.Clamp01(sun.y * 3) * Mathf.Lerp(0.15f, 1, Weather.Now.Sun) * Mathf.Exp(-Mathf.Max(0, under) / 1.5f) * (1 - AtTop) * (InStream ? 1 - Spate.At(Save.Clock()) : 1);
+        if (strength <= 0.01f || under < 0.02f) { Unshade(); return; }
+        var at = fish.transform.position;
+        float bed = GroundAt(at) + 0.02f, drop = Mathf.Max(0, at.y - bed);
+        var flat = new Vector2(sun.x, sun.z);
+        float sinA = flat.magnitude, sinW = sinA / 1.33f, tanW = sinW / Mathf.Sqrt(Mathf.Max(1e-4f, 1 - sinW * sinW)); // the ray bent as it enters the water
+        var lies = new Vector2(at.x, at.z) - (sinA > 1e-4f ? flat / sinA : Vector2.zero) * (drop * tanW);
+        var way = new Vector2(fish.transform.forward.x, fish.transform.forward.z);
+        way = way.sqrMagnitude > 1e-4f ? way.normalized : Vector2.up;
+        Shader.SetGlobalVector(ShadeId, new Vector4(lies.x, lies.y, 0.9f * fish.Length + 0.04f, strength));
+        Shader.SetGlobalVector(ShadeWayId, new Vector4(way.x, way.y, 0.35f * fish.Length + 0.03f, 0));
+        shading = true;
+    }
+    void Unshade() { if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false; }
+    /// How dark the shadow is at most (a clear noon, just under the surface).
+    public static float ShadeStrength = 0.7f; // with 0.6 and the fish's own size it was found in a crop, not in the whole view (Logs/hands/20)
+
     float raised, beaten, slapIn, gleam;
     /// 0 to 1: how far the light there is a standing lantern's or the fire's, not the sky's.
     float Lamped(Vector3 at)
@@ -2072,9 +2115,12 @@ public partial class Angler : MonoBehaviour
     /// For the checks: the flank's glint under water on (the game) or off (a picture of before).
     public static bool Flashes = true;
     /// How bright the flank's glint under water is at its most, over its paint (Fish.Veil's gleam): chosen by the picture (HandsCheck.Flank).
+    /// How much darker than its paint a hooked fish's back is drawn under the water; and whether a hooked one is drawn so (off for a picture of before).
+    public static float DarkBack = 0.85f;
+    public static bool Looked = true;
     public static float FlankGleam = 0.7f; // at 0.5 the turn of a 0.4 kg crucian 6 m off at noon did not read at all; at 0.7 it is a paler speck for a tenth of a second (Logs/hands/17)
     /// What the drawn fish was last veiled with: how hidden, the murk, the bottom, the gleam at the top and the flank's glint.
-    public (float hidden, float murk, float bottom, float top, float flank) Veiled { get; private set; }
+    public (float hidden, float murk, float bottom, float top, float flank, float rawHidden, float rawTop) Veiled { get; private set; }
     /// 1 for a fish of 100 g and less, 0 from 300 g: how much it is a small one, for how it is drawn.
     float Little => Mathf.Clamp01((0.3f - kg) / 0.2f);
     Fish swimsOff; // let go, swimming off by itself
@@ -2159,7 +2205,7 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn, shakeIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

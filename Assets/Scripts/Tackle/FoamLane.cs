@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Rendering.HighDefinition;
 
 /// The line of foam, pollen and drowned insects that the wind lays along the shore it blows onto, a couple of metres out.
 /// Fish cruise along it for what it holds: Lies reads it as a lie in proportion to the wind. Drawn by its own strip of mesh.
@@ -21,11 +20,6 @@ public class FoamLane : MonoBehaviour
     float[] gone;
     bool parted;
 
-    // Near the angler it lies on the waves. Farther off nobody sees them lift it, and each height is asked of the engine by itself.
-    const float Rides = 9, Flatter = 13;
-    Vector3[] afloat;
-    WaterSearchResult[] found;
-
     /// The boats that may lie in it: it is drawn on the water's level, over the lake that MaterialWaterExclusion keeps out, and lay on their floors.
     static readonly System.Collections.Generic.List<Transform> hulls = new();
     public static void Keep(Transform hull) { hulls.RemoveAll(h => !h); if (!hulls.Contains(hull)) hulls.Add(hull); }
@@ -38,9 +32,6 @@ public class FoamLane : MonoBehaviour
         mesh = GetComponent<MeshFilter>().mesh;
         mesh.MarkDynamic();
         (at, uv, slid, gone) = (mesh.vertices, mesh.uv, mesh.uv, new float[mesh.vertexCount]);
-        (afloat, found) = ((Vector3[])at.Clone(), new WaterSearchResult[at.Length]);
-        for (int i = 0; i < at.Length; i++) found[i].candidateLocationWS = at[i];
-        var box = mesh.bounds; box.Expand(Vector3.up); mesh.bounds = box;
         angler = FindAnyObjectByType<Angler>();
     }
     void OnDisable() { if (here == this) here = null; }
@@ -81,28 +72,7 @@ public class FoamLane : MonoBehaviour
             skin.SetColor("_BaseColor", new Color(grey, grey, grey, 0.6f * shown));
         }
         skin.SetTextureOffset("_BaseColorMap", new Vector2(Time.time * 0.004f, 0));
-        if (!angler) return;
-        Part(dt);
-        if (shown > 0.02f) Ride();
-    }
-
-    void Ride()
-    {
-        var water = angler.water;
-        if (!water) return;
-        var body = angler.transform.position;
-        float level = water.transform.position.y;
-        bool moved = false;
-        for (int i = 0; i < at.Length; i++)
-        {
-            float share = Mathf.InverseLerp(Flatter, Rides, Flat(at[i] - body)), y = at[i].y;
-            if (share == 0 && afloat[i].y == y) continue;
-            if (i > 1 && at[i] == at[i - 2]) y = afloat[i - 2].y; // a row begins where the last one ended (LiesBuilder.Rows)
-            else if (share > 0) y += share * (WaterLevel.Read(water, new WaterSearchParameters { startPositionWS = found[i].candidateLocationWS, targetPositionWS = at[i], error = 0.01f, maxIterations = 4 }, ref found[i]) - level);
-            afloat[i].y = y;
-            moved = true;
-        }
-        if (moved) mesh.SetVertices(afloat, 0, afloat.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+        if (angler) Part(dt);
     }
 
     void Part(float dt)

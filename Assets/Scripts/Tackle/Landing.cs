@@ -13,7 +13,10 @@ public partial class Angler
     /// Out of the net or the water the right hand takes it first, by the root of the tail, and the left comes under it after. On the line that hand has the rod: the left goes first.
     public bool TailFirst => tailFirst && Sim.Fish == FishState.Landed;
     /// The left hand goes to the fish: to one on the line while it still comes up, to one drawn ashore at once; it stayed at the knob, open round nothing, until the right hand had the tail.
-    public bool LeftToFish => Sim.Fish == FishState.Landed && (InHand || ashore || !TailFirst && lift >= Taken * 0.45f);
+    public bool LeftToFish => Sim.Fish == FishState.Landed && (InHand || ashore || !TailFirst && lift >= (Eel ? 0.45f : 0.15f) * Taken); // early: later the hand crossed before the fish as it came in
+    /// One that comes up on the line has not got there yet: the hand waits for it. And where, and how, it will hang.
+    public bool Comes => lift < Taken * 0.95f;
+    public Pose Hangs => new(eye.TransformPoint(Hung) + Vector3.up * (Belly * fish.Length), Swung(Vector3.up, Armful().lie));
     /// How far the fish on the line still has to come to where it is taken: the hand sets off to that place, not after the fish.
     public Vector3 StillToCome { get; private set; }
     /// 0: the right hand reaches down over the rim of the net, 1: the fish is up in both hands. The fist that took it from above turns it upright on the way.
@@ -21,6 +24,9 @@ public partial class Angler
     /// How far the body bends down to the fish, metres.
     public float Bowed { get; private set; }
 
+    bool aboard; // drawn to the side of the boat, the angler leaning out over it as for letting go (Knees)
+    float leansOut;
+    Vector3 alongside; // that place in the boat's own space: she drifts
     bool ashore, fromNet, tailFirst, toKeep; // drawn to the feet; pressed before it was in the hands
     float reaching;
     Vector3 toFeet; // what a fish drawn ashore still has to come
@@ -31,10 +37,29 @@ public partial class Angler
     {
         (InHand, Grasped, toKeep, reaching, StillToCome) = (false, false, false, 0, Vector3.zero);
         // A fly rod lifts no fish for two hands: it stays in the water, led to the hand that goes down to it (hwX8vfjP_60, 15 to 38 s). Up on the line, the hand went past before it and came back from the side.
-        ashore = (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
+        aboard = Rower.Under && (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && Bank(out bank);
+        ashore = aboard || (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
         fromNet = Sim.NetOnly;
         tailFirst = !Eel && InArms && (fromNet || ashore);
         if (fromNet) Netted();
+        leansOut = 0;
+        if (aboard)
+        {
+            upright = eye.localPosition;
+            alongside = Rower.Under.transform.InverseTransformPoint(bank);
+            var side = Flat(bank - transform.position);
+            facing = Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg);
+        }
+    }
+
+    /// Out over the side with the fish drawn there, and back with it in the hands.
+    void LeanOut()
+    {
+        if (Rower.Under) { float level = bank.y; bank = Rower.Under.transform.TransformPoint(alongside); bank.y = level; }
+        float was = leansOut, to = lift <= Taken ? lift / Taken : Mathf.InverseLerp(1, Taken, lift);
+        leansOut = Mathf.SmoothStep(0, 1, to);
+        eye.localPosition = Vector3.Lerp(upright, Knees(), leansOut);
+        if (lift <= Taken) transform.Rotate(0, facing * (leansOut - was), 0);
     }
 
     void ToHands(float dt, int n)
@@ -43,7 +68,8 @@ public partial class Angler
         // Measured on the fish as it is bent now, from its snout.
         var hold = TailFirst ? fish.Stem.position : body.TransformPoint(0, 0, Eel ? 0 : Belly);
         // Up on the line within reach in 0.8 s (a big one 1.1 s), the rod lifting it: in 0.66 s the mouth came up 1.3 m in a quarter of a second (RodLiftTip).
-        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : 1.33f));
+        if (aboard && lift < 1) LeanOut();
+        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : aboard ? 2.2f : 1.33f));
         else if (!InHand)
         {
             InHand = TailFirst ? Carried >= 1 : Grasped || reaching > 1.2f;
@@ -51,7 +77,7 @@ public partial class Angler
             if (InHand && !Eel) fish.Struggle();
             (heldFrom, lainFrom) = (hold, body.rotation);
         }
-        else lift = Mathf.Min(1, lift + dt * (1 - Taken) / (InArms ? 0.8f : 0.55f));
+        else lift = Mathf.Min(1, lift + dt * (1 - Taken) / (aboard ? 1.3f : InArms ? 0.8f : 0.55f));
 
         if (InHand && Eel) fish.Hang(Vector3.Lerp(heldFrom, eye.TransformPoint(Hung), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Taken, 1, lift))), eye.position, dt, Who.nature.wriggle, true);
         else if (InHand)
@@ -71,7 +97,7 @@ public partial class Angler
             // By the tail alone its head hangs, until the other hand is under it: so it also leaves the net, the head last. Not from the ground, where it lies on that hand: it sank away from the eye before it came up.
             if (TailFirst) turn = Quaternion.AngleAxis((ashore ? 0 : 38) * Mathf.Sin(Mathf.PI * Mathf.Pow(c, 0.6f)), Vector3.Cross(turn * Vector3.forward, Vector3.down)) * turn;
             body.rotation = turn;
-            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off + Vector3.down * ((ashore ? 0 : 0.006f + 0.016f * Load) * taking * taking), turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
+            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off + (aboard ? 0.3f * Mathf.Sin(c * Mathf.PI) * Vector3.up : Vector3.zero) + Vector3.down * ((ashore ? 0 : 0.006f + 0.016f * Load) * taking * taking), turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
         }
         else if (netted)
         {
@@ -85,6 +111,7 @@ public partial class Angler
             var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.42f) + lie * Vector3.forward * (fish.Length * 0.48f);
             Vector3 Lies(Vector3 p) => new(p.x, Mathf.Max(waterAt - 0.03f, GroundAt(p) - BellySize.y), p.z);
             var at = Lies(Vector3.Lerp(Sim.FishPosition, feet, Mathf.SmoothStep(0, 1, lift / Taken)));
+            if (aboard) for (int i = 0; i < 60 && Rower.Under && Rower.Under.Covers(at); i++) at += Flat(bank - transform.position).normalized * 0.04f; // round the hull, not through it
             fish.Carry(at, lie, dt);
             toFeet = Lies(feet) - at;
         }

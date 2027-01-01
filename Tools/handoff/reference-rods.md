@@ -137,3 +137,6 @@ Films, looked at with film.mjs: J6YRnmuFtE0 (small clear brook, high sun, 150 to
 - 22 to 26 s: he takes the line, crouches with one knee up, rod low again, and the hand goes into the water under the fish. The fish is never lifted by the rod.
 - 27 to 37 s: the fish stays in or just over the water in that hand, the rod lies level across beside it, the other hand works at the hook.
 First person, bRWc0SDZ6Ok, 43 to 51 s: the fish at the surface, head out, comes in so to the left lower edge; no hand in the picture before it is there.
+
+## Landing from a boat or a rock: read, not watched (2027-01-01)
+- The line is led in by hand or the rod held high and back, the fish taken by the tail or under the belly while still in the water, or netted; a heavy one is not lifted by the leader. flyfisherman.com/editorial/slip-grab-fish-landing/152006, .../line-tip-slip-and-grab/152047, deneki.com/2015/01/landing-fish-without-a-net, caltrout.org/?p=19258. No film of it from a boat seen yet.

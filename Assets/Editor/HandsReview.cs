@@ -1038,24 +1038,40 @@ public static partial class HandsCheck
     static void ReceivesLure() => Receives(Tackle.Lure, "-lure", ("쏘가리", 0.3f), ("무지개송어", 1));
     static void ReceivesFly() => Receives(Tackle.Fly, "-fly", ("산천어", 0.2f), ("무지개송어", 1), ("무지개송어", 0.6f));
     static void ReceivesEel() => Receives(Tackle.Float, "-eel", (Species.Eel, 0.3f));
+    /// `ReceivesBoat`, `ReceivesRock`: the fly rod again, seated in the boat on the open lake and standing 1 m over the water. APART: from the palm and the nearest fingertip to the fish's skin, mm.
+    static void ReceivesBoat() => Receives(Tackle.Fly, "-boat", ("산천어", 0.2f), ("무지개송어", 1));
+    static void ReceivesRock() => Receives(Tackle.Fly, "-rock", ("산천어", 0.2f), ("무지개송어", 1));
+    static void Aboard()
+    {
+        var boat = Object.FindAnyObjectByType<Boat>(); Call(boat, "Awake");
+        boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
+        typeof(Rower).GetProperty("Under", Own | BindingFlags.Static).SetValue(null, boat);
+        player.GetComponent<Walker>().Seated = true; cam.transform.localPosition = Vector3.up;
+        player.transform.SetPositionAndRotation(boat.transform.TransformPoint((Vector3)typeof(Rower).GetField("Seat", Own | BindingFlags.Static).GetValue(null)) + Vector3.down, Quaternion.Euler(0, -90, 0));
+    }
     static void Receives(Tackle way, string name, params (string, float)[] what)
     {
         foreach (var (kind, kg) in what) Run(() =>
         {
-            FilmSize(); Columns = 10;
-            UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(way);
+            FilmSize(); Columns = 10; if (name == "-boat") Aboard(); if (name == "-rock") player.transform.position += Vector3.up * (Of<float>(angler, "waterAt") + 1 - player.transform.position.y);
+            UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(way); var apart = new System.Text.StringBuilder();
+            var tips = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith("_3")).ToArray();
             Call(angler, "Be", Species.Of(kind), kg); foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
             var at = player.transform.position + new Vector3(-6, 0, 0.5f); at.y = Of<float>(angler, "waterAt") - 0.5f; angler.Sim.Hook(at, kg, 10 * kg);
             var tired = typeof(FishingSim).GetProperty("Stamina");
             for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7; Step(Dt); }
-            angler.Reel = false; float closed = -1; var line = new System.Text.StringBuilder();
+            angler.Reel = false; float longest = 0, shoulder = 0; float closed = -1; var line = new System.Text.StringBuilder();
             var palm = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1");
             for (int f = 0; f < 30; f++)
             {
-                for (int i = 0; i < 6; i++) { Step(Dt); if (closed < 0 && angler.InHand) closed = f * 0.1f + (i + 1) * Dt; }
-                Seen(Eyes); var q = cam.transform.InverseTransformPoint(angler.Cradle); line.Append($" {q.x * 100:0}/{q.y * 100:0}/{q.z * 100:0} {Vector3.Distance(palm.position, angler.Cradle) * 100:0}");
+                for (int i = 0; i < 6; i++) { Step(Dt); if (closed < 0 && angler.InHand) { closed = f * 0.1f + (i + 1) * Dt; Debug.Log($"TOUCH {way}{name} {kg} as it closes:{Touching()}"); }
+                    foreach (var arm in Of<Arm[]>(hands, "arms")) if (arm.gameObject.activeInHierarchy) { var b = arm.GetComponentsInChildren<Transform>(true); Vector3 At(string n) => b.First(t => t.name == n).position; longest = Mathf.Max(longest, Vector3.Distance(At("upper"), At("fore")) + Vector3.Distance(At("fore"), At("hand"))); shoulder = Mathf.Max(shoulder, Vector3.Distance(At("upper"), cam.transform.position)); } }
+                Seen(Eyes); var q = cam.transform.InverseTransformPoint(angler.Cradle); var body = angler.Caught.GetComponent<Fish>(); apart.Append($" {body.Off(palm.position) * 1000:0}/{tips.Min(t => body.Off(t.position)) * 1000:0}"); line.Append($" {q.x * 100:0}/{q.y * 100:0}/{q.z * 100:0} {Vector3.Distance(palm.position, angler.Cradle) * 100:0}");
             }
             Debug.Log($"RECEIVE {way} {kind} {kg}: {angler.Sim.Fish}, in the hand at {closed:0.00} s; belly in the view and from the palm, cm:{line}");
+            Debug.Log($"TOUCH {way}{name} {kg}:{Touching()}");
+            Debug.Log($"ARM {way}{name} {kg}: shoulder to wrist {longest * 100:0.0} cm at most, shoulder from the eye {shoulder * 100:0} cm at most");
+            Debug.Log($"APART {way}{name} {kg}:{apart}");
             Step(0.5f); angler.Reel = true; Step(Dt); angler.Reel = false;
             for (int f = 0; f < 20; f++) { Step(0.2f); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes); }
             Sheet($"receive{name}-{kg * 1000:0}"); Columns = 5;
@@ -1983,6 +1999,19 @@ public static partial class HandsCheck
         Hour(23.5f);
         angler.Reel = true; Look("감기, 등불 곁", () => Step(2)); angler.Reel = false;
         Look("붕어, 등불 곁", () => { Land("붕어", 0.3f); Step(3); });
+    });
+
+    /// `LampWall`: a crucian in the hand before the log wall behind the fire: by the lantern alone, then with the fire lit.
+    static void LampWall() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        var behind = player.GetComponent<ReflectorWall>(); if (!behind) { behind = player.AddComponent<ReflectorWall>(); behind.Begin(camper); }
+        if (!Of<GameObject>(behind, "wall")) Call(behind, "PutUp");
+        var wall = Of<GameObject>(behind, "wall").transform; wall.gameObject.SetActive(true);
+        void Before() { var at = wall.position + wall.forward * 2.1f + wall.right * 0.5f; at.y = Ground(at); player.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.ProjectOnPlane(wall.position - at, Vector3.up))); cam.transform.localRotation = Quaternion.Euler(18, 0, 0); }
+        Before(); Hour(23.5f);
+        Look("통나무 벽, 등불", () => { Land("붕어", 0.3f); Step(3); });
+        Look("통나무 벽, 불도", () => { Kindled(); Before(); Step(1); });
     });
 
     /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.

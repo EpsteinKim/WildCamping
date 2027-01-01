@@ -523,6 +523,9 @@ public class Fish : MonoBehaviour
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);
     }
 
+    /// Taken in the hand it flaps at once, and once more a second later.
+    public void Struggle() => (flap, nextFlap) = (1, 1.2f);
+
     /// Out of the water in two hands, the snout at `at`, lying as `lie` says: too heavy to flap, it gives a slow kick now and then.
     /// `curl`: degrees at each joint, all one way, as a fish lying in a net's bag is bent by it; it then starts afresh each time (no kick).
     public void Carry(Vector3 at, Quaternion lie, float dt, float curl = 0)

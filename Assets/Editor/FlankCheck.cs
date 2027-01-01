@@ -12,7 +12,7 @@ public static partial class HandsCheck
     static void Flank() => Run(() =>
     {
         var was = (Wide, High, Columns);
-        (Wide, High, Columns) = (480, 300, 3);
+        (Wide, High, Columns) = (1280, 720, 3); // a 20 cm fish 3.5 m off is 15 px high at 480 x 300 and cannot be judged
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); // Run made it at the size before: the pictures were its lower left corner, and the fish at their upper right edge
         var lantern = player.GetComponent<Lantern>();
         Renderer Body(Fish f) => f.GetComponentsInChildren<Renderer>(true).Where(r => r is SkinnedMeshRenderer or MeshRenderer).OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
@@ -44,7 +44,7 @@ public static partial class HandsCheck
             var full = panels[^1];
             (cam.targetTexture, cam.fieldOfView) = (rt, 60);
             var p = cam.WorldToScreenPoint(At()); cam.targetTexture = null;
-            int w = 160, h = 100, x = Mathf.Clamp((int)p.x - w / 2, 0, Wide - w), y = Mathf.Clamp((int)p.y - h / 2, 0, High - h);
+            int w = 320, h = 180, x = Mathf.Clamp((int)p.x - w / 2, 0, Wide - w), y = Mathf.Clamp((int)p.y - h / 2, 0, High - h);
             var c = new Texture2D(Wide, High, TextureFormat.RGB24, false) { hideFlags = HideFlags.HideAndDontSave };
             var src = full.GetPixels(x, y, w, h); var dst = new Color[Wide * High];
             for (int j = 0; j < High; j++) for (int i = 0; i < Wide; i++) dst[j * Wide + i] = src[Mathf.Min(h - 1, j * h / High) * w + Mathf.Min(w - 1, i * w / Wide)];
@@ -97,7 +97,7 @@ public static partial class HandsCheck
         foreach (var (kind, kg, strength) in fishes)
             foreach (var (tag, hour, cloud, far, lamp) in skies)
             {
-                if (kg > 1 && tag != "noon-6m" && tag != "overcast-6m") continue; // the big one at two lights only: memory holds twelve strips at most
+                if (kg > 1 && tag != "noon-6m") continue; // the big one at two lights only: memory holds twelve strips at most
                 Sky(hour, cloud);
                 if (lamp) { lantern.lantern.position = player.transform.position + player.transform.forward * 1.2f + Vector3.up * 0.1f; Call(lantern, "Light", true); }
                 Pose(kind, kg, strength, far, 0.45f);

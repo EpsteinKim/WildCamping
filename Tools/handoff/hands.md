@@ -502,3 +502,4 @@ Cork of the rods on the rest and the journal's sheets in the world were HDRP/Lit
 
 ## Strike, winding, cast (2027-01-02)
 Strike: while the line is out the left hand waits on the knob (no `Job.Rest`), and lets go of it only after 2.5 s of a fight without winding. Both arms go 9 cm past their height, give to the fish and come up again (`settles` in PoseRod); the rod turns about its tip for it, so the line's pull stays the sim's. `DEED` lines of `DeedsFloat` give pull and distances: the pull over a strike is 6.7 to 9.3 Ns from run to run with the same code.
+Winding: the left wrist bends down over the knob at the top of a turn and up under it at the bottom (4 to 35 degrees to the forearm, was 9 to 25), the elbow goes round after it (`follows`, 8 cm up and down, was 4), the rod hand gives and the tip nods once a turn, by the line's pull.

@@ -70,6 +70,15 @@ public static class WorkbenchPage
         }
     }
 
+    /// How wide the font itself sets it: LastPage.Long only guesses, by a third too much for Korean.
+    static float Inked(Font font, string words, int size)
+    {
+        font.RequestCharactersInTexture(words, size);
+        float wide = 0;
+        foreach (char c in words) if (font.GetCharacterInfo(c, out var sign, size)) wide += sign.advance;
+        return wide;
+    }
+
     /// One line with the keys drawn as they are on the screen (Ink.Line): a letter in its cap, the mouse with its button dark.
     static void Keys(LastPage paper, VisualElement on, float x, float y, string text, int size)
     {
@@ -88,9 +97,9 @@ public static class WorkbenchPage
             {
                 int end = signs.IndexOf(PadMap.Uncap, i);
                 string name = signs[(i + 1)..end];
-                float wide = Mathf.Max(size * 1.1f, LastPage.Long(name, size) + size * 0.5f);
+                float broad = Inked(paper.hand, name, size), wide = Mathf.Max(size * 1.1f, broad + size * 0.5f);
                 Framed(wide, size * 1.15f, size * 0.22f);
-                paper.Write(on, x + (wide - LastPage.Long(name, size)) / 2, y, 600, name, size);
+                paper.Write(on, x + (wide - broad) / 2, y, 600, name, size);
                 (x, i) = (x + wide + size * 0.12f, end + 1);
             }
             else if (signs[i] == PadMap.Mouse)

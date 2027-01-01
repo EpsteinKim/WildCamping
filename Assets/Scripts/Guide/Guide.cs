@@ -855,10 +855,10 @@ public partial class Guide : MonoBehaviour
             Ink.Back(new Vector2(x + (w + text) / 2, y), w + text * 1.4f, text * 1.7f, Ink.Behind * quiet * fresh);
             Ink.Mark(was > 0 ? Ink.Icon.Tick : Ink.Icon.Diamond, new Vector2(x + text * 0.2f, y), text * (was > 0 ? 0.8f : 0.62f), Fade(Ink.Warm, quiet * fresh));
             Ink.Text(words, new Vector2(x + text, y), text, Fade(Ink.White, quiet * fresh * (was > 0 ? 0.75f : 1)));
-            // And with which key, a little smaller.
+            // And with which key, a little smaller, and below the shade of the compass.
             if (was <= 0 && Controls.Signs(goal.keys) is { Length: > 0 } keys)
             {
-                float small = text * 0.86f, under = y + text * 1.75f, w2 = Ink.LineWide(keys, small);
+                float small = text * 0.86f, under = y + text * 2.1f, w2 = Ink.LineWide(keys, small);
                 Ink.Back(new Vector2(x + text + w2 / 2, under), w2, small * 1.7f, Ink.Behind * quiet * fresh);
                 Ink.Line(keys, new Vector2(x + text, under), small, Fade(Ink.Warm, quiet * fresh));
             }
@@ -867,7 +867,7 @@ public partial class Guide : MonoBehaviour
         // What stands there always: the task, the directions, and the line of the hints.
         taken.Clear();
         placed.Clear();
-        taken.Add(new Rect(0, 0, high * 0.75f, high * 0.13f));
+        taken.Add(new Rect(0, 0, high * 0.84f, high * 0.14f));
         taken.Add(new Rect(wide / 2 - high * 0.4f, 0, high * 0.8f, high * 0.075f));
         taken.Add(new Rect(0, high * (Hint.Line - 0.03f), wide, high * 0.06f));
         DrawLine(wide, high);
@@ -879,11 +879,11 @@ public partial class Guide : MonoBehaviour
 
     static readonly string[] Winds = { "북", "동", "남", "서" };
 
-    /// The directions at the top, and where along them the places lie.
+    /// The directions at the top, and where along them the places lie; narrower where the task in the corner would run into them.
     void Strip(float wide, float high, float alpha)
     {
         if (alpha <= 0) return;
-        float text = high / 54, y = high * 0.042f, half = high * 0.36f, facing = eye.eulerAngles.y;
+        float text = high / 54, y = high * 0.042f, half = Mathf.Clamp(wide / 2 - high * 0.56f, high * 0.2f, high * 0.36f), facing = eye.eulerAngles.y;
         var middle = new Vector2(wide / 2, y);
         Ink.Back(middle, half * 2, text * 1.9f, 0.4f * alpha);
         float X(float bearing) => wide / 2 + Mathf.DeltaAngle(facing, bearing) / 75 * half;

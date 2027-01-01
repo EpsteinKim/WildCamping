@@ -74,7 +74,7 @@ public class TradeTests
         Assert.That((Trade.Have(Ware.Glasses), Trade.Worn), Is.EqualTo((0, false)), "a new journey");
         Trade.Restore(kept);
         Assert.That((Trade.Have(Ware.Glasses), Trade.Worn), Is.EqualTo((1, true)));
-        kept.have.RemoveAt(kept.have.Count - 1);
+        kept.have.RemoveRange((int)Ware.Glasses, kept.have.Count - (int)Ware.Glasses);
         Trade.Restore(kept);
         Assert.That((Trade.Have(Ware.Glasses), Trade.Worn), Is.EqualTo((0, false)), "a list from before them");
     }

@@ -94,7 +94,7 @@ public class Making : Chore
         bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
         boxed = what.gives == null && what.thing == Gear.Thing.Window;
         rubbed = boxed || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
-        var turn = boxed ? Quaternion.Euler(-52, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
+        var turn = boxed ? Quaternion.Euler(-72, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon || fish || boxed)
         {
             Vector3 x = turn * Vector3.right, y = turn * Vector3.up, z = turn * Vector3.forward, e = size.extents;
@@ -117,7 +117,7 @@ public class Making : Chore
         look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x - along, 0, 0));
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
-        if (boxed) { var rim = look.localPosition + look.localRotation * new Vector3(-0.172f, 0.236f, -0.03f); onThing = new HandHold(thing, rim, look.localRotation * Vector3.forward, look.localRotation * new Vector3(-1, 0.5f, 0), 0.012f); } // by its left board
+        if (boxed) { var rim = look.localPosition + look.localRotation * new Vector3(-(Peering.Wide / 2 - 0.008f) * Peering.Narrow, Peering.High - 0.014f, -0.03f); onThing = new HandHold(thing, rim, look.localRotation * Vector3.forward, look.localRotation * new Vector3(-1, 0.5f, 0), 0.012f); } // by its left board
         fingers = new GameObject("Stuff in the fingers").transform;
         var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Cord).Last();
         if (hung || burnt || rubbed || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
@@ -316,7 +316,7 @@ public class Making : Chore
             grip.Again();
         }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.16f, 0.64f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }

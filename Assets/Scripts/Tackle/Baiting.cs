@@ -8,6 +8,8 @@ public class Baiting : Chore
     // In the view: the hook slants down out of the left fingertips with its point up, and the right hand draws the bait down over the point and round the bend.
     const float Size = 0.026f;
     static readonly Vector3 Shank = new(0.65f, -0.52f, 0.56f);
+    /// The hands come to each other from the sides, the sleeves seen: upright they were two bare wrists without arms, and one looked into the hollow of the left.
+    static Quaternion Leans(int side) => Quaternion.AngleAxis(38 * side, Vector3.forward);
     static readonly Quaternion Upright = Quaternion.LookRotation(-Shank, new Vector3(0.6f, 1, 0));
     static readonly Vector3 Over = new Vector3(0.42f, 0.95f, 0.1f).normalized; // from the point to the right fingertips
 
@@ -60,12 +62,12 @@ public class Baiting : Chore
         leader.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
-        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Quaternion.Inverse(Upright) * HandHold.Ahead(-1), Quaternion.Inverse(Upright) * HandHold.ThumbSide(-1));
+        onHook = HandHold.Pinch(hook, new Vector3(0, 0, -0.003f), Quaternion.Inverse(Upright) * Leans(-1) * HandHold.Ahead(-1), Quaternion.Inverse(Upright) * Leans(-1) * HandHold.ThumbSide(-1));
         morsel = Instantiate(pouch.shapes[(int)food]).transform;
         bait = new Threaded(morsel, Stiff(food));
         Bounce.On(hook); Bounce.On(morsel); // in the light of the hands
         fingers = new GameObject("Bait in the fingers").transform;
-        onMorsel = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
+        onMorsel = HandHold.Pinch(fingers, Vector3.zero, Leans(1) * HandHold.Ahead(1), Leans(1) * HandHold.ThumbSide(1));
     }
 
     public override void Tick(float dt, Press press)
@@ -87,6 +89,8 @@ public class Baiting : Chore
 
         // Between two pulls the fingertips ease and take hold anew.
         onMorsel.Closed = t < Through ? 1 - 0.3f * (1 - pull) * Mathf.Sin(on * Mathf.PI) : 1 - Mathf.InverseLerp(Through + 0.05f, Through + 0.4f, t);
+        var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        (onHook.Elbow, onMorsel.Elbow) = (level * new Vector3(-0.72f, -0.6f, -0.35f), level * new Vector3(0.68f, -0.62f, -0.4f));
         camper.Held[0] = onHook;
         if (t < Through + 0.4f) camper.Held[1] = onMorsel;
         if (t < Long) return;

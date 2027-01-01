@@ -845,6 +845,7 @@ public static partial class HandsCheck
         void Film(string what, float seconds, Action<int> before = null, int each = 6)
         {
             var lines = new System.Text.StringBuilder();
+            float most = 0, pulls = 0;
             string At(Vector3 v) => $",{v.x:0.00000},{v.y:0.00000},{v.z:0.00000}";
             for (int i = 0; i < Mathf.RoundToInt(seconds / Dt); i++)
             {
@@ -855,8 +856,10 @@ public static partial class HandsCheck
                 lines.Append($"{(i + 1) * Dt:0.0000},{Of<float>(angler, "winding"):0.000}" + At(body.InverseTransformPoint(cam.transform.position)) + At(body.InverseTransformPoint(rod.position)) + At(body.InverseTransformDirection(rod.forward)) + At(body.InverseTransformPoint(angler.Tip)));
                 foreach (var p in parts) lines.Append(At(body.InverseTransformPoint(p[0].position)) + At(body.InverseTransformPoint(p[1].position)) + At(body.InverseTransformPoint(p[2].position)) + At(body.InverseTransformDirection(p[2].up)) + At(rod.InverseTransformPoint(p[2].position)));
                 lines.Append(At(rod.InverseTransformVector((parts[0][3].position + parts[0][4].position) / 2 - angler.Knob.position)) + At(body.InverseTransformDirection(cam.transform.forward))).Append('\n');
+                pulls += angler.Sim.Tension * Dt; most = Mathf.Max(most, angler.Sim.Tension);
                 if (i % each == each - 1) { if (alone) Alone(); Seen(Eyes); }
             }
+            Debug.Log($"DEED {name} {what}: pull {most:0.00} N at most, {pulls:0.00} Ns; {angler.Sim.Fish}, line {angler.Sim.LineLength:0.00} m, float {Vector3.ProjectOnPlane(angler.Sim.FloatPosition - player.transform.position, Vector3.up).magnitude:0.00} m away"); // what only looks may not change
             File.WriteAllText($"{folder}/move-{what}-{name}.csv", lines.ToString());
             Sheet($"move-{what}-{name}");
         }
@@ -878,7 +881,7 @@ public static partial class HandsCheck
         if (way == Tackle.Float) { angler.Reel = true; Step(1); Film("wind", 1.7f); angler.Reel = false; }
         Call(angler, "NewRig"); Step(1);
         angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4);
-        Film("strike", 1.4f, i => { if (i == 18) Hooked(1.2f, 9); angler.Hold = i == 18; });
+        Film("strike", 2.4f, i => { if (i == 18) Hooked(1.2f, 9); angler.Hold = i == 18; });
         if (way == Tackle.Float) Land("붕어", 0.3f); else Land("무지개송어", 1.2f);
         Step(3);
         Film("hook", 4.2f, i => angler.Reel = i == 0);

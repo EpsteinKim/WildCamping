@@ -35,7 +35,8 @@ log=$PWD/Logs/$1.log; rm -f $log
     done
   done ) & guard=$!
 trap "kill $guard 2>/dev/null; rm -rf $lock" EXIT INT TERM
-open -g -j -n -W -a /Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app --args -batchmode -quit -projectPath "$PWD" -executeMethod $1 -logFile $log
+# Awake only while it runs: the Mac slept in the middle of a run, three times 15 minutes lost (arms, 2027-01-01).
+caffeinate -s open -g -j -n -W -a /Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app --args -batchmode -quit -projectPath "$PWD" -executeMethod $1 -logFile $log
 echo "$(date +%m-%d\ %H:%M) $1 waited $(( began - asked )) s, ran $(( EPOCHSECONDS - began )) s, turns ${UNITY_TURNS:-1}, ${PWD:t}" >> /tmp/wildcamping-times.log
 [[ -s $log ]] || echo "NO LOG: Unity ended before it began. Is another one open on $PWD?"
 grep -E "error CS|Exception:|$2" $log | sort -u | head -30

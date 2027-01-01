@@ -16,6 +16,12 @@ public static class FishPrint
     public static Catch? Next(IEnumerable<Catch> all, int most = Most)
     {
         Catch? best = null;
+        // The one the trader asked to see comes before longer ones.
+        if (Favours.Printed is { } asked && !Hung.Exists(h => h.kind == asked))
+        {
+            foreach (var c in all ?? Array.Empty<Catch>()) if (c.kind == asked && Long(c) >= Least && !(best?.kg >= c.kg)) best = c;
+            if (best != null) return best;
+        }
         foreach (var c in all ?? Array.Empty<Catch>())
         {
             float size = Long(c);

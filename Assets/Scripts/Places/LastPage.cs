@@ -13,6 +13,10 @@ public class LastPage : MonoBehaviour
 
     public const int Wide = 1024, High = 1453; // of the sheet; the paper picture itself is stored square
 
+    const string Left = "Left page";
+    /// Down the left page of the notebook in the hand, from where to where the thumb lies on its outer edge.
+    public const float ThumbFrom = 1180, ThumbTo = 1420;
+
     RenderTexture sheet;
 
     public void Fill(Renderer page)
@@ -80,6 +84,7 @@ public class LastPage : MonoBehaviour
     public VisualElement Sheet(VisualElement parent, float x, bool turned)
     {
         var page = Box(parent, x, 0, Wide, High);
+        if (turned) page.name = Left;
         var back = Box(page, 0, 0, Wide, High);
         back.style.backgroundImage = paper;
         back.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
@@ -139,7 +144,13 @@ public class LastPage : MonoBehaviour
     public float Write(VisualElement parent, float x, float y, float wide, string text, int size)
     {
         float high = Height(text, size, wide);
-        var label = new Label(string.Join("\n", Lines(text, size, wide)));
+        // On a left page the thumb that holds the book lies over the first letters of the lowest rows: those stand further in.
+        var (lines, on, left, down) = (Lines(text, size, wide), parent, x, y);
+        for (; on != null && on.name != Left; on = on.parent) (left, down) = (left + on.style.left.value.value, down + on.style.top.value.value);
+        if (on != null && left < 170)
+            for (int i = 0; i < lines.Count; i++)
+                if (down + (i + 1) * size * 1.2f > ThumbFrom && down + i * size * 1.2f < ThumbTo) lines[i] = new string('\u00a0', Mathf.RoundToInt(65 / (0.3f * size))) + lines[i];
+        var label = new Label(string.Join("\n", lines));
         Box(parent, x, y, wide, high).Add(label);
         label.style.unityFontDefinition = FontDefinition.FromFont(hand);
         label.style.fontSize = size;

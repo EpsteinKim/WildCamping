@@ -42,7 +42,7 @@ public class Camper : MonoBehaviour
     {
         bag.Enqueue((kg, kind));
         // By night one who has eaten is sent to bed next (Goals): the fire waits for the morning.
-        Say(Flavour.Tasted.Count > 0 && Day.Hour is > 19.5f or < 4.5f ? "물고기를 챙겼습니다. 아침에 모닥불에서 구워 먹을 수 있습니다" : "물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
+        Say(Flavour.Tasted.Count == 0 ? "물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다" : $"물고기를 챙겼습니다. {(Day.Hour is > 19.5f or < 4.5f ? "아침에 " : "")}구워 먹거나, 상인이 오면 물건과 바꿀 수 있습니다");
     }
 
     public int FishInBag => bag.Count;

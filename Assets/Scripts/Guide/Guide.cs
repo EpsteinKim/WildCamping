@@ -17,7 +17,7 @@ public partial class Guide : MonoBehaviour
     [Serializable] public class Trail { public Vector2[] at; }
     public Trail[] trails = Array.Empty<Trail>();
 
-    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; public Bout bout = new(); public Stroke stroke = new(); }
+    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked, fall; public float x, z; public Bout bout = new(); public Stroke stroke = new(); }
     Kept kept = new();
 
     class Spot { public string name; public Vector3 at; public bool goal, own, aside; public Led led; public float turn; }
@@ -175,12 +175,12 @@ public partial class Guide : MonoBehaviour
 
     Stool stool;
     float crafted = 99;
-    /// What one can make is told of when it would help, with the line in and the hands free, three minutes apart.
+    /// What one can make is told of when it would help, with the line in and the hands free, three minutes apart; five on the first morning, which has the bait, the trader and the brook besides.
     void Crafting(bool away)
     {
-        if ((crafted += 0.25f) < 180 || !Hint.Rested || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
-        bool evening = kept.slept && Day.Hour is > 17 and < 23 && !Hint.Told("laid float") && !Hint.Told("laid");
         int today = (int)(Save.Clock() / 24);
+        if ((crafted += 0.25f) < (today == 1 ? 300 : 180) || !Hint.Rested || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
+        bool evening = kept.slept && Day.Hour is > 17 and < 23 && !Hint.Told("laid float") && !Hint.Told("laid");
         var (key, words) = Crafts.Next(new()
         {
             day = today, part = Crafts.PartOf(Day.Hour), first = today == 0 && !kept.slept,
@@ -258,6 +258,11 @@ public partial class Guide : MonoBehaviour
     }
 
     static Vector3? Lair(string name) { foreach (var o in OldTrout.All) if (o && o.place == name) return o.transform.position; return null; }
+
+    /// By the pool under the fall: the path ends 20 m from its middle, the water's nearest other places to fish lie 29 m off and more. The map's own round is 45 m wide and has the bend in it, where most catch their first trout.
+    public static bool AtFall(Vector3 p) => Flat(p - Brook.Pool).sqrMagnitude < 22 * 22;
+
+    static bool Unseen(string name) => SketchMap.Where(name) != null && !SketchMap.Known.Exists(p => p.name == name && p.visited);
 
     /// Where a name leads now, or null.
     public Vector3? Where(string name) => name switch
@@ -391,9 +396,11 @@ public partial class Guide : MonoBehaviour
         if (!thrown && Baited && angler.InWater) (thrown, caught, soaked) = (true, all.Count, 0);
         kinds.Clear();
         atBrook = Beside();
+        kept.fall |= AtFall(transform.position);
         foreach (var c in all)
         {
             kinds.Add(c.kind);
+            kept.fall |= Beats.Of(c) == Beats.Pool; // a journey from before this was kept
             if (c.where == "개울" || Beats.Of(c) is Beats.Pool or Beats.Run or Beats.Bend) stream++; // by its place in the notebook: one from above the fall was not counted, and an old journey sent there again
             if (c.hours % 24 is > 19.5 or < 5) dark++;
         }
@@ -405,7 +412,7 @@ public partial class Guide : MonoBehaviour
         return new Goals.Now
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, match = match, soft = angler.SoftTake, took = angler.Way == Tackle.Lure && angler.Pursuit is { State: ChaseState.Taken } || angler.Sim?.Fish is FishState.Nibbling or FishState.Taking, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow || cast && angler.Thin, marked = Throwing, stuck = angler.Sim is { Stuck: true, LineBroken: false }, weed = angler.SnagInWeed, casts = midcast, post = Learning && !there && !midcast, /* thrown from elsewhere: "walk to your place" stood over "let go now" */ away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
-            trap = Trapping(), trader = !Hint.Told("trader") && Where(Goals.Trader) != null, bench = !Hint.Told("bench") && Thing(CampSpot.Kind.Bench), ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
+            trap = Trapping(), trader = !Hint.Told("trader") && !Hint.Told(global::Trader.Empty((int)(Save.Clock() / 24))) && Where(Goals.Trader) != null, falls = !kept.fall, wood = Day.Hour > 17 && Unseen("잠긴 나무"), bench = !Hint.Told("bench") && Thing(CampSpot.Kind.Bench), ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, old = old != null, care = care, wormless = wormless, noon = noon,
@@ -581,8 +588,9 @@ public partial class Guide : MonoBehaviour
             Aim();
             if ((played += dt) > 25 && !Busy) Hint.While("look round", "V 누르고 있기  둘레에서 쓸 수 있는 것과 갈 곳 보기");
             float away = played > 60 && !Busy && goalAt is { } to ? Flat(to - transform.position).magnitude : 0;
-            if (away > 100) Hint.While("run", "갈 곳이 멉니다   Shift  달리기");
-            if (away > 150 && Hint.Told("run")) Hint.While("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 길 곁의 돌탑을 따라가도 됩니다");
+            if (Rower.Under) away = 0; // neither paths nor running out there
+            if (away > 60) Hint.While("map", "M  지도에 내 자리와 갈 곳이 보입니다. 갈림길에는 푯말이 있습니다");
+            if (away > 100 && Hint.Told("map")) Hint.While("run", "갈 곳이 멉니다   Shift  달리기");
         }
         Pencil();
     }

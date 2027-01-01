@@ -300,7 +300,7 @@ public static class Gear
     /// The notebook's line: what it is, and that it can be made now or what is missing and where that lies.
     public static string Says(string does, Food[] needs, Func<Food, int> have) => Missing(needs, have) is { Count: > 0 } lacks
         ? $"{does}. 모자란 것: {string.Join(", ", lacks.Select(m => $"{Where(m.food)}{(m.many > 1 ? $" {m.many}개" : "")}"))}."
-        : $"{does}. 모닥불 곁에서 지금 할 수 있다.";
+        : $"{does}. 불가의 작업대에서 지금 할 수 있다.";
 
     public static string Line(Thing thing, Func<Food, int> have, List<Catch> all) => Next(thing) is not { } s ? "더 손볼 데가 없다." : s.Learnt(all) ? Says(s.does, s.needs, have) : s.wonder + ".";
 }

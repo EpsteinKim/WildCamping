@@ -29,6 +29,9 @@ public static class TestRun
     public static void Fire() => Run("^(StoneTests|StewTests|CookingTests|SaveTests)\\.");
     public static void Cook() => Run("^(CookingTests|SpeciesTests|TrapTests|SmokeTests)\\.");
 
+    /// What the corner and the lines of words say, and with which keys: Tools/unity.sh TestRun.Words "TESTS PASSED".
+    public static void Words() => Run("^(GoalTests|CraftsTests|GearTests|RecipesTests|PadTests)\\.");
+
     static void Run(string only)
     {
         var api = ScriptableObject.CreateInstance<TestRunnerApi>();

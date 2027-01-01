@@ -8,7 +8,7 @@ using static Diary;
 [RequireComponent(typeof(LastPage))]
 public class Notebook : MonoBehaviour
 {
-    public const string Told = "N  낚은 것과 본 것을 적는 수첩";
+    public const string Told = "N  수첩   지도, 물가 그림, 장비, 물고기   휠로 갈래 넘기기";
     public static readonly string[] Kinds = { "피라미", "무지개송어", "곤들매기", Angler.Catfish, "붕어", "잉어", "빙어", "쏘가리", "산천어", "열목어", Species.Silver, Species.Eel, Angler.Old, Species.Taimen };
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
@@ -267,8 +267,9 @@ public class Notebook : MonoBehaviour
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         if (trail.Count > 0) ahead.RemoveAll(s => s.StartsWith($"놓친 큰 {big}")); // "큰 놈" says it better
-        // What one would like to do today stands above all; done, it says so.
-        var wishes = today.Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
+        // What one would like to do today stands above all; done, it says so. What the trader asked for has its own words below.
+        var wishes = today.Where(w => !w.wish.Asked || Favours.Open == null).Select(w => w.done ? w.wish.Plan + ". 했다." : w.wish.Old && Elders.Over(w.wish.kind, now) is { } over ? $"{w.wish.Plan}. {over}." : w.wish.Words + ".").ToList();
+        var favour = Favours.Lines(Trader.Has(gameObject), Angler.Catches, now);
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();
         List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = trail.Count > 0 ? new() : OldTrout.Trails(Angler.Catches).ToList();
@@ -277,12 +278,13 @@ public class Notebook : MonoBehaviour
             foreach (var line in some)
             {
                 to.Add(line);
-                if (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
+                if (70 + Section(wishes) + Section(favour) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
             }
         }
         Add(ahead, signs.Take(1)); Add(away, lost.Take(1)); Add(old, trails.Take(1));
         Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (old.Count > 0) Add(old, trails.Skip(1));
         y = Write(right, 70, "오늘 해 볼 것", wishes);
+        y = Write(right, y, "상인의 부탁", favour);
         y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         y = Write(right, y, "다시 만날 놈", away);
         Write(right, y, "큰 놈", old);
@@ -312,7 +314,7 @@ public class Notebook : MonoBehaviour
         bool Open(Gear.Thing t) => Gear.Next(t) is { } next && next.Learnt(Angler.Catches);
         bool Can(Gear.Thing t) => Open(t) && Gear.Missing(Gear.Next(t).Value.needs, Have).Count == 0;
         float High(Gear.Thing t) => Open(t) && (!brief || Can(t)) ? 160 : 118;
-        const float from = 135, thumb = 1170, next = 50; // the left page ends above the thumb that holds it, the right one begins at its head
+        const float from = 135, thumb = LastPage.ThumbFrom, next = 50; // the left page ends above the thumb that holds it, the right one begins at its head
         float y = from;
         float tight = Mathf.Min(1, (thumb - from + LastPage.High - 8 - next) / (all.Sum(High) + 160)); // closer together, or the last ones run off the paper; 160: the row that no longer fits on the left
         int side = 0;

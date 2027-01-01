@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "catch" => Catch(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -235,6 +235,78 @@ public static partial class CampLifePlay
             }
         }
 
+        /// One whole catch on the float rod as the player sees it, a clear 08:00 from the beach Afloat finds: a worm, a picture every 0.25 s
+        /// from the cast to the fish let go (catch-000.jpg on, 1280x720, and catch.txt with what each shows), struck as the float goes,
+        /// drawn in while the line is under 7 N, let go from the hand. Unity's random seeded first, so the same fish comes every run; the
+        /// wait for it is cut to half a second (as TacklePlay's bait does), its bite, strength and the strike window are the sim's own.
+        IEnumerator Catch()
+        {
+            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
+            var from = player.transform.position;
+            var (stand, water) = (Vector3.zero, Vector3.zero);
+            for (int i = 0; i < 12000 && stand == Vector3.zero; i++)
+            {
+                var way = Quaternion.Euler(0, i % 40 * 9, 0) * Vector3.forward;
+                var p = from + way * (5 + i / 40 * 0.5f);
+                if (Ground(p) is < 0.1f or > 0.35f || Ground(p + way * 8) > -0.8f || Ground(p + way * 16) > -1.2f) continue;
+                bool Clear(float yaw) => !Physics.SphereCast(On(p) + Vector3.up * 1.6f, 0.4f, Quaternion.Euler(0, yaw, 0) * way * 18 + Vector3.down * 1.5f, out _, 18, ~0, QueryTriggerInteraction.Ignore);
+                if (Clear(0) && Clear(-12) && Clear(12)) (stand, water) = (On(p), new Vector3(p.x, 0, p.z) + way * 14);
+            }
+            Expect(stand != Vector3.zero, "there is a beach before deep water");
+            if (stand == Vector3.zero) yield break;
+            angler.bot = true;
+            // The first day whose 08:00 is clear: no rain, little low cloud.
+            int clear = Enumerable.Range(1, 40).FirstOrDefault(d => Weather.At(d * 24 + 8) is var w && w.Rain <= 0 && w.Cloud < 0.15f);
+            Expect(clear > 0, $"a clear 08:00 on day {clear}");
+            day.Show(clear * 24 + 8);
+            yield return Go(stand, water); yield return Wait(4);
+            if (angler.Way != Tackle.Float) { angler.Change(Tackle.Float); yield return Wait(1.6f); }
+            angler.PutOn(Food.Worm);
+            yield return Wait(1);
+            Random.InitState(1231);
+            var notes = new System.Text.StringBuilder();
+            int shot = 0; bool filming = true;
+            IEnumerator Film()
+            {
+                while (filming)
+                {
+                    yield return Shot($"catch-{shot:000}");
+                    notes.AppendLine($"{shot:000} {Time.time:0.00} s {angler.Sim.Fish} tension {angler.Sim.Tension:0.0} N line {angler.Sim.LineLength:0.0} m kneeling {angler.Kneeling} lifted {angler.Lifted:0.00}");
+                    shot++;
+                    yield return Wait(0.25f);
+                }
+            }
+            StartCoroutine(Film());
+            angler.Hold = true; yield return Wait(1.0f); angler.Hold = false;
+            yield return Wait(5);
+            typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, 0.5f);
+            for (int tries = 0; tries < 3 && angler.Sim.Fish != FishState.Hooked; tries++)
+            {
+                float begun = Time.time;
+                while (angler.Sim.Fish != FishState.Taking && Time.time - begun < 40) yield return null;
+                yield return Wait(0.4f);
+                angler.Hold = true; yield return null; yield return null; angler.Hold = false; yield return null;
+                yield return Wait(0.3f);
+            }
+            Expect(angler.Sim.Fish == FishState.Hooked, $"hooked: {Of<string>(angler, "kind")} {angler.Kilograms:0.00} kg");
+            float fought = Time.time;
+            while (angler.Sim.Fish == FishState.Hooked && Time.time - fought < 70) { angler.Reel = angler.Sim.Tension < 7; yield return null; }
+            angler.Reel = false;
+            Expect(angler.Sim.Fish == FishState.Landed, $"landed after {Time.time - fought:0} s");
+            yield return Wait(2.4f);
+            // One lets a fish go standing in the water: a step in, as the words say, then the right button.
+            var into = stand;
+            for (float step = 0; step < 6 && Ground(into) > -0.15f; step += 0.2f) into = stand + (water - stand).normalized * step;
+            yield return Go(into, water); yield return Wait(1);
+            angler.Reel = true; yield return null; yield return null; angler.Reel = false; // let go
+            for (float t = 0; (angler.Kneeling || t < 1) && t < 12; t += Time.deltaTime) yield return null;
+            yield return Wait(1.5f);
+            filming = false;
+            yield return Wait(0.3f);
+            File.WriteAllText(Path.Combine(folder, "catch.txt"), notes.ToString());
+            Expect(!angler.Kneeling, $"let go, {shot} pictures");
+        }
+
         /// Bands on the quill float (FloatBook): a crucian's in resin and the next day a carp's in charcoal, each at the bench with the keys, one a day, then the notebook's page of the float.
         IEnumerator Bands()
         {
@@ -308,6 +380,71 @@ public static partial class CampLifePlay
         }
 
         /// The notebook leafed on, back and from tab to tab, by the keys and the wheel, and the hands still hold the same rod after it.
+        IEnumerator Tapped(Key key) { down.Add(key); Send(); yield return new WaitForSecondsRealtime(0.1f); down.Remove(key); Send(); yield return new WaitForSecondsRealtime(0.4f); }
+
+        /// Down the trader's list to the row of the request, and Enter.
+        IEnumerator Favoured()
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                var page = Of<Page>(FindAnyObjectByType<Frame>(), "page");
+                if (page == null || Of<System.Collections.Generic.List<Page.Line>>(page, "lines")[page.At].name.StartsWith("부탁")) break;
+                yield return Tapped(Key.S);
+            }
+            yield return Tapped(Key.Enter);
+        }
+
+        /// What the trader asks for (Favours): asked on the second visit, in the notebook and the corner, given on the third and thanked for, a story on the page of its water.
+        IEnumerator Asked()
+        {
+            var (day, trader, camper) = (FindAnyObjectByType<Day>(), On<Trader>(), On<Camper>());
+            Vector3 lies = trader.boat.position, land = trader.boat.forward;
+            IEnumerator Visit(int n)
+            {
+                Look(player.transform.position * 2 - lies); // nobody sees the boat come
+                day.Show(n * 24 + 9); yield return Wait(1);
+                yield return Go(lies + land * 2.9f, lies + Vector3.up * 0.4f); yield return Wait(1.5f);
+                yield return Press(Key.E); yield return new WaitForSecondsRealtime(1.2f);
+                Expect(Frame.Laid, "E opens the list");
+            }
+            void Caught(string kind, float kg, string reach) { Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = reach, reach = reach, by = "bait:6" }); camper.GiveFish(kg, kind); }
+            day.Show(60); Caught("산천어", 0.3f, Beats.Bend);
+            yield return Visit(3);
+            yield return Shot("favour-list");
+            yield return Favoured();
+            Expect(Favours.Open?.key == "wood", $"asked for: {Favours.Open?.want}");
+            yield return Shot("favour-asked");
+            yield return Tapped(Key.Escape); yield return Wait(1);
+            Expect(!Frame.Laid && Wishes.Of(3, Angler.Catches).Exists(w => w.wish.Asked), "a wish of this very day: " + string.Join(" / ", Wishes.Of(3, Angler.Catches).Select(w => w.wish.Words)));
+            Look(player.transform.position * 2 - lies); yield return Wait(8);
+            _ = On<Notebook>().From;
+            yield return Press(Key.N); yield return Wait(2);
+            for (int i = 0; i < Notebook.Spreads && On<Notebook>().At != 0; i++) { yield return Press(Key.E); yield return Wait(1); }
+            yield return Wait(1); yield return Shot("favour-days");
+            yield return Press(Key.N); yield return Wait(1);
+            day.Show(3 * 24 + 18.4f); Caught("붕어", 0.35f, Beats.Wood); yield return Wait(1);
+            int bag = camper.FishInBag;
+            yield return Visit(6);
+            yield return Favoured();
+            Expect(Favours.Open == null && Favours.Thanked.Count == 1 && camper.FishInBag == bag - 1 && camper.Bag.All(f => f.kind != "붕어"), $"given: {Favours.Thanked.Count}, {camper.FishInBag} of {bag} left");
+            yield return Shot("favour-thanks");
+            Expect(!Favours.Due(Save.Clock(), true) && Favours.Story(Beats.Wood) != null, "no second one on this visit; the story is there");
+            yield return Tapped(Key.Escape); yield return Wait(1);
+            yield return Visit(8); yield return Favoured();
+            Expect(Favours.Open is { } next && next.key != "wood", $"then: {Favours.Open?.want}");
+            yield return Shot("favour-next");
+            yield return Tapped(Key.Escape); yield return Wait(0.5f);
+            Save.Write();
+            File.WriteAllText(Path.Combine(folder, "favour-left.txt"), $"{Favours.Open?.key} {Favours.Thanked.Count}");
+        }
+
+        IEnumerator AskedAgain()
+        {
+            string left = File.ReadAllText(Path.Combine(folder, "favour-left.txt"));
+            Expect($"{Favours.Open?.key} {Favours.Thanked.Count}" == left, $"as it was left: {left}");
+            yield break;
+        }
+
         IEnumerator LeafThrough()
         {
             var book = On<Notebook>();

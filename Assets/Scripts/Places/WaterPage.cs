@@ -81,7 +81,8 @@ public static class WaterPage
             }
         }
         string more = PrintLine.Rolled(reach.name) ? " 찍은 천은 말아서 작업대 옆 상자에 두었다." : "";
-        if (!known) { Say(Beats.Line(reach, all) + more, 66); Say("아직 가까이 가 보지 못했다. 가서 보면 여기에 그린다.", 60); Write(Top + 30); return; }
+        void Tale() { if (Favours.Story(reach.name) is { } story) Say(story, 54); }
+        if (!known) { Say(Beats.Line(reach, all) + more, 66); Say("아직 가까이 가 보지 못했다. 가서 보면 여기에 그린다.", 60); Tale(); Write(Top + 30); return; }
 
         if (!drawn.TryGetValue(reach.name, out var sheet)) drawn[reach.name] = sheet = Survey(centre, metres, map.ground);
         static bool InBrook(string name) => name is Beats.Run or Beats.Bend; // the two pictures of the brook lie side by side: a fish on both is drawn on both
@@ -139,6 +140,7 @@ public static class WaterPage
         if (here.Count == 0) Say("여기서 낚으면 문 자리마다 물고기를 하나씩 그려 넣는다.", 56);
         if (old > 0) Say($"먼저 낚은 {Diary.Many(old)}는 자리를 적어 두지 않았다.", 54);
         if (off2 > 0) Say($"{Diary.Many(off2)}는 이 그림 밖에서 물었다.", 54);
+        Tale();
         Write(Top + High + 64);
     }
 

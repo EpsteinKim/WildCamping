@@ -414,6 +414,141 @@ public static partial class WalkCheck
         Angler.Catches.Clear(); Close();
     }
 
+    /// What the trader asks for (Favours): their page before the boat, the notebook's page of the days with the request open and with it found, a story on its water's page. Tools/unity.sh WalkCheck.Favour "WALKED"
+    public static void Favour()
+    {
+        Ready(12, 2);
+        (W, H) = (1920, 1080);
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        var (paper, book, map, trader, day) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>(), player.GetComponent<SketchMap>(), player.GetComponent<Trader>(), Object.FindAnyObjectByType<Day>());
+        if (Object.FindAnyObjectByType<global::Stream>() is { } stream) (Brook.Rocks, Brook.Pools) = (stream.rocks, stream.pools);
+        map.Begin(); map.Chart.See(1000, 0, 400, new());
+        Favours.Restore(null); Trade.Restore(null); Angler.Catches.Clear(); Diary.Seen.Clear();
+        void Caught(string kind, float kg, double hours, string reach) => Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = hours, reach = reach, where = reach, by = "float" });
+        Caught("무지개송어", 0.6f, 30, Beats.Shore); Caught("산천어", 0.3f, 55, Beats.Bend);
+        double clock = 3 * 24 + 9;
+        var was = Save.Clock; Save.Clock = () => clock; // it stands still out of play
+        day.Show(clock);
+        if (!trader) { TraderBuilder.Add(player, ground); trader = player.GetComponent<Trader>(); } // the saved scene may be from before the trader
+        trader.Begin(camper);
+        trader.boat.gameObject.SetActive(true);
+        var at = trader.boat.position + trader.boat.forward * 2.9f + Vector3.up * 1.6f;
+        cam.transform.SetPositionAndRotation(at, Quaternion.Euler(0, -30, 0) * Quaternion.LookRotation(trader.boat.position + Vector3.up * 0.4f - at));
+        cam.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+        Shot("boat");
+        var behind = new Texture2D(2, 2); behind.LoadImage(File.ReadAllBytes($"{folder}/boat.jpg"));
+        var hand = paper.panel;
+        void Page(string name, System.Action<UnityEngine.UIElements.VisualElement> draw)
+        {
+            paper.panel = FrameBuilder.Panel();
+            NotebookCheck.Picture(paper, root => { var all = LastPage.Box(root, 0, 0, 1920, 1080); all.style.backgroundImage = behind; draw(global::Page.Add(all, "all")); }, $"{folder}/{name}.jpg", LastPage.Blank(1920));
+            paper.panel = hand;
+        }
+        void Days(string name, int spread = 0) => NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", inside).Invoke(book, new object[] { root, spread }), $"{folder}/{name}.jpg");
+        Page("list", root => trader.Draw(root, true));
+        Favours.Ask(Save.Clock(), false, Angler.Catches);
+        Page("asked", root => trader.Talk(root, Favours.Open.asks + "\n급할 것 없다고 합니다. 수첩(N)에 적어 두었습니다"));
+        Days("days-asked");
+        day.Show(clock = 3 * 24 + 18.5); Caught("붕어", 0.35f, 3 * 24 + 18.4, Beats.Wood); camper.GiveFish(0.35f, "붕어");
+        Days("days-found");
+        day.Show(clock = 6 * 24 + 9);
+        Page("list-found", root => trader.Draw(root, true));
+        Favours.Thank(Save.Clock(), Angler.Catches);
+        Page("thanks", root => trader.Talk(root, Favours.All[0].thanks + "\n들은 이야기는 수첩(N)의 물가 쪽에 적었습니다"));
+        Days("story", Notebook.PlacesAt);
+        // The threads on the rod, the third and the fourth, and the ochre on the float.
+        Favours.Restore(new() { given = Favours.All.Select(f => new Favours.Given { key = f.key, hours = 100 }).ToList() });
+        Keep("rod", "slept"); Gear.Restore(null);
+        Deeds.Restore(new() { "water 폭포 밑", "old 무지개송어", "gift lenok", "gift risen", "rain" }); while (Gear.Next(Gear.Thing.Rings) != null) Gear.Made(Gear.Thing.Rings);
+        Call(angler, "ShowGear"); angler.ShowBands();
+        angler.TakeUp(Tackle.Float, true);
+        var hearth = camper.fire.transform.position; var sun = Vector3.ProjectOnPlane(Day.ToSun(Day.Clock), Vector3.up).normalized;
+        Stand(hearth - sun * 4, hearth - sun * 12); Play(3); Shot("rings");
+        var bobber = (Transform)typeof(Angler).GetField("bobber", inside).GetValue(angler);
+        cam.transform.position = bobber.position + Vector3.up * 0.05f + sun * 0.4f; cam.transform.LookAt(bobber.position); Shot("float");
+        Gear.Restore(null); Deeds.Restore(null);
+        Favours.Restore(null); Angler.Catches.Clear(); Diary.Seen.Clear(); Save.Clock = was; Close();
+    }
+
+    /// The first hour's words as they stand at 1280 x 720, with keys and pad, one under the other; when the trader, the fall and the drowned wood are asked for; the bench's page. Tools/unity.sh WalkCheck.FirstHour "WALKED"
+    public static void FirstHour()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        Begin(12); Known(); Keep("rod", "slept", "bait", "ate"); (W, H) = (1280, 720);
+        void Is(bool ok, string what) => Debug.Log($"WALK {(ok ? "ok" : "WRONG")} {what}");
+        Goals.Now Look() => (Goals.Now)typeof(Guide).GetMethod("Look", any).Invoke(guide, null);
+        Part("places", () =>
+        {
+            var map = player.GetComponent<SketchMap>(); map.Begin();
+            Is(Look().falls && !Look().wood, "at noon the fall is asked for, the wood not yet");
+            Object.FindAnyObjectByType<Day>().Show(17.5f); Is(Look().wood, "at half past five the wood");
+            map.Chart.Note("폭포", true); map.Chart.Note("잠긴 나무", true); Is(Look().falls && !Look().wood, "the map's word is enough for the wood, not for the fall");
+            var was = player.transform.position;
+            void At(Vector2 p) => player.transform.position = new Vector3(p.x, 5, p.y);
+            At(Brook.Down[Brook.Bend].at); Is(Look().falls, "at the bend the fall is still asked for");
+            At(Brook.Place(18, 17)); Is(!Look().falls, "at the end of its path no more"); player.transform.position = was; Is(!Look().falls, "nor after");
+        });
+        Part("trader", () =>
+        {
+            Save.Clock = () => 33;
+            if (!player.GetComponent<Trader>()) TraderBuilder.Add(player, ground); // the saved scene may be from before the trader
+            var trader = player.GetComponent<Trader>(); trader.Begin(camper); trader.boat.gameObject.SetActive(true);
+            Is(Look().trader, "the trader lies there and is asked for");
+            trader.Draw(new UnityEngine.UIElements.VisualElement(), true); Is(!Look().trader && !Hint.Told("trader"), "seen with empty hands: quiet on this visit");
+            Save.Clock = () => 81; Is(Look().trader, "and asked for again on the next");
+            camper.GiveFish(0.5f, "붕어"); trader.Draw(new UnityEngine.UIElements.VisualElement(), true); Is(Look().trader, "looked at with a fish and nothing bartered: it stands");
+            camper.TakeFish(); Save.Clock = () => Day.Hour;
+        });
+        Part("corner", () =>
+        {
+            Object.FindAnyObjectByType<Day>().Show(12);
+            Shore(); var goal = typeof(Guide).GetField("goal", any); typeof(Guide).GetField("tickAge", any).SetValue(guide, 99f);
+            var says = new (string, Goals.Now)[]
+            {
+                ("held", new() { held = true, ate = true }), ("trader", new() { fish = 1, ate = true, trader = true, bag = true }), ("trader, nothing", new() { fish = 1, ate = true, trader = true }),
+                ("bench", new() { fish = 1, cast = true, ate = true, camp = true, bench = true }), ("rod", new() { fish = 1, cast = true, ate = true, bait = true }), ("stream", new() { fish = 1, cast = true, ate = true, bait = true, rod = true }),
+                ("falls", new() { fish = 1, cast = true, ate = true, bait = true, rod = true, stream = 1, falls = true }), ("wood", new() { fish = 1, cast = true, ate = true, bait = true, rod = true, stream = 1, wood = true }),
+            };
+            string[] lines = { Notebook.Told, Goals.Beside(new Goals.Now { brook = true, way = 2, floats = true }, "stream", false).words, "M  지도에 내 자리와 갈 곳이 보입니다. 갈림길에는 푯말이 있습니다", "잔가지로 루어를 깎을 수 있습니다. 불가의 작업대를 보고 E를 누르세요", "물고기를 챙겼습니다. 아침에 구워 먹거나, 상인이 오면 물건과 바꿀 수 있습니다" };
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = rt; BodyCheck.Render(cam, 10, null);
+            var bare = new RenderTexture(rt); Graphics.Blit(rt, bare); const int High = 100;
+            var sheet = new Texture2D(W, High * says.Length * 2, TextureFormat.RGB24, false); var foot = new Texture2D(W, High * lines.Length * 2, TextureFormat.RGB24, false);
+            for (int pad = 0; pad < 2; pad++)
+            {
+                ByPad(pad == 1);
+                void Strip(Texture2D on, int row, float top, System.Action draw)
+                {
+                    Graphics.Blit(bare, rt); RenderTexture.active = rt; Ink.Begin(W, H); draw(); Ink.End();
+                    on.ReadPixels(new Rect(0, SystemInfo.graphicsUVStartsAtTop ? top : H - top - High, W, High), 0, on.height - High * (row + 1));
+                }
+                for (int i = 0; i < says.Length; i++)
+                {
+                    var next = Goals.Next(says[i].Item2); goal.SetValue(guide, next); guide.Settle(false);
+                    Debug.Log($"WALK corner {says[i].Item1}, pad {pad}: ends at {H * 0.045f + H / 40f + Ink.LineWide(Controls.Signs(next.keys), H / 40f * 0.86f):0} of {W}: {next.words} / {Controls.Words(next.keys)}");
+                    Strip(sheet, i * 2 + pad, 0, () => guide.Draw(W, H));
+                }
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    Hint.Forgo(); Hint.Explain(lines[i]); for (int k = 0; k < 20; k++) Words.Tick(0.1f);
+                    Debug.Log($"WALK line {i}, pad {pad}: {Ink.LineWide(Controls.Signs(lines[i]), H / 38f):0} of {W}: {Controls.Words(lines[i])}");
+                    Strip(foot, i * 2 + pad, H * Hint.Line - High / 2, () => Words.Draw(W, H));
+                }
+            }
+            RenderTexture.active = null; cam.targetTexture = null; ByPad(false); Hint.Over();
+            File.WriteAllBytes($"{folder}/corner.png", sheet.EncodeToPNG()); File.WriteAllBytes($"{folder}/lines.png", foot.EncodeToPNG());
+        });
+        Part("bench", () =>
+        {
+            Gear.Restore(null); Stuff.Restore(null);
+            var paper = player.GetComponent<LastPage>(); int Have(Food f) => f == Food.Twigs ? 2 : 0;
+            var board = new Recipes.Board(new Recipes.Now { have = Have, all = Angler.Catches }) { note = "작업대 곁에 마른 잔가지 둘이 놓여 있었다." };
+            foreach (bool pad in new[] { false, true }) { ByPad(pad); NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, board, Have), $"{folder}/bench-{(pad ? "pad" : "keys")}.jpg"); }
+            ByPad(false);
+        });
+        Angler.Catches.Clear(); Close();
+    }
+
     /// The pages of the places (WaterPage): not one fish, three, twenty at each, some from before there were spots. Tools/unity.sh WalkCheck.WaterPages "WALKED"
     public static void WaterPages()
     {

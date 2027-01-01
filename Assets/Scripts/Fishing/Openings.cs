@@ -21,12 +21,12 @@ public static class Openings
 
     public static readonly Opening[] All =
     {
-        new(Midge, "깔따구 떼 밑에서 한 마리 낚고 닮은 파리 매는 법을 알았다", "깔따구가 떼로 나는 때에 물었다. 모닥불 곁에서 깃털과 털로 닮은 파리를 맬 수 있습니다", c => Under(Insect.Midge, c)),
-        new(Mayfly, "하루살이 떼 밑에서 한 마리 낚고 닮은 파리 매는 법을 알았다", "하루살이가 떼로 나는 때에 물었다. 모닥불 곁에서 깃털과 털로 닮은 파리를 맬 수 있습니다", c => Under(Insect.Mayfly, c)),
-        new(Moth, "밤 물고기가 떨어진 나방을 먹는 것을 보고 닮은 파리 매는 법을 알았다", "밤에는 물에 떨어진 나방을 먹는다. 모닥불 곁에서 깃털과 털로 닮은 파리를 맬 수 있습니다", c => Night(c.hours) && Beats.Way(c.by) == "fly"),
-        new(Caddis, "개울 위를 나는 날도래를 물고기가 받아먹는 것을 보고 닮은 파리 매는 법을 알았다", "개울 위를 낮게 나는 날도래를 먹고 있다. 모닥불 곁에서 깃털과 털로 닮은 파리를 맬 수 있습니다",
+        new(Midge, "깔따구 떼 밑에서 한 마리 낚고 닮은 파리 매는 법을 알았다", "깔따구가 떼로 나는 때에 물었다. 불가의 작업대에서 깃털과 털로 닮은 파리를 맬 수 있습니다", c => Under(Insect.Midge, c)),
+        new(Mayfly, "하루살이 떼 밑에서 한 마리 낚고 닮은 파리 매는 법을 알았다", "하루살이가 떼로 나는 때에 물었다. 불가의 작업대에서 깃털과 털로 닮은 파리를 맬 수 있습니다", c => Under(Insect.Mayfly, c)),
+        new(Moth, "밤 물고기가 떨어진 나방을 먹는 것을 보고 닮은 파리 매는 법을 알았다", "밤에는 물에 떨어진 나방을 먹는다. 불가의 작업대에서 깃털과 털로 닮은 파리를 맬 수 있습니다", c => Night(c.hours) && Beats.Way(c.by) == "fly"),
+        new(Caddis, "개울 위를 나는 날도래를 물고기가 받아먹는 것을 보고 닮은 파리 매는 법을 알았다", "개울 위를 낮게 나는 날도래를 먹고 있다. 불가의 작업대에서 깃털과 털로 닮은 파리를 맬 수 있습니다",
             c => BaitHours.CaddisFlight(c.hours) && Weather.At(c.hours).Rain <= 0.12f && Beats.Way(c.by) == "fly" && Beats.Of(c) is Beats.Pool or Beats.Run or Beats.Mouth),
-        new(Larva, "배 속의 날도래 애벌레를 보고 닮은 님프 매는 법을 알았다", "배 속에 날도래 애벌레가 가득하다. 모닥불 곁에서 깃털과 털로 닮은 님프를 맬 수 있습니다",
+        new(Larva, "배 속의 날도래 애벌레를 보고 닮은 님프 매는 법을 알았다", "배 속에 날도래 애벌레가 가득하다. 불가의 작업대에서 깃털과 털로 닮은 님프를 맬 수 있습니다",
             c => Insects(c) && Beats.Of(c) is Beats.Pool or Beats.Run or Beats.Mouth),
         new(Dark, "밤 물고기는 검은 그림자를 보고 문다. 스푼 하나를 그을렸다", "밤 물고기는 위로 지나는 검은 그림자를 보고 문다. 그을린 검은 스푼이 생겼습니다",
             c => Night(c.hours)),

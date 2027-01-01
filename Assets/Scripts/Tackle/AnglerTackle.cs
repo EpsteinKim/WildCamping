@@ -88,7 +88,7 @@ public partial class Angler
         if (!rests) rests = GetComponent<Rests>();
         if (!splashed) offered = 0;
         if (rests) (rests.Free, rests.Rings) = (false, 0);
-        if (splashed && Way == Tackle.Float && Rower.Under && !Rower.Under.Cradle && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지거나, 모닥불 곁에서 뱃전 걸이를 만드세요");
+        if (splashed && Way == Tackle.Float && Rower.Under && !Rower.Under.Cradle && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지거나, 불가의 작업대에서 뱃전 걸이를 만드세요");
         if (!laid && layBlend == 0 && own) rests.Used = own = null;
         if (!laid && CanLay)
         {

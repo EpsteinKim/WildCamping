@@ -56,7 +56,7 @@ public class Rower : Chore
             case Act.Row: return ashore && (rowed || t > 12) && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : let > 2.5f && (let < 14 || !Hint.Told("boatrod")) && !(ashore && !rowed) ? "E  노 거두고 낚시하기" : "";
             // Out of the way of the float after a moment; a look down at the oars brings it back.
             // With an anchor aboard, E looking ahead is the anchor's; the oars are W, or E looking down at them: one E at a time. The eyes are down there still when it has just been let go: then not a word of oars.
-            case Act.Idle: return !(TryGetComponent<Anchoring>(out var anchor) && anchor.Moving) && Loose && boat.Sim.Anchor == null && (offered > 0 && !anchor || walker.Pitch > 32) ? "E  노 잡기" : "";
+            case Act.Idle: return !(TryGetComponent<Peering>(out var box) && box.Over()) && !(TryGetComponent<Anchoring>(out var anchor) && anchor.Moving) && Loose && boat.Sim.Anchor == null && (offered > 0 && !anchor || walker.Pitch > 32) ? "E  노 잡기" : "";
             default: return "";
         }
     }
@@ -71,7 +71,7 @@ public class Rower : Chore
 
     /// No fish and no line out: the rod can be put down.
     /// Or a lure caught somewhere: it may be rowed round, the rod laid across the thwart.
-    bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish is FishState.None or FishState.Leaving && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling && !angler.Fighting;
+    public bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish is FishState.None or FishState.Leaving && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling && !angler.Fighting;
 
     /// W takes the oars again: not with the pouch open or a bait between the fingers.
     bool CanRow => Loose && !walker.HandsFull && camper.HandsFree;

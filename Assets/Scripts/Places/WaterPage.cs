@@ -95,9 +95,12 @@ public static class WaterPage
         // Each of its own, or the painter's triangles for all of it would be more than one drawing may have.
         LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c =>
         {
-            for (int i = 0; i < marks.Count; i++) Swims(c.painter2D, marks[i], here[i], fish);
+            for (int i = 0; i < marks.Count; i++) Swims(c.painter2D, marks[i], here[i].hours, here[i].kg, fish);
             foreach (var g in groups) Pen(c.painter2D, new[] { Round(g, here, marks) }, 0.8f, 3);
         };
+        // What was seen through the box: how deep it was there, and a fish left hollow for one only seen.
+        var looked = Beds.All.Where(l => sheet.Holds(new Vector2(l.x, l.z))).ToList();
+        LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c => { foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); if (l.kind != null) Swims(c.painter2D, at, l.hours, 0.5f, fish * 1.1f, false); else Pen(c.painter2D, new[] { new[] { at - new Vector2(5, 5), at + new Vector2(5, 5) }, new[] { at - new Vector2(5, -5), at + new Vector2(5, -5) } }, 0.9f, 3.5f); } };
         var taken = marks.Select(m => new Rect(m.x - fish / 2, m.y - fish / 3, fish, fish * 0.66f)).ToList();
         // A word stands on the side of its thing where it covers least: never another word or a fish.
         void Put(string words, float w, float h, int size, IEnumerable<Vector2> spots)
@@ -121,6 +124,8 @@ public static class WaterPage
             var mid = (ring[0] + ring[15]) / 2;
             Put(Letter(i), 44, 60, 64, ring.Select(p => p + (p - mid).normalized * 36 - new Vector2(20, 34)));
         }
+        foreach (var l in looked) taken.Add(new Rect(sheet.On(new Vector2(l.x, l.z)) - new Vector2(fish / 2, fish / 3), new Vector2(fish, fish * 0.66f)));
+        foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); string deep = Beds.Deep(l.deep).Replace(" m", ""); float w = LastPage.Long(deep, 44) * 0.9f; Put(deep, w, 44, 44, new Vector2[] { new(-w / 2, 16), new(-w / 2, -60), new(l.kind != null ? fish * 0.7f : 26, -22), new(-w - (l.kind != null ? fish * 0.7f : 26), -22) }.Select(o => at + o)); }
         foreach (var name in sheet.names)
         {
             float w = LastPage.Long(name.words, NameSize) * 0.85f;
@@ -135,6 +140,7 @@ public static class WaterPage
 
         Say(Beats.Line(reach, all) + more, LineSize);
         for (int i = 0; i < groups.Count; i++) Say(Spots.Line(groups[i]), LineSize, Letter(i));
+        if (Beds.Line(looked) is { } seen) Say(seen, 56);
         var own = all.Where(c => Beats.Of(c) == reach.name).ToList();
         int old = own.Count(c => !Spots.Noted(c)), off2 = own.Count(c => Spots.Noted(c) && !here.Contains(c));
         if (here.Count == 0) Say("여기서 낚으면 문 자리마다 물고기를 하나씩 그려 넣는다.", 56);
@@ -171,10 +177,16 @@ public static class WaterPage
     }
 
     /// A small fish, filled, longer for a heavy one.
-    static void Swims(Painter2D pen, Vector2 at, Catch c, float fish)
+    static void Swims(Painter2D pen, Vector2 at, double hours, float kg, float fish, bool full = true)
     {
-        float half = fish * Mathf.Lerp(0.38f, 0.6f, Mathf.InverseLerp(0.1f, 3, c.kg)), turn = (Pencil.Roll((int)(c.hours * 60), 7) - 0.5f) * 0.7f;
+        float half = fish * Mathf.Lerp(0.38f, 0.6f, Mathf.InverseLerp(0.1f, 3, kg)), turn = (Pencil.Roll((int)(hours * 60), 7) - 0.5f) * 0.7f;
         Vector2 P(float x, float y) => at + new Vector2(x * Mathf.Cos(turn) - y * Mathf.Sin(turn), x * Mathf.Sin(turn) + y * Mathf.Cos(turn)) * half;
+        if (!full) // point by point: a stroke that begins with a curve is drawn from the corner of the sheet
+        {
+            Vector2 Side(int i, int s) => P(-1 + 1.6f * i / 8, s * 0.31f * Mathf.Sin(Mathf.PI * i / 8));
+            Pen(pen, new[] { Enumerable.Range(0, 9).Select(i => Side(i, -1)).Concat(new[] { P(1.05f, -0.42f), P(1.05f, 0.42f) }).Concat(Enumerable.Range(0, 9).Select(i => Side(8 - i, 1))).ToArray() }, 1, 3.5f);
+            return;
+        }
         pen.fillColor = Ink;
         pen.BeginPath();
         pen.MoveTo(P(-1, 0));

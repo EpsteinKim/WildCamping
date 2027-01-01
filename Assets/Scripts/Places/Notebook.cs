@@ -299,7 +299,7 @@ public class Notebook : MonoBehaviour
         foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
     }
 
-    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp };
+    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp, Gear.Thing.Window };
 
     /// All the gear at a look, from the left page on to the right: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)

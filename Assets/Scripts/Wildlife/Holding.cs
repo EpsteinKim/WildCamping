@@ -296,6 +296,7 @@ public class Holding : Creature
     {
         // On a cold morning they sink and wait for the sun.
         float depth = g.level - w.GroundAt(p), down = Wary.BigDeeper(big, HighSun) + 0.3f * ColdNow;
+        if (Peering.Below && g.waters == Waters.Lake) return g.level - depth * 0.78f; // a face in the water over them (and no rod in hand meanwhile): down among the stems, where the box shows them
         return g.level - (g.rests ? Mathf.Clamp(depth * (0.55f + down), 0.3f, 0.85f + down) : Mathf.Clamp(depth * (0.4f + down), 0.22f, (g.habit == Habit.Nose ? 0.5f : 0.6f) + down * 2));
     }
 
@@ -979,7 +980,7 @@ public class Glimpse
     /// 0 plain to see to 1 gone into the water. `rough` is added to the wind's; below 0 it stands in shade (under lily pads), which mirrors no sky.
     public float Hidden(Wildlife w, Vector3 at, float surface, float rough, float dt, float flash = 0)
     {
-        if (!w.eye) return 0;
+        if (!w.eye || Peering.Below) return 0; // no glare and no mirror between
         var eye = w.eye.transform.position;
         if (w.Now > next)
         {

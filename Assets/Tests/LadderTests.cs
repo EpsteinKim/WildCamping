@@ -40,6 +40,7 @@ public class LadderTests
                 for (int i = 0; i < (day == 0 ? (many + 1) / 2 : many) && pouch.Values.Sum() < Gear.Room; i++) if (pouch[food] < (food is Food.Scrap or Food.Feather ? 3 : 6)) pouch[food]++; // no strip is cut beyond three, no fourth feather picked up (five and five twigs left no room for the hair), and nobody fills the pouch with twigs
             Stuff.Ash = day > 0;
             if (Gear.Level(Gear.Thing.Window) > 0) Beds.Note(day * 20, 0, 3, "자갈 바닥", null, 0, day * 24); // one bed a day is looked at
+            if (Gear.Level(Gear.Thing.Plumb) > 0) for (int i = 0; i < 2; i++) Beds.Sound(day * 20, 50 + 20 * i, 7, Beds.Silt, 10, day * 24);
             int before = steps.Count;
             for (bool busy = true; busy;)
             {
@@ -88,6 +89,9 @@ public class LadderTests
             Assert.That(free.Where(d => d < 6), Is.Empty, "evenings with nothing new");
             var box = Gear.Steps.Where(s => s.thing == Gear.Thing.Window).Select(s => s.does).ToList();
             Assert.That(steps.Where(s => box.Contains(s.does)).Select(s => s.made + 1), Is.All.InRange(14, 21), "the box with the glass is for the third week, when the rest is made");
+            var lead = Gear.Steps.Where(s => s.thing == Gear.Thing.Plumb).Select(s => s.does).ToList();
+            Assert.That(steps.Where(s => lead.Contains(s.does)).Select(s => s.made + 1), Is.All.InRange(20, 30), "the sounding lead is for the fourth week");
+            box.AddRange(lead);
             Assert.That(steps.Where(s => !box.Contains(s.does)).Max(s => s.made), Is.LessThan(14)); // most waits are only a queue: ten things or so stand open at a time
             Assert.That(steps.Where(s => s.made < 0), Is.Empty);
             // What one thing takes from nothing, with what is made for it at the bench.

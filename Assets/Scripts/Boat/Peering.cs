@@ -277,7 +277,7 @@ public class Peering : Chore
         if (before >= Steady || rests < Steady) { if (rests > Steady + 2) rests = 0; return; } // a fish may come by
         var (kind, many) = Fish(sight);
         string bed = Ground(at);
-        bool first = Beds.At(at.x, at.z) == null;
+        bool first = string.IsNullOrEmpty(Beds.At(at.x, at.z)?.bed);
         if (!Beds.Note(at.x, at.z, deep, bed, kind, many, Save.Clock())) return;
         Gear.Used(Gear.Thing.Window);
         string fish = kind == null ? "" : $" {Beds.Fish(kind, many)}가 있다.";

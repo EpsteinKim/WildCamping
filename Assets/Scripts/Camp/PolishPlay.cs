@@ -67,6 +67,7 @@ public static partial class CampLifePlay
             yield return Shot("bag-worm");
             yield return Press(Key.Tab); yield return Wait(1);
             Expect(On<Camper>().HandsFree, "and Tab folds it");
+            yield return TakenOut();
         }
 
         IEnumerator Leaf(string name)

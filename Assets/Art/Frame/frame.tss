@@ -1,4 +1,5 @@
-:root { -unity-font: url("Resources/GowunBatang.ttf"); font-size: 34px; color: rgb(38, 32, 26); }
+/* standard: the advanced generator's text job (ATGTextJobSystem) crashed a start of the game, 01-01 */
+:root { -unity-text-generator: standard; -unity-font: url("Resources/GowunBatang.ttf"); font-size: 34px; color: rgb(38, 32, 26); }
 
 .all { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .black { background-color: rgb(6, 5, 4); opacity: 0; }

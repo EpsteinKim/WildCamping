@@ -69,7 +69,8 @@ public static partial class CampLifePlay
 
             yield return Over(third); yield return Press(Key.E); yield return Done(3, "the third", "");
             yield return Over(deep); yield return Press(Key.E);
-            yield return Wait(4.5f); yield return Press(Key.E); yield return Done(3, "stopped on its way", "");
+            for (float t = 0; !sounding.Offer(null).Contains("그만") && t < 10; t += Time.deltaTime) yield return null; // offered from the first second the line runs
+            yield return Wait(1); yield return Press(Key.E); yield return Done(3, "stopped after 2 s of running line", "");
             Expect(Beds.All.Count == 4, $"{Beds.All.Count} places so far, one of them through the box only");
 
             Gear.Made(Gear.Thing.Plumb);

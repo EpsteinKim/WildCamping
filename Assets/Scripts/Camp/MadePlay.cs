@@ -86,5 +86,47 @@ public static partial class CampLifePlay
             for (float w = 0; making.Busy && w < 20; w += Time.deltaTime) yield return null;
             Expect(!making.Busy && Gear.Level(thing) > 0, $"{name} made, {t / Mathf.Max(1, frames) * 1000:0.0} ms a frame, the longest {worst * 1000:0} ms{(slow.Length > 0 ? ", over 30:" + slow : "")}");
         }
+
+        /// Stage `hitches`: everything made with no picture taken, the wall and the shade a second time; of every frame over 28 ms in which part of it the time went.
+        IEnumerator Hitches()
+        {
+            var making = On<Making>();
+            var fire = On<Camper>().fire.transform.position;
+            FindAnyObjectByType<Day>().Show(6 * 24 + 9);
+            gameObject.AddComponent<FrameParts>();
+            yield return Wait(4);
+            On<Rests>().Plant(On(fire + new Vector3(3, 0, 4)), 30);
+            yield return Go(On(fire + Vector3.forward * 2), fire); yield return Wait(4);
+            // What each that hears of a thing made takes for it.
+            void Timed(System.Type type, object on, string name)
+            {
+                var field = type.GetField(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance);
+                if (field?.GetValue(on) is not System.Action all) { Log($"      nobody hears {name}"); return; }
+                field.SetValue(on, (System.Action)(() => { foreach (System.Action one in all.GetInvocationList()) { double from = Time.realtimeSinceStartupAsDouble; one(); double ms = (Time.realtimeSinceStartupAsDouble - from) * 1000; if (ms > 1) Log($"      {name}: {one.Method.DeclaringType}.{one.Method.Name} {ms:0.0} ms, at {from - FrameParts.Since:0.00} s"); } }));
+            }
+            Timed(typeof(Gear), null, "Changed"); Timed(typeof(Making), making, "Ended");
+            making.Ended += () => Log($"      made, {(Time.realtimeSinceStartupAsDouble - FrameParts.Began) * 1000:0.0} ms into the frame at {FrameParts.Began - FrameParts.Since:0.00} s");
+            Gear.Step wall = default, shade = default;
+            IEnumerator Once(Gear.Step step, string name)
+            {
+                FrameParts.Slow.Clear();
+                making.Begin(step);
+                float t = 0;
+                FrameParts.Since = Time.realtimeSinceStartup;
+                for (; making.Busy && t < 20; t += Time.deltaTime) yield return null;
+                float began = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup < began + 0.5f) yield return null;
+                Log($"ok    {name}, {t:0.0} s, frames over 28 ms: {FrameParts.Slow.Count}"); foreach (string s in FrameParts.Slow) Log("      " + s);
+                Hint.Over();
+            }
+            foreach (var (thing, name) in new[] { (Gear.Thing.Trap, "trap"), (Gear.Thing.Smoker, "smoker"), (Gear.Thing.Wall, "wall"), (Gear.Thing.Crook, "crook"), (Gear.Thing.Bell, "bell"), (Gear.Thing.Cradle, "cradle"), (Gear.Thing.Bowlamp, "pole"), (Gear.Thing.Bowlamp, "shade") })
+            {
+                var step = Gear.Next(thing).Value;
+                if (thing == Gear.Thing.Wall) wall = step;
+                if (name == "shade") shade = step;
+                yield return Once(step, name);
+            }
+            yield return Once(wall, "wall again"); yield return Once(shade, "shade again");
+        }
     }
 }

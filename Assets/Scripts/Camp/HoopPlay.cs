@@ -42,11 +42,18 @@ public static partial class CampLifePlay
             for (float s = 0; s < 3; s += Time.deltaTime) { worst = Mathf.Max(worst, Time.deltaTime); yield return null; }
             Log($"      longest frame beside it {worst * 1000:0} ms");
 
+            int guided = Settings.Now.guide;
+            foreach (var (hour, name) in new[] { (18.8, "dusk"), (19.4, "late") })
+            {
+                day.Show(10 * 24 + hour); Look(hoop.Middle); yield return Wait(3); yield return Shot($"hoop-{name}");
+                Settings.Now.guide = 0; yield return Wait(0.5f); yield return Shot($"hoop-{name}-bare"); Settings.Now.guide = guided;
+            }
             day.Show(12 * 24 + 11); yield return Wait(2.5f);
             Expect(adrift.At != null, "the old float drifts");
             if (adrift.At is not { } at) yield break;
             Look(at);
-            yield return Wait(1); yield return Shot("hoop-old-far");
+            for (int i = 0; i < 4 && !Hint.Told("old float"); i++) { Hint.Pass(200); yield return Wait(8); } // as after two quiet minutes, and the lessons of a first day before it
+            Expect(Hint.Told("old float"), "and is told of"); yield return Shot("hoop-old-far");
             var beyond = at + Vector3.ProjectOnPlane(at - player.transform.position, Vector3.up).normalized * 2.5f;
             for (int i = 0; i < 3 && !OldFloat.Found; i++)
             {
@@ -102,6 +109,18 @@ public static partial class CampLifePlay
             yield return Press(Key.N); yield return Wait(1);
             for (int i = 0; i < Notebook.Spreads && On<Notebook>().At != Notebook.CastAt; i++) { yield return Press(Key.E); yield return Wait(0.8f); }
             yield return Shot("hoop2-page");
+        }
+
+        /// `hoop3`: a save from before either of them, taken up on the twentieth day.
+        IEnumerator HoopingLate()
+        {
+            FindAnyObjectByType<Day>().Show(19 * 24 + 10); yield return Wait(3);
+            Expect(On<Adrift>().At != null, "the old float is there on the twentieth day");
+            Expect(Gear.Level(Gear.Thing.Hoop) == 0 && Hoops.At == -1, "no hoop yet");
+            Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 19 * 24 + 9, where = "호수" });
+            Expect(Gear.Next(Gear.Thing.Hoop) is { } step && step.Learnt(Angler.Catches), "and it can be learnt");
+            Gear.Made(Gear.Thing.Hoop); yield return Wait(1.5f); Expect(On<HoopAfloat>().Stake != null, "and stands by the water once made");
+            Save.Write();
         }
     }
 }

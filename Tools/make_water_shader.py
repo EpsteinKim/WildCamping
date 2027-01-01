@@ -98,6 +98,9 @@ water = water.replace(old, '''    UNITY_BRANCH if (_Spell.z > 0 && _Spell.x > -3
     }
     // Pocked by rain and seen aslant, water shows the near side of every ripple, which mirrors half of the sky at best: flat as HDRP draws it far off, it was brighter than the sky over it.
     lighting.indirect.specularReflected *= 1 - 0.4 * saturate(4 * _Rain.x) * smoothstep(0.25, 0.05, V.y);
+    // Under closed cloud Day.cs gives the land a third less light (`closed`) and opens the eye, for a white sky: the bed had the less, the mirror over it all of that sky, and lay on it in flat white. Looking down it has the same third less.
+    // Far out it stays the sky one sees over it.
+    lighting.indirect.specularReflected *= 1 - 0.4 * _Overcast * smoothstep(0.25, 0.55, V.y);
     UNITY_BRANCH if (_Polar > 0 && bsdfData.frontFace)
     {
         float2 polar = Polarised(bsdfData.normalWS, V);
@@ -165,8 +168,9 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
     // And at those the water climbs a few millimetres: a thin line of the sky just under what stands out of it. Not at stems and lines, which are thinner than the three points looked at.
     UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)
     {
-        // The pale sky on the slopes that lean away, a little stronger than real: under closed cloud, without the net, water at one's knees has no other sign.
-        finalColor += 0.12 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.06, 0.3, dot(bsdfData.normalWS.xz, normalize(posInput.positionWS.xz))) * polarHere;
+        // The pale sky on the slopes that lean away, half as strong again as real: under closed cloud, without the net, water at one's knees has no other sign.
+        // It goes as what such a slope mirrors: an even eighth of the sky lay over the stones straight below in opaque white rags; on photographs the bed shows through it, and the mirror grows only farther off.
+        finalColor += min(0.12, 0.5 * F_Schlick(0.02, saturate(dot(bsdfData.normalWS, V)))) * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.06, 0.3, dot(bsdfData.normalWS.xz, normalize(posInput.positionWS.xz))) * polarHere;
         int up = clamp((int)(3.5 / posInput.linearDepth), 1, 4);
         int2 above = int2(currentCoord) - int2(0, up), aside = int2(2 * up + 2, -up);
         float rim = LoadCameraDepth(above);

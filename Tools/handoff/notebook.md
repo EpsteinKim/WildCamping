@@ -304,4 +304,4 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 쓰고 벗기 `Trader.Update`: G, 패드는 십자→ 꾹. 십자→ 짧게는 사진(P)이며 이제 뗄 때 들음(`Controls.Longs`). 커서가 잠겨 있으면 어느 때나.
 - 저장은 `Trade.Book.worn`, 가진 것은 `Trade.Have(Ware.Glasses)`. 옛 저장은 둘 다 없음.
 - `Polar.hlsl`: 눈에서 돌아선 물결에서 0/0이 되어 먼 물에 검은 조각이 났음. `c`를 0.001 아래로 내리지 않음.
-- 그림: `WalkCheck.GlassesSold`. 패드의 꾹 누르기는 게임 안에서 안 눌러 봄.
+- 그림: `WalkCheck.GlassesSold`. 키와 패드는 빌드에서 `Tools/check_polish.sh <이름> glasses`(PolishPlay `Polarised`): 아직 안 돌림.

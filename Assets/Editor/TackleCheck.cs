@@ -58,7 +58,7 @@ public static partial class TackleCheck
             Object.FindAnyObjectByType<Campfire>().Begin();
             Object.DestroyImmediate(player.GetComponent<Keepsake>()); // shows what only play mode has made
         }
-        else foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern or Chopper)) Object.DestroyImmediate(other); // the boat and the kettle are not set up outside play
+        else foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or global::Baiting or global::Tying or Rods or Anchoring or global::Lantern or Chopper or global::Rests)) Object.DestroyImmediate(other); // Rests: the shelf lays its forks (Shelf.PutUp) // the boat and the kettle are not set up outside play
         camper.Begin();
         life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself

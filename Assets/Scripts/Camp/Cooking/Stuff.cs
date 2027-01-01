@@ -17,11 +17,11 @@ public static class Stuff
     /// Light things found on the way that may be laid into the box too, out of a full pouch.
     public static bool Takes(Food food) => food is Food.Feather or Food.Hair;
     public static string Name(Food food) => food switch { Food.Cord => "노끈", Food.Oil => "생선 기름", Food.Coal => "숯", Food.Resin => "송진", Food.Leather => "생선 가죽",
-        Food.Tar => "타르", Food.Brass => "놋쇠 붙이", Food.Nails => "쇠고리와 못", Food.Thread => "밀랍 먹인 끈", Food.Sheet => "돛천", Food.Wick => "등불 심지", Food.Glass => "등불 유리", _ => null };
+        Food.Tar => "타르", Food.Brass => "놋쇠 붙이", Food.Nails => "쇠고리와 못", Food.Thread => "밀랍 먹인 끈", Food.Sheet => "돛천", Food.Wick => "등불 심지", Food.Glass => "등불 유리", Food.Pane => "판유리", _ => null };
     /// Not made by the traveller: only the trader has it.
     public static bool Bought(Food food) => food >= Food.Tar;
     /// The trader's parts lie in the same box as what one has made.
-    public static Food? Of(Ware ware) => ware switch { Ware.Tar => Food.Tar, Ware.Brass => Food.Brass, Ware.Nails => Food.Nails, Ware.Cord => Food.Thread, Ware.Sheet => Food.Sheet, Ware.Wick => Food.Wick, Ware.Glass => Food.Glass, _ => null };
+    public static Food? Of(Ware ware) => ware switch { Ware.Tar => Food.Tar, Ware.Brass => Food.Brass, Ware.Nails => Food.Nails, Ware.Cord => Food.Thread, Ware.Sheet => Food.Sheet, Ware.Wick => Food.Wick, Ware.Glass => Food.Glass, Ware.Pane => Food.Pane, _ => null };
     static int At(List<int> of, Food food) => (int)(food - Food.Cord) is var i && i < of.Count ? of[i] : 0;
     static void Add(List<int> of, Food food, int many) { int i = food - Food.Cord; while (of.Count <= i) of.Add(0); of[i] += many; }
 

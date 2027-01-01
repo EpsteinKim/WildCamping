@@ -13,6 +13,7 @@ public static partial class HandsCheck
     {
         var was = (Wide, High, Columns);
         (Wide, High, Columns) = (480, 300, 3);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); // Run made it at the size before: the pictures were its lower left corner, and the fish at their upper right edge
         var lantern = player.GetComponent<Lantern>();
         Renderer Body(Fish f) => f.GetComponentsInChildren<Renderer>(true).Where(r => r is SkinnedMeshRenderer or MeshRenderer).OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
         Fish fish = null;
@@ -62,6 +63,9 @@ public static partial class HandsCheck
         GameObject Ball(Vector3 p, Color c) { var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); Object.DestroyImmediate(b.GetComponent<Collider>()); b.transform.position = p; b.transform.localScale = Vector3.one * 0.04f; var m = new Material(Shader.Find("HDRP/Unlit")); m.SetColor("_UnlitColor", c); b.GetComponent<Renderer>().sharedMaterial = m; return b; }
         var balls = new[] { Ball(At(), Color.red), Ball(fish.transform.position, Color.blue), Ball(angler.Sim.FishPosition, Color.yellow) };
         Aim(); Seen(); Crop();
+        (cam.targetTexture, cam.fieldOfView) = (rt, 60);
+        Debug.Log($"FLANK probe camera: fov {cam.fieldOfView}, physical {cam.usePhysicalProperties}, lens shift {cam.lensShift}, projection row1 {cam.projectionMatrix.GetRow(1)}, expected {Matrix4x4.Perspective(60, cam.aspect, cam.nearClipPlane, cam.farClipPlane).GetRow(1)}, parent {cam.transform.parent?.name}, local {cam.transform.localEulerAngles}, world {cam.transform.eulerAngles}, components {string.Join(", ", cam.GetComponents<Component>().Select(c => c.GetType().Name))}");
+        cam.targetTexture = null;
         Vector2 Red(Texture2D t) { var px = t.GetPixels(); Vector2 sum = Vector2.zero; int n = 0; for (int i = 0; i < px.Length; i++) if (px[i].r > 0.7f && px[i].g < 0.25f && px[i].b < 0.25f) { sum += new Vector2(i % t.width, i / t.width); n++; } return n > 0 ? sum / n : new Vector2(-1, -1); }
         var red = Red(panels[^1]);
         if (red.x >= 0)

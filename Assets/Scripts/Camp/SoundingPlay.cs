@@ -28,7 +28,7 @@ public static partial class CampLifePlay
                 for (float t = 0; !rower.Loose && t < 40; t += Time.deltaTime) { angler.Reel = t % 6 < 4; yield return null; } // wound in, and time for the last of it to come to rest
                 angler.bot = angler.Reel = false;
                 Look(boat.transform.TransformPoint(0.05f, 0.02f, 0.34f)); yield return Wait(0.3f);
-                Expect(sounding.Over(), $"the lead can be taken, over {Deep(place):0.0} m: aboard {rower.Aboard}, oars {rower.Busy}, line in {rower.Loose}, hands full {On<Walker>().HandsFull}");
+                Expect(sounding.Over(), $"the lead can be taken, over {Deep(place):0.0} m: aboard {rower.Aboard}, oars {rower.Busy}, line in {rower.Loose} ({angler.Sim.LineLength:0.00} m, {angler.Sim.Fish}, kneeling {angler.Kneeling}, fighting {angler.Fighting}), hands full {On<Walker>().HandsFull}");
             }
             IEnumerator Frames(string what, float seconds)
             {

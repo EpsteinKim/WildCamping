@@ -201,8 +201,8 @@ public class Arm : MonoBehaviour
 
     bool dived;
     float deep; // 0 in the air to 1 under water, over half a second
-    /// How dark the wet cloth is under water, by what it is out of it. The water's own light lies over it there: as dark as out of it, it came to 0.7 of the bed (0.45 as dark, to the very bed), and the hands seemed cut off at the wrist.
-    public static float Sunk = 1.6f;
+    /// How dark the wet cloth is under water, by what it is out of it. The water's own light lies over it there: as dark as out of it, it came to 0.7 of the bed (0.45 as dark, to the very bed), and the hands seemed cut off at the wrist. Not above 1.2: at 1.6 the wet cloth over the water, which takes the same number, was a pitch black band.
+    public static float Sunk = 1.2f;
 
     /// `under`: in the water itself nothing wet shines. Skin and sleeve looked like wax there.
     void Dry(bool under)

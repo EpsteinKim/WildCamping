@@ -147,7 +147,22 @@ public partial class Angler : MonoBehaviour
     bool proved;
     float homing, reelPace = Winding; // seconds wound in so, and the speed now
 
-    const float FullLoad = 1.6f; // seconds to a full throw (FishingSim.Pace): at 1.1 the curve climbed 6 m a tenth from 0.8 s on
+    const float FullLoad = 1.6f; // the full load (FishingSim.Pace): at 1.1 the curve climbed 6 m a tenth from 0.8 s on
+    /// The button held this long, the throw is full. Held, the load grew as the time did, and where the ring went by the curve of the throw:
+    /// 8.6 to 8.8 m over a quarter of a second and then 11.5 m in the last tenth, over 100 m/s, past 20 m nobody could aim (notebook, the
+    /// willow hoop; TackleCheck.RodCastCurve). Now the time held gives the distance evenly, some 11 m/s for the float and 13 for the spoon,
+    /// and the load is the one that throws so far. The click (under 0.05 s) is as it was, and so is the full throw.
+    const float FullPress = 2.5f, Click = 0.05f;
+    float pressedFor; // seconds the button has been held for this throw
+    // Where the rig comes down for each load of FishingSim's curve (its Loads), float and spoon, from a level eye (RodCastCurve, 2027-01-02).
+    static readonly float[] FloatReach = { 4.1f, 4.1f, 5.2f, 7.6f, 8.6f, 8.8f, 13.2f, 19.3f, 30.8f }, LureReach = { 3.8f, 3.8f, 5.0f, 6.9f, 8.4f, 9.1f, 13.2f, 19.2f, 36.8f };
+    float LoadAfter(float held)
+    {
+        if (held <= Click) return held;
+        var reach = Way == Tackle.Lure ? LureReach : FloatReach;
+        float want = Mathf.Lerp(reach[1], reach[^1], (held - Click) / (FullPress - Click));
+        return FishingSim.LoadFor(reach, want);
+    }
     const float Down = 1.4f, Up = 1.3f; // seconds to kneel and to stand up
     public const string Old = Species.Old, Catfish = Species.Catfish;
     static readonly Vector3 HangAt = new(-0.1f, 0.13f, 0.6f);
@@ -581,7 +596,8 @@ public partial class Angler : MonoBehaviour
         pressed |= TapStrikes; // a twitch begun just before the take and still held is the strike, as with a real rod
         if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Showed(); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); if (twitch && Sim.Fish == FishState.None) (flick, flickFor, flickOver, tappedAt) = (-420, 0.08f, 0.08f, clock); else struckAt = clock; } // a twitch of the lure rod only a short flick of the tip, some 12 degrees
-        if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
+        if (load <= 0) pressedFor = 0;
+        if (ready && Hold && load >= 0) { pressedFor = Mathf.Min(pressedFor + dt, FullPress); load = LoadAfter(pressedFor); }
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
         // The throw's push given in the arm's own small steps below: added for the whole frame at its start, a 77 ms frame threw the rod

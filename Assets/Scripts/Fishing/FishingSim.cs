@@ -68,6 +68,13 @@ public class FishingSim
         while (k < Loads.Length - 1 && load > Loads[k]) k++;
         return Mathf.Lerp(at[k - 1], at[k], Mathf.InverseLerp(Loads[k - 1], Loads[k], load));
     }
+    /// The load at which a value keyed as Keyed's (rising with the load) reaches `want`: its inverse.
+    public static float LoadFor(float[] at, float want)
+    {
+        int k = 1;
+        while (k < Loads.Length - 1 && want > at[k]) k++;
+        return Mathf.Lerp(Loads[k - 1], Loads[k], Mathf.InverseLerp(at[k - 1], at[k], want));
+    }
     /// The rig's drag in flight, per metre per second of speed (Resist while casting): for Angler.Lands, which draws where it would come down.
     public const float FlightDrag = 1.5e-4f / FloatMass;
     internal const float TopSpeed = 50;

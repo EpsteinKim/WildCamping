@@ -18,7 +18,8 @@ public class Making : Chore
     int many = 9; // strokes: fewer for what the hands have made before
     float Long => many * Stroke;
     float t = -1, wide, high; // the thing's half sizes
-    bool hung, done, rubbed, boxed;
+    bool hung, done, rubbed, boxed, hooped;
+    Renderer ties; // on the hoop, once half of the work is done
     Vector3 spot;
     int strokes;
     public bool Cuts => work is Paring or Engraving or Winding; // with the knife of the bench
@@ -94,27 +95,30 @@ public class Making : Chore
         if (hung) lantern.Aside(true);
         var size = slim ? new Bounds(new Vector3(0, -Under, 0), Vector3.one * 0.0095f) : twig ? new Bounds(new Vector3(0, -held, 0), Vector3.one * 0.022f) : gilt ? Dish(look) : belled ? BellTwig(look) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
-            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Rings => angler.RingLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, Gear.Thing.Woodfish => GetComponent<Workbench>().Woodfish, Gear.Thing.Window => GetComponent<Peering>().Look(Gear.Level(what.thing) + 1), Gear.Thing.Plumb => GetComponent<Sounding>().Look(), _ => angler.SpoolLook,
+            Gear.Thing.Hoop => GetComponent<HoopAfloat>().Look(), Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Rings => angler.RingLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, Gear.Thing.Woodfish => GetComponent<Workbench>().Woodfish, Gear.Thing.Window => GetComponent<Peering>().Look(Gear.Level(what.thing) + 1), Gear.Thing.Plumb => GetComponent<Sounding>().Look(), _ => angler.SpoolLook,
         }, look);
         if (what.gives != null) copies.Clear(); // it does not become another look of itself
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
         boxed = what.gives == null && what.thing == Gear.Thing.Window;
-        rubbed = gilt || belled || boxed || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
-        var turn = gilt ? Quaternion.Euler(-20, 160, 0) : boxed ? Quaternion.Euler(-72, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
+        hooped = what.gives == null && what.thing == Gear.Thing.Hoop;
+        rubbed = gilt || belled || boxed || hooped || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
+        var turn = gilt ? Quaternion.Euler(-20, 160, 0) : boxed ? Quaternion.Euler(-72, 0, 0) : hooped ? Quaternion.Euler(-16, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon || fish || boxed)
         {
             Vector3 x = turn * Vector3.right, y = turn * Vector3.up, z = turn * Vector3.forward, e = size.extents;
             size = new Bounds(turn * size.center, 2 * new Vector3(Mathf.Abs(x.x) * e.x + Mathf.Abs(y.x) * e.y + Mathf.Abs(z.x) * e.z, Mathf.Abs(x.y) * e.x + Mathf.Abs(y.y) * e.y + Mathf.Abs(z.y) * e.z, Mathf.Abs(x.z) * e.x + Mathf.Abs(y.z) * e.y + Mathf.Abs(z.z) * e.z));
         }
         if (what.thing == Gear.Thing.Float) { look.localScale = Angler.Quill; size = new Bounds(Vector3.Scale(size.center, Angler.Quill), Vector3.Scale(size.size, Angler.Quill)); }
+        if (hooped) size = new Bounds(turn * Vector3.back * (Hoops.Wide * 0.97f), new Vector3(0.18f, 0.06f, 0.06f)); // only its near side is worked at
         float along = spoon ? 0.12f : fish ? 0.02f : 0;
         (wide, high) = (size.extents.x - along / 2, size.extents.y);
         // Where the rag goes: over the bowl of the spoon, over the lines in the cork, over the flank of the fish; from the middle, m.
         spot = new Vector3(spoon ? wide - 0.035f : 0.012f, fish ? 0.006f : 0, -(fish ? 0.012f : size.extents.z));
         if (belled) spot = new Vector3(wide - 0.004f, 0.012f, -0.006f); // at the twig's end, where the bell is tied on
         if (boxed) spot = new Vector3(0.03f, -0.02f, -0.02f); // along the seam of the pane, inside
+        if (hooped) { spot = new Vector3(0, 0.012f, -0.012f); ties = copies.Find(c => c.from.name == "Ties").to; }
         // By its near edge between the fingertips, or hanging from them by its handle.
         if (banded != null)
         {
@@ -127,10 +131,12 @@ public class Making : Chore
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         if (boxed) { var rim = look.localPosition + look.localRotation * new Vector3(-(Peering.Wide / 2 - 0.008f) * Peering.Narrow, Peering.High - 0.014f, -0.03f); onThing = new HandHold(thing, rim, look.localRotation * Vector3.forward, look.localRotation * new Vector3(-1, 0.5f, 0), 0.012f); } // by its left board
+        if (hooped) onThing = new HandHold(thing, Vector3.zero, Inside * Vector3.right, Inside * new Vector3(0, 0.6f, -0.8f), 0.03f);
         fingers = new GameObject("Stuff in the fingers").transform;
         var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Cord).Last();
-        if (belled)
+        if (belled || hooped)
         {
+            Twines();
             var hangs = new Vector3[12];
             for (int i = 0; i < hangs.Length; i++) { float k = i / 11f; hangs[i] = new Vector3(0.018f * Mathf.Sin(k * 2.2f), 0.01f * Mathf.Sin(k * 5) - 0.13f * k * k, -0.01f * k); }
             Angler.Small("Loose cord", Tube.Along(hangs, _ => 0.0011f, 6), twine, fingers).transform.localRotation = Inside;
@@ -400,7 +406,7 @@ public class Making : Chore
         // Turned a little after each stroke, so that it is rubbed all round.
         // What is made comes up a little, clear of the words.
         var up = Vector3.up * ((hooked ? -0.06f : 0.045f) * Ease(Long, Long + 0.5f, t)); // the lantern on its stick down into the view
-        grip.Hold(dt, up + (hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, rises.y > 1 ? 0.62f : 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f)), hung ? grip.Plumb() * Upright : Upright);
+        grip.Hold(dt, up + (hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, rises.y > 1 ? 0.62f : 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : hooped ? new Vector3(-0.11f, -0.105f, 0.44f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f)), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
@@ -421,6 +427,7 @@ public class Making : Chore
             strip.localScale = new Vector3(1, much, 1);
             fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at * rises.y + held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
         }
+        if (hooped && ties) ties.enabled = done || n >= many / 2;
         if (bell)
         {
             // The cord first; then the bell hangs from it, and swings out when the hand lets go.

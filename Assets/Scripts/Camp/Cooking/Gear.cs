@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Wall, Sign, Spoon, Woodfish, Rings, Window, Plumb, Disgorger } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Wall, Sign, Spoon, Woodfish, Rings, Window, Plumb, Disgorger, Hoop } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
 
     public readonly struct Step
     {
@@ -75,6 +75,8 @@ public static class Gear
         new(Thing.Disgorger, "끝이 갈라진 바늘빼기 깎기", "바늘빼기를 깎았다. 바늘을 깊이 삼킨 물고기를 놓아줄 때 쓴다", "미끼를 깊이 삼킨 물고기를 세 번쯤 놓아주어 보면 손끝이 닿지 않는 바늘이 아쉬울 것이다", all => all.Count(c => c.released && Swallowed.Deep(c)) >= 3, Food.Twigs, Food.Oil),
         new(Thing.Plumb, "납을 부어 수심추 만들고 줄에 천 눈표 달기", "납으로 수심추를 부었다. 배에서 노를 거두고, 발치의 추를 내려다보며 E로 내리세요", "검게 칠한 창경으로 일곱 군데쯤 보고 나면 더 깊은 바닥이 궁금할 것이다", _ => Level(Thing.Window) > 1 && Beds.All.Count >= 7, Food.Lead, Food.Thread, Food.Cord, Food.Cord),
         new(Thing.Plumb, "수심추 줄 잇고 가죽 눈표로 바꾸기", "줄을 두 배로 잇고 1 m마다 가죽 눈표를 달았다. 손끝으로 세니 밤에도 잴 수 있다", "추로 여섯 군데쯤 재어 보면 줄이 짧게 느껴질 것이다", _ => Beds.Sounded >= 6, Food.Thread, Food.Cord, Food.Cord, Food.Leather),
+        // Floats before the camp to be cast into (HoopAfloat): for the eleventh day.
+        new(Thing.Hoop, "던지기를 익힐 버들 고리 엮기", "버들 고리를 엮어 야영지 앞 물가의 말뚝에 걸었다. 말뚝을 보고 E로 띄우세요", "열흘쯤 던지고 나면 바라는 자리에 딱 떨어뜨리고 싶어질 것이다", all => all.Exists(c => c.hours >= 240), Food.Twigs, Food.Twigs, Food.Cord),
         // Stands behind the fire (ReflectorWall).
         new(Thing.Wall, "불 뒤에 통나무 벽 세우기", "모닥불 뒤에 통나무 벽을 세웠다. 불가에 앉으면 몸이 두 배로 빨리 녹는다", "이틀을 지내거나 밤에 두어 마리 낚아 보면 등 뒤로 새는 불기운이 아까울 것이다", all => all.Exists(c => c.hours >= 48) || all.Count(c => Openings.Night(c.hours)) >= 2, Food.Twigs, Food.Twigs, Food.Twigs, Food.Cord),
         // On every rest of one's own (Rests.Belled).
@@ -208,13 +210,13 @@ public static class Gear
     public static string Name(Thing thing) => thing switch
     {
         Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Wall => "불 뒤 통나무 벽", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", Thing.Woodfish => "나무 물고기", Thing.Rings => "낚싯대 실 고리", Thing.Window => "배: 창경", Thing.Plumb => "배: 수심추", Thing.Disgorger => "바늘빼기", _ => thing.ToString(),
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Hoop => "버들 고리", Thing.Wall => "불 뒤 통나무 벽", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", Thing.Woodfish => "나무 물고기", Thing.Rings => "낚싯대 실 고리", Thing.Window => "배: 창경", Thing.Plumb => "배: 수심추", Thing.Disgorger => "바늘빼기", _ => thing.ToString(),
     };
     /// Where it stands on the bench's sheet.
     public static Recipes.Group In(Thing thing) => thing switch
     {
-        Thing.Line or Thing.Reel or Thing.Float or Thing.Rest or Thing.Grip or Thing.Loops or Thing.Bell or Thing.Sign or Thing.Rings => Recipes.Group.Tackle,
-        Thing.Trap or Thing.Disgorger => Recipes.Group.Bait, Thing.Spoon => Recipes.Group.Food, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp or Thing.Window or Thing.Plumb => Recipes.Group.Boat, _ => Recipes.Group.Camp,
+        Thing.Line or Thing.Reel or Thing.Float or Thing.Rest or Thing.Grip or Thing.Hoop or Thing.Bell or Thing.Sign or Thing.Rings => Recipes.Group.Tackle,
+        Thing.Trap or Thing.Disgorger or Thing.Loops => Recipes.Group.Bait, Thing.Spoon => Recipes.Group.Food, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp or Thing.Window or Thing.Plumb => Recipes.Group.Boat, _ => Recipes.Group.Camp,
     };
     public static int Most(Thing thing) => Steps.Count(s => s.thing == thing);
 
@@ -247,6 +249,7 @@ public static class Gear
             Thing.Rack => "말리는 생선 3마리에서 6마리",
             Thing.Smoker => $"생선 익히기 말리면 하루, 훈제는 {Smoke.Hours:0}시간",
             Thing.Wall => "불가에서 몸 녹이기 45초에서 23초, 온기는 3할 더 오래",
+            Thing.Hoop => "9, 12, 15 m에서 던져 넣는 연습을 한다. 입질은 그대로다",
             Thing.Bell => $"방울이 또렷이 들리는 거리 {Rings(0):0} m에서 {Rings(1):0} m",
             Thing.Woodfish => "잡은 물고기를 본떠 작업대 위에 세워 둔다. 낚시는 그대로다",
             Thing.Rings => $"낚싯대마다 실 고리 {n}개에서 {n + 1}개. 그날이 낚싯대에 남고, 낚시는 그대로다",
@@ -279,6 +282,7 @@ public static class Gear
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
             Thing.Smoker => $"작은 물고기 셋이 {Smoke.Hours:0}시간이면 익음",
             Thing.Wall => "불가에서 23초면 몸이 녹음, 처음의 절반",
+            Thing.Hoop => "야영지 앞 물가의 말뚝에서 E로 띄움" + (Hoops.Learnt == 0 ? "" : $", {Hoops.Far[Hoops.Learnt - 1]} m까지 익힘"),
             Thing.Bell => $"방울이 {Rings(1):0} m까지 또렷이 들림, 처음보다 {Rings(1) - Rings(0):0} m 멀리",
             Thing.Woodfish => "손수 깎은 산천어가 작업대 위에 서 있음",
             Thing.Rings => Deeds.Wound.Count == 0 ? "낚싯대마다 손수 감은 실 고리" : string.Join(", ", Deeds.Wound.Select(k => Deeds.Words(k).Replace("의 하루", "").Replace("의 한 마리", ""))),

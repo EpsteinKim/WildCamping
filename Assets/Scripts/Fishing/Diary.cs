@@ -133,6 +133,7 @@ public static class Diary
         if (Noon.Told(day, all) is { } noon) text.Add(noon);
         if (Made(seen) is { } made) text.Add(made);
         text.AddRange(Favours.On(day));
+        if (OldFloat.Found && Day(OldFloat.Keep().found) == day) text.Add("누가 잃은 옛 찌를 물에서 건졌다.");
         if (Trapped(seen) is { } trapped) text.Add(trapped);
         if (Off(seen) is { } off) text.Add(off);
         if (Supper(seen) is { } supper) text.Add(supper);
@@ -151,9 +152,9 @@ public static class Diary
         var things = seen.Where(s => s.what.StartsWith("made ")).Select(s => s.what[5..]).ToList();
         var made = things.Select(t => t switch
         {
-            "Line" => "낚싯줄", "Reel" => "릴", "Lantern" => "등불", "Float" => "찌", "Oar" => "노", "Cloth" => "주머니", "Rest" => "낚싯대 받침", "Seat" => "털 방석", "Crook" => "등불 걸이", "Grip" => "낚싯대 손잡이", "Trap" => "통발", "Loops" => "주머니 고리", "Rack" => "생선 장대", "Hull" => "배 바닥", "Cradle" => "뱃전 걸이", "Bowlamp" => "뱃머리 등불 장대", "Bell" => "방울 걸이", _ => null,
+            "Hoop" => "버들 고리", "Line" => "낚싯줄", "Reel" => "릴", "Lantern" => "등불", "Float" => "찌", "Oar" => "노", "Cloth" => "주머니", "Rest" => "낚싯대 받침", "Seat" => "털 방석", "Crook" => "등불 걸이", "Grip" => "낚싯대 손잡이", "Trap" => "통발", "Loops" => "주머니 고리", "Rack" => "생선 장대", "Hull" => "배 바닥", "Cradle" => "뱃전 걸이", "Bowlamp" => "뱃머리 등불 장대", "Bell" => "방울 걸이", _ => null,
         }).Where(n => n != null).ToList();
-        return made.Count == 0 ? null : $"불가에서 {string.Join(", ", made)}{(Closed(made[^1]) ? "을" : "를")} {(things.TrueForAll(t => t is "Rest" or "Seat" or "Crook" or "Cradle" or "Bowlamp" or "Bell") ? "만들었다" : "손보았다")}.";
+        return made.Count == 0 ? null : $"불가에서 {string.Join(", ", made)}{(Closed(made[^1]) ? "을" : "를")} {(things.TrueForAll(t => t is "Rest" or "Seat" or "Crook" or "Cradle" or "Bowlamp" or "Bell" or "Hoop") ? "만들었다" : "손보았다")}.";
     }
 
     /// The fish taken off the smoker ("smoked " and the kind).

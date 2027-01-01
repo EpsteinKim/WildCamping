@@ -186,6 +186,8 @@ public class Camper : MonoBehaviour
         if (!GetComponent<PrintLine>()) gameObject.AddComponent<PrintLine>(); // nor this
         if (!GetComponent<Peering>()) gameObject.AddComponent<Peering>(); // nor this
         if (!GetComponent<Sounding>()) gameObject.AddComponent<Sounding>(); // nor this
+        if (!GetComponent<HoopAfloat>()) gameObject.AddComponent<HoopAfloat>(); // nor this
+        if (!GetComponent<Adrift>()) gameObject.AddComponent<Adrift>(); // nor this
         Drying.Smoker(this); // as the trap
         if (!TryGetComponent(out weather)) weather = gameObject.AddComponent<CampWeather>(); // nor this; last, so that everything else is asked first
         anchor = GetComponent<Anchoring>();

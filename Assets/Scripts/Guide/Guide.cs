@@ -222,7 +222,7 @@ public partial class Guide : MonoBehaviour
         // What was just made goes before the trader's bell or any other word; that place is shown after it.
         if (Fresh && !Goals.Made(name)) { next = name; return; }
         (called, calledAge) = (name, 0);
-        if ((!Goals.Made(name) || name == Goals.Trap) && name is not (Goals.Reeds or Goals.Fork or Goals.Twigs or Goals.Feather or Goals.Hair) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
+        if ((!Goals.Made(name) || name is Goals.Trap or Goals.Hoop) && name is not (Goals.Reeds or Goals.Fork or Goals.Twigs or Goals.Feather or Goals.Hair) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
     }
 
     // --- places
@@ -311,6 +311,8 @@ public partial class Guide : MonoBehaviour
         Goals.Crook => (stool ? stool.Crook : null) ?? (TryGetComponent<Shelf>(out var shelf) ? shelf.Crook : null),
         Goals.LogWall => TryGetComponent<ReflectorWall>(out var logs) ? logs.At : null,
         Goals.Bell => rests ? rests.Standing(transform.position) : null,
+        Goals.Hoop => TryGetComponent<HoopAfloat>(out var hoop) ? hoop.Stake : null,
+        Goals.OldFloat => TryGetComponent<Adrift>(out var adrift) ? adrift.At : null,
         Goals.Twigs => Nearest(Food.Twigs),
         Goals.Feather => Nearest(Food.Feather),
         Goals.Hair => Nearest(Food.Hair),

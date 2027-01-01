@@ -144,6 +144,9 @@ public static class Bench
 
             // -smoker: the smoker built, three fish hung and its fire laid, as SmokerCheck does it; nothing saved where the player's journey is.
             // After 6 s of settling, from 4 m before its opening and from 22 m with the firs behind it. -hour sets the hour as for the other views.
+            // -signs: what the surface shows of a hooked 0.4 kg crucian reeled in from 3.5, 6 and 10 m, as the player's eye held on where it was hooked sees it:
+            // a picture every 0.1 s over 2 s each (signs-<m>-<k>.jpg). -hour sets the hour; nothing is saved where the player's journey is.
+            if (Has("-signs")) { yield return Signs(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-smoker")) { yield return Smoker(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-own")) { yield return Own(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-trader")) { yield return Trading(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
@@ -610,6 +613,41 @@ public static class Bench
             var sums = new float[w * (rt.height / side)];
             for (int i = 0; i < pixels.Length; i++) { int at = i / rt.width / side * w + i % rt.width / side; if (at < sums.Length) sums[at] += pixels[i].g / (float)(side * side); }
             return sums;
+        }
+
+        IEnumerator Signs(RenderTexture rt, StringWriter report)
+        {
+            global::Save.Folder = folder;
+            var angler = GetComponentInParent<Angler>();
+            var body = angler.transform;
+            angler.bot = true;
+            GetComponentInParent<CharacterController>().enabled = false;
+            while (angler.ground.SampleHeight(body.position) + Landscape.Bottom > 0.25f) body.position += Vector3.left * 0.5f; // to the water's edge, as -fish
+            body.position = new Vector3(body.position.x, angler.ground.SampleHeight(body.position) + Landscape.Bottom, body.position.z);
+            yield return new WaitForSeconds(2);
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            foreach (float far in new[] { 3.5f, 6f, 10f })
+            {
+                typeof(Angler).GetMethod("Be", flags)?.Invoke(angler, new object[] { Species.Of("붕어"), 0.4f });
+                foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags)?.SetValue(angler, true);
+                float water = (float)typeof(Angler).GetField("waterAt", flags).GetValue(angler);
+                var at = body.position + body.forward * far + body.right * 0.8f; at.y = water - 0.5f;
+                if (!angler.Sim.Hook(at, 0.4f, 5)) { report.WriteLine($"{far} m: not hooked"); continue; }
+                angler.Reel = true;
+                yield return new WaitForSeconds(0.5f);
+                var spot = angler.Sim.FishPosition; spot.y = water;
+                for (int k = 0; k < 20; k++)
+                {
+                    transform.rotation = Quaternion.LookRotation(spot - transform.position);
+                    yield return new WaitForEndOfFrame();
+                    Save(rt, $"signs-{far:0.0}m-{k:00}");
+                    report.WriteLine($"{far} m {k * 0.1f:0.0} s: hour {Day.Hour:0.0}, sun {Weather.Now.Sun:0.00}, under {water - angler.Sim.FishPosition.y:0.00} m, {Vector3.Distance(angler.Sim.FishPosition, body.position):0.0} m off, tension {angler.Sim.Tension:0.0} N, line cutting {angler.Cutting:0.0} m/s");
+                    float until = Time.time + 0.1f; while (Time.time < until) { transform.rotation = Quaternion.LookRotation(spot - transform.position); yield return null; }
+                }
+                angler.Reel = false;
+                typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.None);
+                yield return new WaitForSeconds(1);
+            }
         }
 
         IEnumerator Smoker(RenderTexture rt, StringWriter report)

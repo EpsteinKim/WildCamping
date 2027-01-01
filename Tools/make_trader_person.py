@@ -184,6 +184,7 @@ h = rig.pose.bones['head']; q = (h.tail - h.head).normalized(); tilt = Vector((0
 hat.data.transform(Matrix.Translation(h.tail + Vector((0, 0, .016))) @ tilt @ Matrix.Scale(1.24, 4) @ Matrix.Translation(-Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]))))
 
 # --- the ends of the clothes: the falling cloth left the cuffs as thin points and the trousers poking through the boots. There they are cut straight and the last hand's breadth is made anew, ring by ring
+from mathutils import noise
 def cut(b, at, way, near):
     """Cuts off what lies beyond a plane; the edge it leaves, in order round."""
     faces = [f for f in b.faces if all(near(v.co) for v in f.verts)]; geom = list({x for f in faces for x in (*f.verts, *f.edges)}) + faces
@@ -213,7 +214,9 @@ EDGE = .176 # the boots' upper edge, up the shin from the ankle
 bb, bt, bc = (bmesh.new() for _ in range(3)); [b.from_mesh(o.data) for b, o in ((bb, boots), (bt, trousers), (bc, coat))]
 for k, s in ((1, 'L'), (-1, 'R')):
     q = rig.pose.bones['shin' + s]; A, ax = q.tail.copy(), (q.head - q.tail).normalized(); mine = lambda v: v.x * k > .02 and v.y < 1.3
-    shaft = [v for v in bb.verts if mine(v.co) and (v.co - A).dot(ax) > .075]; ease(bb, shaft, 3) # the leather sagged like a washboard
+    shaft = [v for v in bb.verts if mine(v.co) and (v.co - A).dot(ax) > .075]; ease(bb, shaft, 9); skin_ = [v.normal.copy() for v in shaft]
+    for v, n_ in zip(shaft, skin_): # and creases as they come: here two close together, there none
+        d = v.co - A; t = d.dot(ax); d = (d - ax * t).normalized(); c_ = noise.noise(Vector((d.x * 1.1, d.y * 1.1 + 9 * k, t / .019 + .9 * d.x))); v.co -= n_ * (.0042 * max(0, 1 - 4.5 * abs(c_)) * max(0, min(1, .45 + 1.3 * noise.noise(Vector((d.x * .9, d.y * .9 + 5 * k, t / .045 + 7))))) * min(1, max(0, EDGE - .012 - t) / .02) * min(1, (t - .07) / .02)) # the leather sagged like a washboard
     top = A + ax * EDGE; line = cut(bb, top, ax, mine); mid = sum((v.co for v in line), Vector()) / len(line); ang, far = about([v.co for v in line], mid, ax); edge = girth_at(ang, far); a = turns(line, mid, ax)
     sew(bb, line, [round_(mid + ax * d, ax, a, edge(a) + o) for d, o in ((.0015, .0008), (.003, -.0005), (.003, -.0035), (-.004, -.0052))]) # an edge as thick as leather
     knee = q.head; ease(bt, [v for v in bt.verts if (v.co - knee).length < .13 and v.co.y < 1.3 and (v.co.x * k < knee.x * k - .015 or v.co.z < knee.z - .035 or v.co.y > knee.y + .05)], 14) # crumpled paper in the hollow of the knee
@@ -234,7 +237,24 @@ for k, s in ((1, 'L'), (-1, 'R')):
     for u, o, full in ((.12, .006, .3), (.24, .004, .8), (.36, .007, 1), (.48, .003, 1), (.60, .006, .8), (.72, .002, .5), (.74, .0010, .25), (.77, -.0015, .15), (.80, .0022, .1), (.90, .0026, 0), (.985, .0024, 0), (1, .0005, 0), (1, -.0025, 0), (.90, -.0055, 0)): # pushed up a little, a seam, and the hem turned in double
         t = min(1, u / .7); t = t * t * (3 - 2 * t); way = F.lerp(M, t).normalized(); rings.append(np.array(start.lerp(end, u)) + old * (1 - t) + t * round_((0, 0, 0), way, a, bone(a) + under) + round_((0, 0, 0), way, a, o + fold * full))
     sew(bc, line, rings)
-for b, o in ((bb, boots), (bt, trousers), (bc, coat)): bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free(); o.data.update()
+# The boat's thwart is lower than the board the cloth fell on: legs, boots and coat down to it, and the thighs' underside flat on the wood from its front edge back.
+PLANK, FRONT = .1815, 1.30
+bs = bmesh.new(); bs.from_mesh(soles.data); soft = lambda x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, x)))
+for b in (bb, bs, bt, bc):
+    for v in b.verts: v.co.z -= .022 * (1 - soft((v.co.z - .25) / .17))
+bays = {}
+for v in bt.verts:
+    if v.co.y > 1.20 and v.co.z < .5: i = (v.co.x > 0, round(v.co.y / .02)); bays[i] = min(bays.get(i, 9), v.co.z)
+def under(side, y): # the lowest there, smoothed along the leg
+    q = [(bays[side, i], 1 / (1 + abs(i - y / .02))) for i in range(int(y / .02) - 2, int(y / .02) + 4) if (side, i) in bays]; return sum(a * b for a, b in q) / sum(b for _, b in q)
+for v in bt.verts:
+    if v.co.y > 1.20 and v.co.z < .34:
+        low_ = under(v.co.x > 0, v.co.y); goal = low_ + (PLANK - low_) * soft((v.co.y - FRONT + .07) / .08); z = goal + (v.co.z - low_) * (.34 - goal) / (.34 - low_)
+        if v.co.y > FRONT - .01: d = z - PLANK; z = PLANK + (max(0, d - .012) * 1.25 if d < .06 else d)
+        v.co.z = z
+for v in bc.verts:
+    if v.co.y > FRONT - .02: v.co.z = max(v.co.z, PLANK + .004)
+for b, o in ((bb, boots), (bs, soles), (bt, trousers), (bc, coat)): bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free(); o.data.update()
 # --- and grey, to look at
 
 for o, t, r in ((body, .42, .55), (trousers, .14, .9), (boots, .10, .5), (soles, .05, .8), (tally, .2, .7), (sheet, .6, .8), *((h, .42, .5) for h in hands), (coat, .24, .9), (poncho, .26, .95), (scarf, .16, .95), (hat, .24, .9), *((e, .5, .2) for e in eyes), *((b, .12, .8) for b in crate)): grey(o, t, r)

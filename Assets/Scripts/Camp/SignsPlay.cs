@@ -45,11 +45,13 @@ public static partial class CampLifePlay
             var notes = new System.Text.StringBuilder();
             before = null;
             float landed = Time.time;
+            var aim = Vector3.zero;
             for (int k = 0; k < 30; k++)
             {
                 while (Time.time - landed < k * 0.1f) yield return null;
                 var fish = Of<Fish>(angler, "fish");
-                Look(Vector3.Lerp(fish.transform.position, Eye.position + Vector3.ProjectOnPlane(fish.transform.position - Eye.position, Vector3.up), 0.3f)); // on the fish, a little over it: the water behind
+                if (k == 0) aim = Vector3.Lerp(fish.transform.position, Eye.position + Vector3.ProjectOnPlane(fish.transform.position - Eye.position, Vector3.up), 0.4f); // where it was landed, a little over it: the water behind
+                Look(aim); // held there: turned after the fish as it came close, the view swung round to the land
                 yield return Capture($"landsmall-{k:00}", fish.transform.position);
                 notes.AppendLine($"{k:00} {Time.time - landed:0.00} s: lift {angler.Lifted:0.00}, fish {fish.transform.position.y - level:+0.00;-0.00} m over the water, {Vector3.Distance(fish.transform.position, Eye.position):0.00} m from the eye, in hand {angler.InHand}");
             }

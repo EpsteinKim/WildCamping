@@ -15,7 +15,7 @@ public static partial class HandsCheck
         var lantern = player.GetComponent<Lantern>();
         Renderer Body(Fish f) => f.GetComponentsInChildren<Renderer>(true).Where(r => r is SkinnedMeshRenderer or MeshRenderer).OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
         Fish fish = null;
-        Vector3 At() => Body(fish) is { } r ? r.bounds.center : fish.transform.position;
+        Vector3 At() => angler.Sim.FishPosition + Vector3.up * Of<float>(angler, "raised"); // where Angler draws it (fish.Swim); a skinned body's bounds lag behind
         void Aim() => cam.transform.rotation = Quaternion.LookRotation(At() - cam.transform.position);
         void Sky(double hour, float cloud)
         {
@@ -46,8 +46,11 @@ public static partial class HandsCheck
 
         // The probe: one frame, aimed.
         Sky(12, 0); Pose("붕어", 0.4f, 5, 3, 0.3f); Step(0.3f); Aim(); Seen(); Crop();
-        Debug.Log($"FLANK probe noon 3 m 0.3 m deep: {Told()}");
-        panels.AddRange(crops); crops.Clear(); Columns = 2; Sheet("flank-probe"); Columns = 4;
+        Debug.Log($"FLANK probe noon 3 m 0.3 m deep: {Told()}; sim {angler.Sim.FishPosition}, drawn {fish.transform.position}, bounds {Body(fish).bounds.center} size {Body(fish).bounds.size}, eye {cam.transform.position}, water {Of<float>(angler, "waterAt"):0.00}, active {fish.gameObject.activeInHierarchy}");
+        // And from a metre over it, looking down: is it drawn at all?
+        Near(At(), null, 40); var look = cam.transform.rotation; var from = cam.transform.position;
+        Shot(At() + Vector3.up * 1.2f + Vector3.back * 0.3f, At(), 40); Crop();
+        panels.AddRange(crops); crops.Clear(); Columns = 3; Sheet("flank-probe"); Columns = 4;
         Free();
 
         var fishes = new[] { ("붕어", 0.4f, 5f), ("무지개송어", 2f, 14f) };

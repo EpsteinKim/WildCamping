@@ -106,7 +106,7 @@ public class Peering : Chore
         foreach (int i in new[] { -1, 1 })
         {
             var loop = new Vector3[17];
-            for (int k = 0; k < loop.Length; k++) { float w = Mathf.PI * k / 16f; loop[k] = new Vector3(i * (x - 0.004f + 0.04f * Mathf.Pow(Mathf.Sin(w), 0.6f)), High * 0.72f - 0.012f * Mathf.Sin(w), 0.062f * Mathf.Cos(w)); }
+            for (int k = 0; k < loop.Length; k++) { /* the sine of pi is a little under 0: its power was no number, and no loop was drawn */ float w = Mathf.PI * k / 16f; loop[k] = new Vector3(i * (x - 0.004f + 0.04f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(w)), 0.6f)), High * 0.72f - 0.012f * Mathf.Sin(w), 0.062f * Mathf.Cos(w)); }
             Part("Loop", Tube.Along(loop, k => k is < 0.03f or > 0.97f ? 0.011f : 0.0075f, 8), cord);
         }
         Material clear = null;

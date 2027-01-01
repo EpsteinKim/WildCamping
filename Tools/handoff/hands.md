@@ -435,3 +435,9 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 ## Cloth by a standing lantern, 2027-01-01 (editor pictures)
 - The side of the left sleeve turned from the lantern was nearly black. `clothes` in Bounce.cs gives cloth a quarter of the light falling beside it back from the ground, and 0.06 from all round; skin and what is held as before. No new light.
 - `ByLamp`, `LampWall` (log wall, lantern alone and with the fire), `SleeveLate`: arms/landing-lamp/lantern-, logwall-, sunk-before-after.jpg. Float, wall and fire look as before. In `LampWall` no fish comes into the hand (on land), so only the right sleeve is seen there. Under water the left sleeve stays dark.
+
+## The hard corner between the float rod's tip and the line, mended 2027-01-01 (editor)
+- Not the nodes, the bones or the tip ring: a copy of the sum gives the same with 42 nodes and 20 passes. The float rod's tip was some 20 times stiffer than a solid carbon one of 2 mm (1.6 against 0.08 N m2, since `FloatSoft` went from 0.01 to 0.03): 9 to 18 degrees off the line under 8 N, 61 to 90 under 2 N. The picture that showed it (s0101, overcast 6.0 m, old 09) was taken at 0.0 N, just after 8 N: the rod was springing back.
+- `Taper.end`, `FloatEnd` = 0.05: over the last 0.3 of the blank the stiffness falls by that much more. Other rods: 1, unchanged.
+- `TackleCheck.RodFloatBlank` (UNITY_LIMIT=570), before / after: last piece off the line 26 / 2 degrees (0.4 kg, 6 m), 31 / 5 (1 kg, 3.5 m), 13 / 2 (4 kg), 36 / 7 (0.3 kg hanging). 20 fights each: 0.4 kg 12.4 / 12.5 s, 3.76 / 3.73 N; 1 kg 17.8 / 17.5 s, 6.12 / 6.24 N; 3 kg 47.2 / 47.5 s, 7.29 / 7.28 N. Casts 7.65 / 7.67 m. Pictures arms/tip/.
+- On a slack line (the fish comes in, or frames after a hard pull) tip and line still meet at an angle, as they do on a real rod.

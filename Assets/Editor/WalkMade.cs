@@ -2,27 +2,50 @@ using UnityEngine;
 
 public static partial class WalkCheck
 {
-    /// Things made at the bench: the work half done, the thing held up, and where one looks right after. Tools/unity.sh WalkCheck.Results "WALKED"
-    public static void Results() => Results(false);
-    public static void ResultTrap() => Results(true);
-    static void Results(bool only)
+    /// Things made at the bench: the work at three moments, the thing held up, and where one looks right after. Tools/unity.sh WalkCheck.Results "WALKED"
+    public static void Results() => Results(12, Gear.Thing.Trap, Gear.Thing.Window, Gear.Thing.Plumb, Gear.Thing.Lantern, Gear.Thing.Reel, Gear.Thing.Bowlamp, Gear.Thing.Bowlamp, Gear.Thing.Cradle, Gear.Thing.Smoker);
+    public static void ResultsOfWood() => Results(12, Gear.Thing.Bowlamp, Gear.Thing.Bowlamp, Gear.Thing.Cradle, Gear.Thing.Smoker);
+    static void Results(float hour, params Gear.Thing[] things)
     {
-        Ready(12, 2); (W, H) = (1280, 720);
+        Ready(hour, 2); (W, H) = (1280, 720);
         var making = Handy();
-        foreach (var thing in only ? new[] { Gear.Thing.Trap } : new[] { Gear.Thing.Trap, Gear.Thing.Window, Gear.Thing.Plumb, Gear.Thing.Lantern, Gear.Thing.Reel, Gear.Thing.Bowlamp, Gear.Thing.Cradle, Gear.Thing.Smoker })
+        foreach (var thing in things)
         {
-            Hint.Over(); Play(1);
-            making.Begin(Gear.Next(thing).Value);
-            float length = (float)typeof(Making).GetProperty("Long", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(making);
-            Play(length / 2); Shot($"{thing}-0");
-            for (int i = 0; i < 400 && making.Busy && !(bool)Of(making, "done"); i++) Play(0.1f);
-            Play(1.2f); Shot($"{thing}-1");
-            if (only) { Play(0.8f); Shot($"{thing}-1b"); }
-            for (int i = 0; i < 100 && making.Busy; i++) Play(0.1f);
-            Play(1); Shot($"{thing}-2");
-            Debug.Log($"WALK made {thing}: {line}");
-            Play(6);
+            string name = $"{thing}{Gear.Level(thing)}";
+            Begun(making, thing, out float length);
+            for (int i = 0; i < 3; i++) { Play(length * 0.3f); Shot($"{name}-{i}"); }
+            Ended(making, name);
         }
+        Gear.Restore(null); Close();
+    }
+    static void Begun(Making making, Gear.Thing thing, out float length)
+    {
+        Hint.Over(); Play(1);
+        making.Begin(Gear.Next(thing).Value);
+        length = (float)typeof(Making).GetProperty("Long", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(making);
+    }
+    static void Ended(Making making, string name)
+    {
+        for (int i = 0; i < 400 && making.Busy && !(bool)Of(making, "done"); i++) Play(0.1f);
+        Play(1.2f); Shot($"{name}-3");
+        for (int i = 0; i < 100 && making.Busy; i++) Play(0.1f);
+        Play(1); Shot($"{name}-4");
+        Debug.Log($"WALK made {name}: {line}");
+        foreach (var place in new[] { Goals.Smoker, Goals.Cradle, Goals.Pole })
+            if (Of(guide, "called") as string == place && guide.Where(place) is { } at) { Look(at); Play(1); Shot($"{name}-5"); Debug.Log($"WALK {place} {(at - player.transform.position).magnitude:0.0} m off"); }
+        Play(6);
+    }
+
+    /// The trap woven, a picture every 0.45 s. Tools/unity.sh WalkCheck.Woven "WALKED"
+    public static void Woven() => Woven(12);
+    public static void WovenAtNight() => Woven(22);
+    static void Woven(float hour)
+    {
+        Ready(hour, 2); (W, H) = (960, 540);
+        var making = Handy();
+        Begun(making, Gear.Thing.Trap, out _);
+        for (int i = 0; i < 40 && making.Busy && !(bool)Of(making, "done"); i++) { Play(0.45f); Shot($"woven-{i:00}"); }
+        Ended(making, "woven");
         Gear.Restore(null); Close();
     }
 }

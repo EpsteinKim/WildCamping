@@ -545,7 +545,7 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
-    static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
+    internal static double When(float hour, System.Func<float, bool> moon, bool cloud) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => moon(global::Moon.Lit(c)) && Weather.At(c) is var w && (cloud ? w.Cloud > 0.7f : w.Cloud + w.High + w.Wet == 0 && Tomorrow.Mist(c) < 0.01f));
 
     /// In the wood with the rod in the hands: closed cloud, new moon, dusk.
     public static void Wood()

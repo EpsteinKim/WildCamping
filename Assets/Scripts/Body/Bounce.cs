@@ -214,6 +214,8 @@ public class Bounce : MonoBehaviour
             // A lantern at the feet lights a sleeve from below, and its upper side, which is what one sees, lay in an even light without a fold: there too the lit bank throws some up, aslant.
             // Wet cloth is a fifth to a half as bright as dry, in photographs too, but its folds show. Under water it was one flat black: there it has more from the lamp's side, which the lit water and bed spread round it.
             clothes.AddDirectionalLight((Vector3.up - Vector3.ProjectOnPlane(from, Vector3.up).normalized).normalized, thrown * Mathf.Lerp(0.5f, 1.2f, dipped), 0.5f);
+            // An eye used to the lamp still sees olive: in the lamp's full orange the cloth was mustard.
+            clothes = Tinted(clothes, new(0.98f, 1.05f, 0.5f), 0.4f);
         }
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         // The picture keeps a thing's own colour in 8 bits. Turned down to 0.04 skin had so few steps left that it came out in yellow patches: before the hearth it keeps 0.15, and lets as much less of the fire through.
@@ -322,7 +324,7 @@ public class Bounce : MonoBehaviour
         if (Camera.main && current?.GetValue(exposures.GetValue(HDCamera.GetOrCreate(Camera.main))) is RTHandle { rt: { } rt }) AsyncGPUReadback.Request(rt, 0, TextureFormat.RGFloat, answer);
     }
 
-    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax"), Lets = Shader.PropertyToID("_TransmissionMask"), Coat = Shader.PropertyToID("_CoatMask"), Metal = Shader.PropertyToID("_MetallicRemapMax");
+    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax"), Lets = Shader.PropertyToID("_TransmissionMask"), Coat = Shader.PropertyToID("_CoatMask"), Metal = Shader.PropertyToID("_MetallicRemapMax"), InHand = Shader.PropertyToID("_InHand");
     static readonly List<Material> looks = new();
     void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0, float lets = 0, float dull = -1)
     {
@@ -330,6 +332,7 @@ public class Bounce : MonoBehaviour
         Write(block, light);
         // Steel mirrors the raised sky, which no light given here reaches: at dusk the knife was deep blue in a warm hand. As far as `dull` goes it is lit as a grey thing instead.
         if (dull >= 0 && r.sharedMaterial && r.sharedMaterial.HasProperty(Metal)) block.SetFloat(Metal, r.sharedMaterial.GetFloat(Metal) * (1 - 0.7f * dull));
+        block.SetFloat(InHand, held.Contains(r) && !dusky.Contains(r) ? 1 : 0); // Wet.hlsl takes the raised sky from all else
         r.SetPropertyBlock(block);
         if (bears > 0)
         {

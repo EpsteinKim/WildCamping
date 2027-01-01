@@ -1,6 +1,6 @@
 // HDRP 17 LitProperties.hlsl (package a56f13be2a0e) with the own material values of our Lit shaders inside UnityPerMaterial, FishSkin's and
 // HandSkin's: declared outside it (FishSkin.hlsl, HandSkin.hlsl) they made the shaders not SRP Batcher compatible, so every fish fell out of the
-// batched drawing (notebook, bagaway, l0112), and the hands too (SrpCheck). One file for all: each material's buffer carries the others' values
+// batched drawing (notebook, bagaway, l0112), and the hands too (BatcherCheck). One file for all: each material's buffer carries the others' values
 // as well, 48 bytes in all with the padding before the float4, never set, as Unity allows. Copy it again when HDRP changes.
 // ===========================================================================
 //                              WARNING:

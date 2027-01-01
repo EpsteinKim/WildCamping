@@ -205,7 +205,7 @@ public partial class Guide : MonoBehaviour
     public void Hear(string name)
     {
         (called, calledAge) = (name, 0);
-        if (name is not (Goals.Reeds or Goals.Fork or Goals.Twigs or Goals.Feather or Goals.Hair) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
+        if (name is not (Goals.Reeds or Goals.Fork or Goals.Twigs or Goals.Feather or Goals.Hair or Goals.Smoker or Goals.Cradle or Goals.Pole) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
     }
 
     // --- places
@@ -264,6 +264,8 @@ public partial class Guide : MonoBehaviour
 
     static bool Unseen(string name) => SketchMap.Where(name) != null && !SketchMap.Known.Exists(p => p.name == name && p.visited);
 
+    Boat Afloat => Thing(CampSpot.Kind.Boat) is { } spot ? spot.GetComponentInParent<Boat>() : null;
+
     /// Where a name leads now, or null.
     public Vector3? Where(string name) => name switch
     {
@@ -286,6 +288,9 @@ public partial class Guide : MonoBehaviour
         Goals.Bench => Thing(CampSpot.Kind.Bench)?.transform.position,
         Goals.Trader => Thing(CampSpot.Kind.Trade) is { isActiveAndEnabled: true } boat ? boat.transform.position : null,
         Goals.Trap => trap ? trap.Set ? trap.State.at : trap.Busy ? Where(Beats.Bend) : trap.At : null,
+        Goals.Smoker => Thing(CampSpot.Kind.Smoke)?.transform.position,
+        Goals.Cradle => Afloat?.Cradle?.position,
+        Goals.Pole => Afloat?.Pole?.position,
         Goals.Twigs => Nearest(Food.Twigs),
         Goals.Feather => Nearest(Food.Feather),
         Goals.Hair => Nearest(Food.Hair),
@@ -478,8 +483,8 @@ public partial class Guide : MonoBehaviour
         Crafting(now.away);
         Lost();
         // Near by a place has no mark: what was just spoken of is ringed and named there.
-        if (Level > 0 && calledAge < 15 && called is Goals.Fork or Goals.Rack or Goals.Pot or Goals.Bench or Goals.Twigs or Goals.Feather or Goals.Hair && Where(called) is { } said && (said - eye.position).sqrMagnitude < 12 * 12)
-            Glow.Note(called, said + Vector3.up * (called == Goals.Rack ? 1.1f : 0), called == Goals.Rack ? 0.5f : 0.25f, 0.6f, 0, Mathf.Clamp01(15 - calledAge));
+        if (Level > 0 && calledAge < 15 && called is Goals.Fork or Goals.Rack or Goals.Pot or Goals.Bench or Goals.Twigs or Goals.Feather or Goals.Hair or Goals.Smoker or Goals.Cradle or Goals.Pole && Where(called) is { } said && (said - eye.position).sqrMagnitude < 12 * 12)
+            Glow.Note(called, said + Vector3.up * (called == Goals.Rack ? 1.1f : called == Goals.Smoker ? 0.7f : 0), called is Goals.Rack or Goals.Smoker ? 0.5f : 0.25f, 0.6f, 0, Mathf.Clamp01(15 - calledAge));
         // Nobody looks for resin on a trunk by himself: from the path it is ringed and named, close by the bark's own outline is enough.
         if (Level > 0 && forage && !forage.Busy)
             foreach (var f in finds)
@@ -499,6 +504,7 @@ public partial class Guide : MonoBehaviour
         }
         void Add(string name, string as_ = null, bool goal = false)
         {
+            if (name == Goals.Trap && trap && trap.Busy && !goal) return; // in the arms it needs no mark
             if (Where(name) is { } at) New(as_ ?? name, at, goal, false);
         }
         angler.Brookward = goal.key == "stream" && Goals.ToBrook(now);

@@ -65,7 +65,7 @@ public class Anchoring : Chore
     /// There is one boat; it keeps its anchor whether anybody sits in it or not.
     Boat Boat => boat ? boat : boat = FindAnyObjectByType<Boat>();
     public bool Moving => t >= 0;
-    bool Calm => !Moving && Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
+    bool Calm => !Moving && !(angler && angler.Sim != null && (angler.Sim.Fish == FishState.Landed || angler.Kneeling)) && Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
 
     /// Hauling it in takes three seconds, in which W seems to do nothing: say what it waits for.
     public override string Offer(CampSpot spot) => Moving ? !up ? "" : then?.Target is Rower ? "닻을 걷는 중. 다 올라오면 노를 잡습니다" : "닻을 걷는 중" : !Calm || walker.Pitch > 15 || said > 6 && (!Hint.Told("anchor") ? angler.LineOut : !angler.Engaged) ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";

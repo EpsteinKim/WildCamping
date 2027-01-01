@@ -3,7 +3,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-/// `aboard` (fly rod), `aboard2` (float rod): a fish of 1 kg (1.6 kg on the float rod) already tired, hooked from the boat on open water at a clear noon and wound in:
+/// `aboard` (fly rod), `aboardfloat` (float rod; a name ending in 2 would go on from the save of the one before): a fish of 1 kg (1.6 kg on the float rod) already tired, hooked from the boat on open water at a clear noon and wound in:
 /// drawn to the side, taken with both hands, looked at and let go. A picture every 0.2 s from the landing on, aboard-<way>-<00..>.jpg, and when it was in the hand.
 public static partial class CampLifePlay
 {

@@ -25,7 +25,8 @@ public static partial class HandsCheck
             near.BakeMesh(baked, true);
             return near.transform.TransformPoint(baked.bounds.center);
         }
-        void Aim() => cam.transform.rotation = Quaternion.LookRotation(At() - cam.transform.position);
+        Vector2 off = Vector2.zero; // degrees the picture comes out turned from where the camera is aimed (found by the red ball in the probe)
+        void Aim() => cam.transform.rotation = Quaternion.LookRotation(At() - cam.transform.position) * Quaternion.Euler(-off.y, off.x, 0);
         // Aimed last, right before the picture; where it came out in the view, 0.5 0.5 the middle.
         string InView() { var v = cam.WorldToViewportPoint(At()); return $"view {v.x:0.00} {v.y:0.00}"; }
         bool Centred() { var v = cam.WorldToViewportPoint(At()); return v.z > 0 && v.x is > 0.45f and < 0.55f && v.y is > 0.45f and < 0.55f; }
@@ -56,8 +57,22 @@ public static partial class HandsCheck
         }
         void Free() { typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.None); Step(0.2f); }
 
-        // The probe: one frame, aimed.
-        Sky(12, 0); Pose("붕어", 0.4f, 5, 3, 0.3f); Step(0.3f); Aim(); Seen(); Crop();
+        // The probe: one frame, aimed, with a red ball 4 cm across at the aimed point, over the water where the line goes in, and at the fish's root.
+        Sky(12, 0); Pose("붕어", 0.4f, 5, 3, 0.3f); Step(0.3f);
+        GameObject Ball(Vector3 p, Color c) { var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); Object.DestroyImmediate(b.GetComponent<Collider>()); b.transform.position = p; b.transform.localScale = Vector3.one * 0.04f; var m = new Material(Shader.Find("HDRP/Unlit")); m.SetColor("_UnlitColor", c); b.GetComponent<Renderer>().sharedMaterial = m; return b; }
+        var balls = new[] { Ball(At(), Color.red), Ball(fish.transform.position, Color.blue), Ball(angler.Sim.FishPosition, Color.yellow) };
+        Aim(); Seen(); Crop();
+        Vector2 Red(Texture2D t) { var px = t.GetPixels(); Vector2 sum = Vector2.zero; int n = 0; for (int i = 0; i < px.Length; i++) if (px[i].r > 0.7f && px[i].g < 0.25f && px[i].b < 0.25f) { sum += new Vector2(i % t.width, i / t.width); n++; } return n > 0 ? sum / n : new Vector2(-1, -1); }
+        var red = Red(panels[^1]);
+        if (red.x >= 0)
+        {
+            off = new Vector2((red.x / Wide - 0.5f) * 60 * Wide / High, (red.y / High - 0.5f) * 60);
+            Aim(); Seen(); Crop();
+            Debug.Log($"FLANK probe: the red ball came out at {red} of {Wide} x {High}, so the picture is turned {off} degrees from the aim; again: {Red(panels[^1])}");
+        }
+        Debug.Log($"FLANK probe balls: red aimed {At()}, blue root {fish.transform.position}, yellow sim {angler.Sim.FishPosition}, {InView()}, cam {cam.transform.position} looking {cam.transform.forward}");
+        Shot(At() + Vector3.up * 1.2f + Vector3.back * 0.3f, At(), 40);
+        foreach (var b in balls) Object.DestroyImmediate(b);
         Debug.Log($"FLANK probe noon 3 m 0.3 m deep: {Told()}; sim {angler.Sim.FishPosition}, drawn {fish.transform.position}, bounds {Body(fish).bounds.center} size {Body(fish).bounds.size}, eye {cam.transform.position}, water {Of<float>(angler, "waterAt"):0.00}, bed {Ground(angler.Sim.FishPosition):0.00}, raised {Of<float>(angler, "raised"):0.00}, active {fish.gameObject.activeInHierarchy}");
         // And from a metre over it, looking down: is it drawn at all?
         Near(At(), null, 40); var look = cam.transform.rotation; var from = cam.transform.position;

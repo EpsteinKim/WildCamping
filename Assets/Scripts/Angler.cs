@@ -2149,7 +2149,8 @@ public partial class Angler : MonoBehaviour
     float Raised(Vector3 at)
     {
         float bed = Brook.Bed(new Vector2(at.x, at.z), out float stones) ? stones : ground ? GroundAt(at) : float.NegativeInfinity;
-        return bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + 0.08f, waterAt - 0.03f) - at.y) : Mathf.Max(0, waterAt - 0.03f - at.y);
+        float clear = Brook.Bed(new Vector2(at.x, at.z), out _) ? 0.08f : 0.16f; // the shore's pebbles stand up to a hand over the ground they lie on: at 8 cm the crucian was in them
+        return bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + clear, waterAt - 0.03f) - at.y) : Mathf.Max(0, waterAt - 0.03f - at.y);
     }
 
     /// Where the line goes into the water during a fight; with Cutting, for the sound of it slicing through.

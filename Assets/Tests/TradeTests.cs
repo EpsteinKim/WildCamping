@@ -60,6 +60,25 @@ public class TradeTests
         Stuff.Restore(null);
     }
 
+    /// Bought once and never offered again; worn only by whoever has them; both are kept, and a journey from before them has neither.
+    [Test] public void TheGlassesAreKeptAndSoIsWhetherTheyAreWorn()
+    {
+        Trade.Worn = true;
+        Assert.That(Trade.Worn, Is.False, "not bought yet");
+        Assert.That(DayWith(Ware.Glasses), Is.Not.Null);
+        Assert.That(Trade.Take(Of(Ware.Glasses)), Is.True);
+        Assert.That((Trade.Worn, DayWith(Ware.Glasses, 301)), Is.EqualTo((false, (int?)null)));
+        Trade.Worn = true;
+        var kept = Trade.Kept();
+        Trade.Restore(null);
+        Assert.That((Trade.Have(Ware.Glasses), Trade.Worn), Is.EqualTo((0, false)), "a new journey");
+        Trade.Restore(kept);
+        Assert.That((Trade.Have(Ware.Glasses), Trade.Worn), Is.EqualTo((1, true)));
+        kept.have.RemoveAt(kept.have.Count - 1);
+        Trade.Restore(kept);
+        Assert.That((Trade.Have(Ware.Glasses), Trade.Worn), Is.EqualTo((0, false)), "a list from before them");
+    }
+
     /// What a good gives, sold back as it is or made into the dearest thing it can go into with stuff that costs nothing but a walk, brings no more than it cost.
     [Test] public void NothingIsGainedByGoingRoundInACircle()
     {

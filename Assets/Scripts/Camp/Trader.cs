@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 /// The trader's boat on the camp's shore (Visits says when) and the list on it. The trader sits in the stern, breathes, looks up at whoever comes near and nods at a bargain; no more.
@@ -41,8 +42,17 @@ public class Trader : Chore
 
     void Start()
     {
-        Save.Part("trade", Trade.Kept, kept => { Trade.Restore(kept); begun = false; });
+        Save.Part("trade", Trade.Kept, kept => { Trade.Restore(kept); Glasses.Worn = Trade.Worn; begun = false; });
         Save.Part("favours", Favours.Kept, kept => { Favours.Restore(kept); if (angler) angler.ShowBands(); });
+    }
+
+    /// The glasses, on and off: whatever the hands hold, for a real pair hangs at the neck.
+    void Update()
+    {
+        if (Trade.Have(Ware.Glasses) == 0 || Time.timeScale == 0 || UnityEngine.Cursor.lockState != CursorLockMode.Locked || !Controls.Pressed(Key.G)) return;
+        Glasses.Worn = Trade.Worn = !Trade.Worn;
+        Hint.Done("glasses");
+        if (!angler || !angler.Engaged) Hint.Say(!Trade.Worn ? "편광 안경을 벗었습니다" : Day.IsNight ? "편광 안경을 썼습니다. 밤에는 벗어야 더 잘 보입니다" : "편광 안경을 썼습니다");
     }
 
     public override string Offer(CampSpot spot) => Meant(spot) ? "E  상인의 배에서 물건 바꾸기" : "";
@@ -183,6 +193,9 @@ public class Trader : Chore
             case Ware.Tea: return "찻잎을 챙겼다. 끓인 맹물을 T로 보온병에 담으면 차가 된다";
             case Ware.Salt: return "소금을 챙겼다. 다음에 장대에 거는 생선 셋이 반나절이면 마른다";
             case Ware.Blanket: return "털 담요를 챙겼다. 앉으면 무릎에 덮는다";
+            case Ware.Glasses:
+                Hint.Once("glasses", "G  편광 안경 쓰고 벗기.  낮에 가까운 물속이 더 또렷합니다");
+                return "편광 안경을 챙겼다. 낮에 4~5 m 앞 돌과 물고기가 더 또렷하고, 눈앞은 조금 어둡다.\n먼 물과 시내는 거의 그대로이고, 흐린 날에는 덜하다";
             case Ware.Flies when NewFly is { } fly: angler.Tied.Add(new Vector2(fly.dress.shade, fly.dress.size)); return $"{fly.name}를 상자에 넣었다. {fly.does.Split(". ")[0]}";
             case Ware.Rumour: return Quarry.Read(Angler.Catches, Save.Clock()).LastOrDefault() + " 수첩(N)에 옮겨 적었다";
             default: return good.step != null ? $"{name}{(Closed(name) ? "을" : "를")} 바로 손보았다. {gain}" : $"{name}{(Closed(name) ? "을" : "를")} 챙겼다. {gain}";
@@ -297,8 +310,8 @@ public class Trader : Chore
             foreach (var (one, rank) in Trade.Goods.Where(g => Trade.Aboard(g) && Useful(g)).Select(g => (g, Trade.Rank(g, Bars(g) == null, Angler.Catches))).OrderBy(g => g.Item2))
             {
                 string bars = Bars(one), what = rank == 1 || rank == 0 && Trade.Wanted(one, Angler.Catches) ? "작업대에서 찾는 것" : one.ware == Ware.Flies ? NewFly?.name : one.Does;
-                // What is out of reach and not looked for is a name and a price: ten lines of what each is good for were too much to read.
-                string shown = rank == 2 && one.price > Trade.Tally ? $"{one.price}푼" : $"{one.price}푼{(bars == null ? "" : $" ({bars})")}, {what}";
+                // What is out of reach and not looked for is a name and a price: ten lines of what each is good for were too much to read. But for the glasses, which are saved up for.
+                string shown = rank == 2 && one.price > Trade.Tally && one.ware != Ware.Glasses ? $"{one.price}푼" : $"{one.price}푼{(bars == null ? "" : $" ({bars})")}, {what}";
                 lines.Add(new() { name = one.Name, off = bars != null, gap = rank > last && lines.Count > 0, value = () => shown, choose = () => Open(false, Take(one), page.At) });
                 last = rank;
             }

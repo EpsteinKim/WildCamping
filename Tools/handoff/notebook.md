@@ -316,3 +316,13 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 그림: `WalkCheck.GlassBox`(만들기, 배 옆으로), `WalkCheck.GlassBeds`(바닥, 공책, 작업대). 메모리 때문에 둘로 나눔. 시험 `BedsTests`, `LadderTests`.
 - 서 있는 죽은 나무의 밑동이 까맣던 것은 물이 아니라 모형의 꼭짓점 색(산 전나무의 흔들림 무게, 밑동 0) 때문이었다. `Twigs.hlsl` 끝에서 줄기는 1로 두고 수면 아래는 반으로 어둡게 한다. 모형을 다시 만들지 않았다.
 - 빌드 단계 `peer peer2`(`Camp/PeerPlay.cs`): 키로 물풀, 패드로 턱, 둘째 걸음으로 8 m, 들여다보기 전과 동안의 프레임, 공책, 이어 열기.
+
+## 수심추 (2027-01-01, 20~30일째)
+- `Boat/Sounding.cs`: 배 발치의 추를 내려다보고 E. 내리기, 바닥(한 번 들었다 다시 대 봄), 두 손으로 번갈아 걷기, 밑을 눈앞에 돌려 보기까지 저절로 가고, 내리는 동안 E로 그만둔다. 추와 줄, 눈표, 묻은 것 모두 코드로 만든다. 줄은 `Draw`의 네 점(추, 아래 손이나 뱃전, 위 손, 사리).
+- 첫 줄은 10 m에 천 눈표(다섯째마다 빨강), 밤에는 등불이 있어야 한다. 둘째 줄은 20 m에 가죽 눈표, 밤에도 된다(`Beds.Reach`).
+- 묻는 것(`Sounding.At`)은 `Ground.hlsl`의 앙금 식을 간추린 것이라 그림의 얼룩과 자리까지 맞지는 않는다. 4 m보다 깊으면 거의 늘 앙금.
+- 적는 곳은 창경과 같은 `Beds`: `foot`이 null이 아니면 잰 곳, `bed`가 ""이면 창경으로는 안 본 곳, `over`는 줄이 모자란 곳("10+").
+- 공책의 선: `Fishing/DepthLines.cs`(잰 곳과 물가를 삼각형으로 이음, 45 m보다 먼 사이는 잇지 않음), `WaterPage.Soundings`. 전에 거저 그려 주던 5 m, 9 m 선은 뺐다. 되돌리려면 `WaterPage.Survey`의 `(-5f, 0f, 0f)`를 `(-5f, 0.7f, 3.2f), (-9f, 0.7f, 3.2f)`로.
+- 재료: 상인의 납 한 덩이(12푼, `Ware.Lead`, `Food.Lead`). `LadderTests`의 보통 걸음으로 21일째와 24일째.
+- 근거: 작은 배의 추 1.4~3.6 kg, 여섯이나 여덟 모, 위가 좁음, 밑의 홈 깊이 2.5~4 cm, 쇠기름이나 밀랍, 천과 가죽 눈표(navyandmarine.org, yachtingmonthly.com). 홈의 너비, 1 m마다의 눈표, 우리 민물에서 쓴 일은 짐작이다. 사진은 직접 보지 못하고 쪽의 글과 치수만 보았다.
+- 그림: `WalkCheck.LeadHands`, `WalkCheck.LeadPage`. 빌드 단계 `plumb plumb2`(`Camp/SoundingPlay.cs`).

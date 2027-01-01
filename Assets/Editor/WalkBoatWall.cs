@@ -521,6 +521,69 @@ public static partial class WalkCheck
         ByPad(false); Hint.Over(); Glasses.Worn = false; Trade.Restore(null); Save.Clock = was; Close();
     }
 
+    /// The sounding lead (Sounding): before the feet, let down and hauled up every 0.3 s, its foot before the eyes over silt, grit, weed and a rock; the notebook's drawing after a grid of soundings (LeadPage).
+    public static void LeadHands() => Lead(false);
+    public static void LeadPage() => Lead(true);
+    static void Lead(bool page)
+    {
+        Ready(12, 2); (W, H) = (1280, 720);
+        const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour;
+        var weeds = Object.FindAnyObjectByType<Shallows>(); weeds.Sow();
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += (_, c) => { if (c == cam && weeds) weeds.Draw(c); };
+        life = Object.FindAnyObjectByType<Wildlife>(); hours = 34; life.Begin();
+        rower = player.GetComponent<Rower>();
+        var (boat, pouch, sounding) = (rower.boat, player.GetComponent<Pouch>(), player.GetComponent<Sounding>());
+        Call(boat, "Bind"); Call(pouch, "Awake"); pouch.Begin(camper);
+        typeof(Camper).GetField("chores", any).SetValue(camper, player.GetComponents<Chore>());
+        void Is(bool ok, string what) => Debug.Log($"WALK {(ok ? "ok" : "WRONG")} {what}");
+        Gear.Made(Gear.Thing.Plumb);
+        float Deep(Vector2 p) => -(ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y);
+        if (page)
+        {
+            // As one would from a boat: a zigzag over the water before the camp, and a few off the island.
+            int n = 0;
+            foreach (var mid in new[] { new Vector2(990, 40), new Vector2(985, 170) })
+                for (int i = 0; i < 24; i++)
+                {
+                    var p = mid + new Vector2(i % 4 * 15 - 24 + i / 4 % 2 * 6, i / 4 * 15 - 36);
+                    if (Deep(p) < 0.8f) continue;
+                    string foot = (string)typeof(Sounding).GetMethod("At", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { new Vector3(p.x, 0, p.y), Deep(p) });
+                    Beds.Sound(p.x, p.y, Deep(p), Deep(p) > 10 ? "" : foot, 10, 30 + n++);
+                }
+            Debug.Log($"WALK eight sounded {Beds.Sounded}: {string.Join(" ", Beds.All.Select(b => $"{b.x:0},{b.z:0} {Beds.Figure(b)} {b.foot}"))}");
+            var map = Object.FindAnyObjectByType<SketchMap>();
+            for (int x = 800; x < 1200; x += 20) for (int z = -100; z < 320; z += 20) map.Chart.See(x, z, 30, new());
+            var book = player.GetComponent<Notebook>();
+            foreach (int k in new[] { 0, 2, 3 }) NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.PlacesAt + k }), $"{folder}/page-{k}.jpg");
+            return;
+        }
+        var at = boat.transform.position;
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16); Play(1);
+        void To(Vector2 p) { for (int i = 0; i < 2; i++) { boat.Sim.Put(new Vector3(p.x, 0, p.y) + boat.transform.right * 0.84f, boat.Sim.Yaw); Play(0.2f); } }
+        Vector2 Haunt(Shallows.Holds kind) { var h = weeds.haunts.First(h => h.kind == kind && Deep((h.from + h.to) / 2) > 1.5f); return (h.from + h.to) / 2; }
+        var w = weeds.stands.Where(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y < -1.5f).Select(s => new Vector2(s.at.x, s.at.z)).ToArray();
+        To(new(963, 107)); Play(1); if (rower.Busy) rower.Use(null); Play(4);
+        int shot = 0;
+        foreach (var (name, p) in new (string, Vector2)[] { ("silt", new(963, 107)), ("weed", w[w.Length / 2]), ("rock", Haunt(Shallows.Holds.Stones)), ("grit", new(1002, 25)), ("deep", new(930, 60)), ("night", new(930, 60)) })
+        {
+            bool night = name == "night";
+            if (night) { Gear.Made(Gear.Thing.Plumb); Object.FindAnyObjectByType<Day>().Show(47.5f); }
+            To(p); angler.Reel = true; Play(3); Until(() => rower.Loose, 20); angler.Reel = false;
+            Look(boat.transform.TransformPoint(0.05f, 0.02f, 0.34f)); Is(Until(() => sounding.Over(), 15), $"offered over {name}, {Deep(p):0.0} m");
+            if (shot++ == 0) Shot("lies");
+            sounding.Use(null);
+            int showed = 0;
+            for (int i = 0; sounding.Busy && i < 130; i++)
+            {
+                Play(0.3f);
+                bool show = typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Show" && (float)typeof(Sounding).GetField("t", any).GetValue(sounding) > 1.9f && showed++ == 0;
+                if (shot == 1 && i % 3 == 0 || night && i is 8 or 14 or 20 && i < 21 && night || show) Shot($"{name}-{i:00}");
+            }
+            Debug.Log($"WALK eight {name}: {Beds.Sounded} noted, {Beds.All.LastOrDefault()?.foot} {Beds.All.LastOrDefault()?.deep:0.0} over {Beds.All.LastOrDefault()?.over}; {told}");
+        }
+    }
+
     /// The box with the glass bottom (Peering): made by both hands, in the boat, on its way over the side every 0.3 s, then the bed through it over weed, wood, a great rock, a lip and the deep, before and after it is blacked; the page. In two runs, for the memory: Tools/unity.sh WalkCheck.GlassBox "WALKED", and WalkCheck.GlassBeds
     public static void GlassBox() => Box(false);
     public static void GlassBeds() => Box(true);

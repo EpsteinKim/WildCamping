@@ -34,6 +34,15 @@ public class BoatSounds : MonoBehaviour
         }
     }
 
+    /// The small sounding lead (Sounding): in with a plop, out dripping; and its touch on the bed, felt in the line more than heard.
+    public static void Lead(bool down, Vector3 at)
+    {
+        if (!now) return;
+        if (down) { Voices.Play(now.plunges, at, 0.3f, 2, 1.6f, 0.06f); Voices.Play(now.ropeOut, at + Vector3.up * 0.5f, 0.4f, 1.2f, 1.3f, 0.05f); }
+        else Voices.Play(now.drips, at, 0.5f, 1.6f, 1, 0.2f);
+    }
+    public static void Knock(Vector3 bed) { if (now) Voices.Play(now.bottoms, new Vector3(bed.x, 0, bed.z), 0.3f, 2, 1.5f, 0.08f); }
+
     static System.Collections.IEnumerator After(float seconds, System.Action then) { yield return new WaitForSeconds(seconds); then(); }
 
     AudioSource hull;

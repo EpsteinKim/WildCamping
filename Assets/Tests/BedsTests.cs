@@ -20,4 +20,33 @@ public class BedsTests
         Assert.That(Beds.All.Count, Is.EqualTo(1), "a file anyone can edit");
         Beds.Restore(null);
     }
+
+    [Test]
+    public void TheLeadIsNotedAndALongerLineFindsTheBedThatAShortOneMissed()
+    {
+        Beds.Restore(null);
+        Assert.That(Beds.Sound(0, 0, 12.3f, "", 10, 1));
+        Assert.That((Beds.All[0].over, Beds.Figure(Beds.All[0])), Is.EqualTo((true, "10+")));
+        Assert.That(Beds.Sound(1, 0, 12.3f, "", 10, 2), Is.False, "the same line, the same place");
+        Assert.That(Beds.Sound(1, 0, 12.3f, Beds.Silt, 20, 3));
+        Assert.That((Beds.All.Count, Beds.All[0].over, Beds.Figure(Beds.All[0])), Is.EqualTo((1, false, "12.5")));
+        Assert.That(Beds.Line(Beds.All), Is.Null, "nothing was seen through the box");
+        Assert.That(Beds.Plumbed(Beds.All, false), Is.EqualTo("수심추로 한 군데를 쟀다. 가장 깊은 데는 12.5 m쯤이다. 추에는 주로 앙금이 묻었다. 세 군데를 재면 깊이를 선으로 잇는다."));
+        Assert.That(Beds.Note(0, 0, 12, "자갈 바닥", null, 0, 4), "then looked at too");
+        Assert.That(Beds.Sounded, Is.EqualTo(1));
+        Beds.Restore(null);
+    }
+
+    [Test]
+    public void DepthLinesLieWhereTheDepthIsAndNowhereUnsounded()
+    {
+        // A slope: a metre down for every five outwards, sounded unevenly.
+        var at = new List<(UnityEngine.Vector2, float)>();
+        for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) { float x = i * 10 + j % 2 * 3, y = j * 10; at.Add((new(x, y), x / 5)); }
+        var lines = DepthLines.Between(at, 20, 2);
+        Assert.That(lines.Count, Is.GreaterThan(20));
+        foreach (var (a, b, deep) in lines) foreach (var p in new[] { a, b }) Assert.That(p.x / 5, Is.EqualTo(deep).Within(0.01f));
+        Assert.That(DepthLines.Between(at, 5, 2), Is.Empty, "too far apart");
+        Assert.That(DepthLines.Between(at.GetRange(0, 2), 50, 2), Is.Empty);
+    }
 }

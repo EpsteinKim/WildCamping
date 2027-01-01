@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// What the trader's boat has aboard. Saves hold the numbers: new ones only at the end.
-public enum Ware { Yarn, Tea, Salt, Flies, Rumour, Cloth, Floats, Leather, Blanket, Mantle, Handle, Tar, Brass, Nails, Cord, Sheet, Wick, Glass, Keel, Cradle, Bowlamp, Glasses, Pane } // Tar to Glass, and Pane, are parts: kept until something is made of them (Trade.Have, Spend)
+public enum Ware { Yarn, Tea, Salt, Flies, Rumour, Cloth, Floats, Leather, Blanket, Mantle, Handle, Tar, Brass, Nails, Cord, Sheet, Wick, Glass, Keel, Cradle, Bowlamp, Glasses, Pane, Lead } // Tar to Glass, and Pane and Lead, are parts: kept until something is made of them (Trade.Have, Spend)
 /// What the traveller can hand over. Saves hold the numbers.
 public enum Barter { Fish, Dried, Lure, Fly, Feather, Hair, Smoked }
 
@@ -36,6 +36,7 @@ public static class Trade
         new(Ware.Wick, "등불 심지", 8, 1, "등불을 손볼 때 쓴다", 1),
         new(Ware.Glass, "등불 유리", 11, 1, "등불을 손볼 때 쓴다", 1),
         new(Ware.Pane, "판유리 한 장", 11, 1, "창경 바닥에 댄다", 1), // flat: the lantern's glass is a curved chimney
+        new(Ware.Lead, "납 한 덩이", 12, 1, "녹여서 수심추를 붓는다", 1),
         new(Ware.Sheet, "돛천 한 폭", 11, 1, "질긴 천이 드는 데 쓴다", 1),
         new(Ware.Brass, "놋쇠 붙이", 12, 1, "릴과 낚싯대를 손볼 때 쓴다", 1),
         new(Ware.Tar, "타르 한 통", 12, 1, "배 바닥을 손볼 때 쓴다", 1),

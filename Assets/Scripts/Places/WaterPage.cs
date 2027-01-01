@@ -27,6 +27,7 @@ public static class WaterPage
         public Func<Vector2, float> height;
         public readonly List<Stroke> strokes = new();
         public readonly List<Name> names = new();
+        public readonly List<Vector2> shore = new(); // m, every few steps along it: depth 0 in the lines drawn from soundings
         float Scale => Wide / metres;
         public Vector2 On(Vector2 p) => new((p.x - centre.x) * Scale + Wide / 2, (centre.y - p.y) * Scale + High / 2);
         public Vector2 Back(Vector2 p) => new((p.x - Wide / 2) / Scale + centre.x, centre.y - (p.y - High / 2) / Scale);
@@ -101,6 +102,8 @@ public static class WaterPage
         // What was seen through the box: how deep it was there, and a fish left hollow for one only seen.
         var looked = Beds.All.Where(l => sheet.Holds(new Vector2(l.x, l.z))).ToList();
         LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c => { foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); if (l.kind != null) Swims(c.painter2D, at, l.hours, 0.5f, fish * 1.1f, false); else Pen(c.painter2D, new[] { new[] { at - new Vector2(5, 5), at + new Vector2(5, 5) }, new[] { at - new Vector2(5, -5), at + new Vector2(5, -5) } }, 0.9f, 3.5f); } };
+        var contour = Soundings(sheet, looked);
+        LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c => Pen(c.painter2D, contour, 0.85f, 3);
         var taken = marks.Select(m => new Rect(m.x - fish / 2, m.y - fish / 3, fish, fish * 0.66f)).ToList();
         // A word stands on the side of its thing where it covers least: never another word or a fish.
         void Put(string words, float w, float h, int size, IEnumerable<Vector2> spots)
@@ -125,7 +128,7 @@ public static class WaterPage
             Put(Letter(i), 44, 60, 64, ring.Select(p => p + (p - mid).normalized * 36 - new Vector2(20, 34)));
         }
         foreach (var l in looked) taken.Add(new Rect(sheet.On(new Vector2(l.x, l.z)) - new Vector2(fish / 2, fish / 3), new Vector2(fish, fish * 0.66f)));
-        foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); string deep = Beds.Deep(l.deep).Replace(" m", ""); float w = LastPage.Long(deep, 44) * 0.9f; Put(deep, w, 44, 44, new Vector2[] { new(-w / 2, 16), new(-w / 2, -60), new(l.kind != null ? fish * 0.7f : 26, -22), new(-w - (l.kind != null ? fish * 0.7f : 26), -22) }.Select(o => at + o)); }
+        foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); string deep = Beds.Figure(l); float w = LastPage.Long(deep, 44) * 0.9f; Put(deep, w, 44, 44, new Vector2[] { new(-w / 2, 16), new(-w / 2, -60), new(l.kind != null ? fish * 0.7f : 26, -22), new(-w - (l.kind != null ? fish * 0.7f : 26), -22) }.Select(o => at + o)); }
         foreach (var name in sheet.names)
         {
             float w = LastPage.Long(name.words, NameSize) * 0.85f;
@@ -141,6 +144,7 @@ public static class WaterPage
         Say(Beats.Line(reach, all) + more, LineSize);
         for (int i = 0; i < groups.Count; i++) Say(Spots.Line(groups[i]), LineSize, Letter(i));
         if (Beds.Line(looked) is { } seen) Say(seen, 56);
+        if (Beds.Plumbed(looked, contour.Count > 0) is { } sounded) Say(sounded, 56);
         var own = all.Where(c => Beats.Of(c) == reach.name).ToList();
         int old = own.Count(c => !Spots.Noted(c)), off2 = own.Count(c => Spots.Noted(c) && !here.Contains(c));
         if (here.Count == 0) Say("여기서 낚으면 문 자리마다 물고기를 하나씩 그려 넣는다.", 56);
@@ -148,6 +152,14 @@ public static class WaterPage
         if (off2 > 0) Say($"{Diary.Many(off2)}는 이 그림 밖에서 물었다.", 54);
         Tale();
         Write(Top + High + 64);
+    }
+
+    /// The traveller's own depth lines, from three soundings on, between them, the beds seen and the shore; only over water. The one of two metres stands there already.
+    static List<Vector2[]> Soundings(Sheet sheet, List<Beds.Look> looked)
+    {
+        if (looked.Count(l => l.foot != null) < 3) return new();
+        var points = looked.Select(l => (new Vector2(l.x, l.z), l.deep)).Concat(sheet.shore.Select(p => (p, 0f))).ToList();
+        return DepthLines.Between(points, 45, Beds.Step).Where(s => s.deep > 2 && sheet.height((s.a + s.b) / 2) < 0).Select(s => new[] { sheet.On(s.a), sheet.On(s.b) }).ToList();
     }
 
     static string Letter(int i) => i == 0 ? "ㄱ" : "ㄴ";
@@ -237,12 +249,12 @@ public static class WaterPage
             if (!named.TryGetValue(words, out var was) || (at - mid).sqrMagnitude < (was - mid).sqrMagnitude) named[words] = at;
         }
 
-        // The lake: its shore, and the lines where it is two, five and nine metres deep.
+        // The lake: its shore, and the line where it is two metres deep, as the eye tells it from the bank. Deeper ones are the traveller's own (Soundings).
         const int Nx = 86, Ny = 72;
         var h = new float[Nx + 1, Ny + 1];
         Vector2 Knot(float i, float j) => new(i * Wide / Nx, j * High / Ny);
         for (int i = 0; i <= Nx; i++) for (int j = 0; j <= Ny; j++) h[i, j] = Height(s.Back(Knot(i, j)));
-        foreach (var (level, strong, thick) in new[] { (0f, 1f, 5f), (-2f, 0.7f, 3.2f), (-5f, 0.7f, 3.2f), (-9f, 0.7f, 3.2f) })
+        foreach (var (level, strong, thick) in new[] { (0f, 1f, 5f), (-2f, 0.7f, 3.2f), (-5f, 0f, 0f) })
             for (int i = 0; i < Nx; i++)
                 for (int j = 0; j < Ny; j++)
                 {
@@ -252,10 +264,11 @@ public static class WaterPage
                     for (int k = 0; k + 1 < cut.Count; k += 2)
                     {
                         var up = new Vector2(h[i + 1, j] - h[i, j], h[i, j + 1] - h[i, j]).normalized;
-                        if (level < 0) { if ((i + j) % 4 != 3) s.Add(strong, thick, cut[k], cut[k + 1]); if (level == -5) Call(Deep, cut[k] - up * 70); continue; }
+                        if (level < 0) { if (strong > 0 && (i + j) % 4 != 3) s.Add(strong, thick, cut[k], cut[k + 1]); if (level == -5) Call(Deep, cut[k] - up * 70); continue; }
                         var p = s.Back((cut[k] + cut[k + 1]) / 2);
                         if (!float.IsNaN(Brook.Level(new Vector3(p.x, 0.1f, p.y)))) continue; // where the brook runs in there is no shore across it
                         s.Add(strong, thick, cut[k], cut[k + 1]);
+                        if (!s.shore.Exists(q => (q - p).sqrMagnitude < 36)) s.shore.Add(p);
                         s.Add(0.45f, 2.5f, cut[k] + up * 7, cut[k] + up * Mathf.Lerp(12, 26, Pencil.Roll(i * 97 + j, 1))); // the bank, in strokes that run up it
                     }
                 }

@@ -665,7 +665,10 @@ public partial class Angler : MonoBehaviour
         // Over to the left beyond 12 degrees right, back under 4, and at least 2 s on a side unless the fish goes beyond 30: one wandering about
         // the limit sent it to and fro. Later, at 20 and 10, the upright rod read as a stick with the fish 13 to 16 degrees right (seen 159 to 171
         // deg, 04-rods-poseab); what went wrong at 12 was the hands, 16 of their 40 cm over, now tied to the rod (sideRight).
-        if (Sim.Fish == FishState.Hooked && FloatAheadRight)
+        // The line nearly all in, the angler holds the rod still over the water and waits for the fish to tire: going on after every swing of it from side to side, the rod whipped a small one through the air for 4 s.
+        brief = Way != Tackle.Fly && Sim.Fish == FishState.Hooked && Sim.LineLength < (brief ? 2.5f : 1.5f);
+        if (brief) lastSide = -1; // on the right: over on the left it read as a stick with the fish hidden behind it
+        else if (Sim.Fish == FishState.Hooked && FloatAheadRight)
         {
             float want = PoseB || azNow > 12 ? 1 : azNow < 4 ? -1 : lastSide;
             if (want != lastSide && (clock - sidedAt > 2 || Mathf.Abs(azNow) > 30)) (lastSide, sidedAt) = (want, clock);
@@ -680,8 +683,8 @@ public partial class Angler : MonoBehaviour
         // pull, which does not bend the tip back into the view; never further over than the view holds.
         // A fish off to a side gets the whole 55 degrees: with less the rod stood upright in the middle of the view and the bend toward the
         // line, off to the side, was small (right-float-eye, right-lure-eye).
-        float fishAz = settles && Mathf.Abs(azNow) < 27 ? lastSide * 27 : azNow; // ahead, it stands as for a fish 27 degrees off, the side it chose
-        pulled = Mathf.MoveTowards(pulled, Sim.Fish == FishState.Hooked ? Mathf.Clamp01((Sim.Tension - 1.5f) / 3.5f) : 0, dt / 0.6f);
+        float fishAz = settles && (brief || Mathf.Abs(azNow) < 27) ? lastSide * 27 : azNow; // ahead, it stands as for a fish 27 degrees off, the side it chose
+        if (!brief) pulled = Mathf.MoveTowards(pulled, Sim.Fish == FishState.Hooked ? Mathf.Clamp01((Sim.Tension - 1.5f) / 3.5f) : 0, dt / 0.6f);
         // The float rod with the fish to a side stands nearly upright on the far side of the fish, its arch over the sky opening towards it,
         // the best bow from the eye (over-float-eye-b, fish to the left, rod upright on the right). With the fish to the right the same pose
         // mirrored: the hand over to the left, so that the rod turned 28 degrees left stands upright there as it does on the right. Led across to the left instead, the rod lay along the view.
@@ -689,7 +692,7 @@ public partial class Angler : MonoBehaviour
         // over on the left, none while it stands upright on the right.
         sideRight = FloatAheadRight ? Mathf.SmoothStep(0, 1, Mathf.Clamp01(-leanSide)) : Mathf.MoveTowards(sideRight, Mathf.Clamp01(fishAz / 30), dt / (settles ? settling : 0.8f));
         sideOn = Mathf.MoveTowards(sideOn, Way == Tackle.Float ? Mathf.Clamp01(Mathf.Abs(fishAz) / 30) : 0, dt / (settles ? settling : 0.8f));
-        acrossTo = Mathf.MoveTowards(acrossTo, !float.IsNaN(YawTest) ? YawTest : Mathf.Lerp(Mathf.Clamp(fishAz + leanSide * (Way == Tackle.Float ? FloatAway : 55) * Mathf.Lerp(Way == Tackle.Float ? FloatAcross : FightAcross, 1, Mathf.Abs(fishAz) / 30) * Mathf.Lerp(0.65f, 1, Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -FloatLeft : -55, Way == Tackle.Float ? 34 : 40), 0, 0) + (Way == Tackle.Fly ? 0 : RightTurn * Mathf.Clamp01(leanSide)), 90 * dt);
+        acrossTo = Mathf.MoveTowards(acrossTo, !float.IsNaN(YawTest) ? YawTest : Mathf.Lerp(Mathf.Clamp(fishAz + leanSide * (Way == Tackle.Float ? FloatAway : 55) * Mathf.Lerp(Way == Tackle.Float ? FloatAcross : FightAcross, 1, Mathf.Abs(fishAz) / 30) * Mathf.Lerp(0.65f, 1, brief ? 0 : Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -FloatLeft : -55, Way == Tackle.Float ? 34 : 40), 0, 0) + (Way == Tackle.Fly ? 0 : RightTurn * Mathf.Clamp01(leanSide)), 90 * dt);
         // A fish close in under the rod: the angler lowers it to the side, so that butt and line never close to less than some 60 degrees, as
         // one does to save the rod. Held high over a fish at the feet, the fly rod folded into a hairpin (bend2-fly-eye).
         float opens = 180;
@@ -702,7 +705,7 @@ public partial class Angler : MonoBehaviour
         // The float rod, 3.6 m, half as far and slower: lowered 50 degrees and turned 40 in 0.3 s it went down out of the picture with only the
         // cork across it, and jerked over its tip flipped back in a kink (RodBendFloatNear).
         var nearBy = Sim.HookPosition - eye.position; nearBy.y = 0;
-        closing = Mathf.MoveTowards(closing, nearBy.sqrMagnitude < 36 ? Mathf.Clamp01((85 - opens) / 25) : 0, dt / NearTime); // only for a fish within 6 m: further out the fly rod held up against a run closes to 60 as it should
+        closing = Mathf.MoveTowards(closing, nearBy.sqrMagnitude < 36 ? Mathf.Max(brief ? closing : 0, Mathf.Clamp01((85 - opens) / 25)) : 0, dt / NearTime); // only for a fish within 6 m: further out the fly rod held up against a run closes to 60 as it should
         retake = Mathf.MoveTowards(retake, 0, dt / 1.3f);
         Sim.Calm = Kneeling ? 1 : retake;
         hanging = Mathf.MoveTowards(hanging, Sim.Fish == FishState.Landed && lift > 0 && !InHand && !netted && !ashore && !fromNet ? 1 : 0, dt / (InHand ? 1.1f : 0.35f)); // the fish in the hand, the rod sinks at ease: in a third of a second it fell
@@ -728,7 +731,7 @@ public partial class Angler : MonoBehaviour
         // While the spoon sinks on an open bail the rod points at it, tip low, the eye on the line: held off across the body as for winding,
         // the slack fell from the tip and ran back out to the spoon across the blank in a V (Logs/tackle-edit/04-rods-rest).
         sinking = Mathf.MoveTowards(sinking, working && Sim.Spooling ? 1 : 0, dt / 0.4f);
-        lowered2 = Mathf.MoveTowards(lowered2, strikes > 0.5f ? 0 : Mathf.Clamp01(running / 0.3f), dt / (running > 0.15f ? 0.6f : 1.5f));
+        lowered2 = Mathf.MoveTowards(lowered2, strikes > 0.5f || brief ? 0 : Mathf.Clamp01(running / 0.3f), dt / (running > 0.15f ? 0.6f : 1.5f));
         // Pumping the spinning rod against a fish that holds: off the handle the rod comes up slowly, 1.5 s to the top, as far as the pull asks;
         // winding it goes down again, never faster than the reel takes the line in that its tip gives (or the line falls slack). None in a run,
         // none within 6 m, where the rod is lowered to the side (closing).
@@ -1474,6 +1477,7 @@ public partial class Angler : MonoBehaviour
     /// tip off the left rim (x 0.06, was -0.02).
     public static bool LeadCrossing = true; // probes compare without it
     float crossing, fishWasX; // the fish's way across the view, m/s, smoothed, and where it was last frame
+    bool brief; // a fish on and the line wound in to 1.5 m, until 2.5 m are out again
     float lastSide = 1; // -1 left, 1 right: where the fish last went out of the middle
     float sideRight, sideOn, sidedAt = -99; // 0 to 1, smoothed: the float rod's fish off to the right, and off to either side
     float pulled; // 0 to 1, smoothed: the pull of the fish, from 1.5 to 5 N; the butt goes up with it, a light fish left the tip above the view

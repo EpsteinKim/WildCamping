@@ -34,9 +34,9 @@ Shader "WildCamping/Fall"
 
             TEXTURE2D(_StreamNoise); SAMPLER(sampler_StreamNoise);
             TEXTURE2D(_FallWater); SAMPLER(sampler_FallWater); // made by Tools/make_fall_texture.py. xy: slope, z: share of the picture that holds less water, w: drops
-            #ifndef SHEETS
-            float _Kind;
-            #endif
+            CBUFFER_START(UnityPerMaterial) // the material's own values, where the SRP Batcher looks for them
+            float _Kind; // the sheets have it as 0 by a define below, after this
+            CBUFFER_END
             float4 _Brook;                          // x: how much water comes down, y: seconds
             float4 _FallFoot, _FallRight, _FallFace; // the wall's foot on the pool's level (w: height of the fall); right (w: how far below the lip most of it strikes a step); out from the wall (w: how far out the water lands)
             float4 _FallSun, _FallWay, _FallShade;  // light of sun or moon on white (w: 1 the sun, 0 the moon); the way to it; how much of it reaches lip, middle and foot

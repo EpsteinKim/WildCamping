@@ -23,9 +23,11 @@ Shader "WildCamping/Smoke"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
             #include "Assets/Shaders/Fire.hlsl"
 
+            CBUFFER_START(UnityPerMaterial) // the material's own values, where the SRP Batcher looks for them
             float _Spark;
             float _Steady;    // 1: smoke of its own that the camp fire's state does not reach (the smoker, Drying.Smoker): never the young fire's thread
             float _Wisp;      // 1: the steam and smoke off a roasting fish (FishBend.Wisps): torn threads, never a disc
+            CBUFFER_END
             float4 _SunLight; // radiance of white smoke in the sun
             float4 _SunWay;   // towards the sun
             float4 _Hearth;   // xyz: fire, w: candela

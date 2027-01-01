@@ -233,11 +233,17 @@ public static class Bench
                 var mirror = typeof(Mirror).GetField("drawing", (System.Reflection.BindingFlags)40);
                 var slow = new System.Collections.Generic.List<string>();
                 var timing = new FrameTiming[1];
+                // Draw calls, batches and SetPass calls, as the renderer counts them (0 where the player does not count them).
+                using var setPass = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
+                using var drawCalls = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+                using var batches = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Batches Count");
+                double passes = 0, calls = 0, batched = 0;
                 for (int i = 0; i < ms.Length; i++)
                 {
                     if (timings) FrameTimingManager.CaptureFrameTimings();
                     yield return null;
                     ms[i] = Time.unscaledDeltaTime * 1000;
+                    (passes, calls, batched) = (passes + setPass.LastValue, calls + drawCalls.LastValue, batched + batches.LastValue);
                     if (timings && FrameTimingManager.GetLatestTimings(1, timing) > 0) (gpu[i], cpu[i], draw[i]) = (timing[0].gpuFrameTime, timing[0].cpuMainThreadFrameTime, timing[0].cpuRenderThreadFrameTime);
                     long now = System.GC.GetTotalMemory(false);
                     made += System.Math.Max(0, now - held); // what a collection takes away is not counted
@@ -253,6 +259,7 @@ public static class Bench
                 System.Array.Sort(draw);
                 report.WriteLine($"{name,-9} {1000 / ms.Average(),6:0} fps  avg {ms.Average(),5:0.0} ms  p95 {ms[380],5:0.0} ms  gpu {gpu.Average(),5:0.0} ms, middle {gpu[200]:0.0}, p95 {gpu[380]:0.0}  cpu {cpu[200]:0.0}, p95 {cpu[380]:0.0}  render thread {draw[200]:0.0}  garbage {made / 400 / 1024.0:0.0} KB a frame, {swept} collections  | {run} | gpu {frames}");
                 File.WriteAllText(Path.Combine(folder, "now.txt"), "");
+                report.WriteLine($"{name,-9} setpass {passes / ms.Length:0}  draw calls {calls / ms.Length:0}  batches {batched / ms.Length:0}");
                 foreach (var one in slow) report.WriteLine($"{name,-9} SLOW {one}");
                 for (int shot = 0; shot < 2; shot++)
                 {

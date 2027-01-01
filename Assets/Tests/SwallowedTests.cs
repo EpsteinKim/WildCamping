@@ -16,4 +16,16 @@ public class SwallowedTests
             Assert.That(Swallowed.Deep(At(i * 0.05)) || Swallowed.Deep(At(h, "fly:1")) || Swallowed.Deep(At(h, "lure")) || Swallowed.Deep(At(h, null)) || Swallowed.Deep(At(h, kg: 0.5f)) || Swallowed.Deep(At(h, kind: Species.Eel)), Is.False);
         }
     }
+
+    [Test]
+    public void FumblingTakesAsLongWhateverTheFrames()
+    {
+        foreach (float dt in new[] { 1 / 144f, 1 / 60f, 1 / 30f, 0.1f })
+            for (float start = 0; start < dt; start += dt / 5)
+            {
+                float at = start, t = start;
+                while (at < 3) { at += Swallowed.Step(at, 2.18f, dt); t += dt; }
+                Assert.That(t - at, Is.EqualTo(Swallowed.Fumbles).Within(0.05f + dt), $"{dt} {start}");
+            }
+    }
 }

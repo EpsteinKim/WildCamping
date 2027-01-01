@@ -38,7 +38,10 @@ public class Hint : MonoBehaviour
     public static event System.Action<string> Shown;
 
     /// Something happened: shown for a few seconds.
-    public static void Say(string text) { Shown?.Invoke(text); Self.note = text; Self.noteAge = 0; Self.enabled = true; }
+    public static void Say(string text) { Shown?.Invoke(text); Self.note = text; (Self.noteAge, Self.low) = (0, false); Self.enabled = true; }
+    /// At the foot of the screen: what is held up before the eye stays free.
+    public static void Under(string text) { Say(text); Self.low = true; }
+    bool low;
 
     /// The news just given comes up only after so many seconds, and nothing else stands there till then: something passes behind the line that is to be seen.
     public static void Later(float seconds) { if (self) self.noteAge = -seconds; }
@@ -169,26 +172,28 @@ public class Hint : MonoBehaviour
     }
 
     /// The middle of the line, as a share of the height. With a page before the eye it stands under it: it lay over the last rows.
-    public static float Line => Journal.Reading ? 0.965f : 0.87f;
+    public static float Line => Journal.Reading ? Foot : 0.87f;
+    const float Foot = 0.965f;
 
     /// Between Ink.Begin and Ink.End.
     public void Draw(float wide, float high)
     {
         if (Page) return;
-        Say_(note, news, Broad);
+        Say_(note, news, Broad, low);
         Say_(offer, key, 0.94f);
         Say_(lesson, taught, Broad);
-        void Say_(string text, float alpha, float most)
+        void Say_(string text, float alpha, float most, bool foot = false)
         {
             if (alpha <= 0 || string.IsNullOrEmpty(text)) return;
             text = Controls.Signs(text);
             float size = high / 38;
             int cut = Ink.LineWide(text, size) > wide * most ? PadMap.Middle(text) : 0;
-            float low = Journal.Reading ? 0 : 0.75f; // under the open page there is room above only
-            if (cut > 0) { Row(text[..cut], low - 1.5f); Row(text[(cut + 1)..], low); } else Row(text, 0);
+            foot |= Journal.Reading;
+            float last = foot ? 0 : 0.75f; // at the foot there is room above only
+            if (cut > 0) { Row(text[..cut], last - 1.5f); Row(text[(cut + 1)..], last); } else Row(text, 0);
             void Row(string words, float down)
             {
-                var at = new Vector2(wide / 2, high * Line + down * size);
+                var at = new Vector2(wide / 2, high * (foot ? Foot : Line) + down * size);
                 Ink.Back(at, Ink.LineWide(words, size), size * 1.6f, alpha * Ink.Behind);
                 Ink.Line(words, at, size, new Color(1, 0.98f, 0.94f, alpha), 0.5f);
             }

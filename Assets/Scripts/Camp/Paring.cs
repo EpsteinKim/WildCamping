@@ -8,6 +8,7 @@ public class Paring : Handwork
     static readonly Quaternion Away = Quaternion.LookRotation(new Vector3(0.3f, 0.72f, 0.62f), Vector3.up); // as in Whittling, in the eye's axes
     static readonly Vector3 Blade = new Vector3(-0.85f, 0.45f, 0.1f).normalized, Work = new(0.005f, -0.02f, 0.49f);
     static readonly Vector3 Edge = new(0, -0.01f, 0.097f); // on the knife
+    static readonly Vector3 Near = new(0, 0.015f, -0.09f); // the end is brought up to the eyes to be split
     const float Hand = 0.242f, Long = 0.335f, Cut = 0.142f, Half = Cut / 2, Soft = 0.006f, Bark = 0.0006f; // m from the end: the left hand, the twig, how far it is cut; a slice; over which it bites; the bark
     const int Strokes = 8, Around = 20, Rings = 110;
     const float Comes_ = 0.5f, Cuts = 0.72f; // s until the knife is there; share of the work before the split
@@ -20,7 +21,8 @@ public class Paring : Handwork
     readonly Vector3[] green, greenOut, at, out_, barkAt;
     readonly int[] barkSides;
     readonly List<int> left = new();
-    readonly float faces, splits; // degrees the twig is rolled so that its first side meets the knife, and so that its flat stands along the blade
+    readonly Vector3 parts; // the blade at the split, in the eye's axes: turned away from the eye as far as the hand still lies beside the wood, so that one sees the gap open
+    readonly float faces, splits, shows; // degrees the twig is rolled so that its first side meets the knife, and so that its flat stands along the blade, and so that it is turned to the eye
     float roll, drawn = -1, parted = -1;
     int gone = -1;
 
@@ -45,7 +47,9 @@ public class Paring : Handwork
         angler.CarvedPart("knife", knife, angler.carvedSkin);
         Bounce.On(root);
         Vector3 along = Away * Vector3.forward, up = Away * Vector3.up;
-        (faces, splits) = (Vector3.SignedAngle(up, Vector3.Cross(Blade, along), along), Vector3.SignedAngle(up, Vector3.ProjectOnPlane(Blade, along), along));
+        parts = Vector3.Slerp(Vector3.ProjectOnPlane(Blade, along).normalized, Vector3.ProjectOnPlane(Vector3.forward, along).normalized, 0.6f);
+        (faces, splits) = (Vector3.SignedAngle(up, Vector3.Cross(Blade, along), along), Vector3.SignedAngle(up, parts, along));
+        shows = Vector3.SignedAngle(up, Vector3.ProjectOnPlane(Vector3.forward, along), along);
         roll = faces;
         grip = new Grip(frame, eye, 0.7f);
         onTwig = HandHold.Pinch(frame, new Vector3(0, 0, -Hand), Vector3.forward, Quaternion.Inverse(Away) * new Vector3(0, 0.3f, -1), Grips.Wood);
@@ -150,7 +154,7 @@ public class Paring : Handwork
         for (int i = 0; i < 5; i++) hand.Bend[i, 0] = Grips.Wood.Bend[i, 0] - (i == 0 ? 5 : 8) * loose;
         onTwig.Elbow = eye.TransformDirection(new Vector3(-0.45f, -0.85f, -0.45f));
         onKnife.Elbow = eye.TransformDirection(new Vector3(0.55f, -0.75f, -0.4f));
-        grip.Hold(dt, Work + Away * Vector3.forward * (slices ? 0.7f * (begins - Half / 2) : 0.01f), Away);
+        grip.Hold(dt, Work + Away * Vector3.forward * (slices ? 0.7f * (begins - Half / 2) : 0.01f) + Near * Ease(0, 0.3f, u), Away);
 
         Vector3 along = frame.forward, across = eye.TransformDirection(Blade), off = Vector3.Cross(across, along).normalized, edge;
         Quaternion turn;
@@ -167,7 +171,7 @@ public class Paring : Handwork
         else
         {
             // Across the end, its edge towards the hand, which is a good way down; rocked a little as the wood gives.
-            var flat = Vector3.ProjectOnPlane(across, along).normalized;
+            var flat = Vector3.ProjectOnPlane(eye.TransformDirection(parts), along).normalized;
             turn = Quaternion.AngleAxis(3 * Mathf.Sin(press * 9) * press * (1 - Ease(0.72f, 0.8f, u)), flat) * Quaternion.LookRotation(flat, along);
             edge = frame.position + along * (0.03f * (1 - Ease(0, 0.3f, u)) - Angler.ForkDeep * press + 0.04f * Ease(0.76f, 0.94f, u));
             leave = Mathf.Max(leave, Ease(0.86f, 1, u));
@@ -186,8 +190,11 @@ public class Paring : Handwork
     public override bool After(float dt, float t)
     {
         if (knife.gameObject.activeSelf) knife.gameObject.SetActive(false);
-        grip.Hold(dt, Work + new Vector3(-0.1f, -0.5f, -0.1f) * Ease(0.25f, 0.7f, t), Away);
+        // First a look at the fork, close by and its flat to the eye.
+        roll += Mathf.DeltaAngle(roll, shows) * (1 - Mathf.Exp(-9 * dt));
+        turned.localRotation = Quaternion.Euler(0, 0, roll);
+        grip.Hold(dt, Work + Near + new Vector3(-0.035f, 0.035f, -0.11f) * Ease(0, 0.4f, t) + new Vector3(-0.1f, -0.5f, 0) * Ease(1.1f, 1.55f, t), Away);
         camper.Held[0] = onTwig;
-        return t < 0.7f;
+        return t < 1.55f;
     }
 }

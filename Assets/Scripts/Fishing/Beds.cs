@@ -71,9 +71,9 @@ public static class Beds
         var most = here.OrderByDescending(l => l.deep).First();
         string foot = here.Where(l => !l.over).GroupBy(l => l.foot).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
         return $"수심추로 {Count(here.Count)} 군데를 쟀다. 가장 깊은 데는 {(most.over ? $"{most.deep:0} m가 넘는다" : Deep(most.deep) + "쯤이다")}." + (foot == null ? "" : $" 추에는 주로 {foot}{(foot == Bare ? "이 났다" : foot == Weed ? "이 걸렸다" : foot == Silt ? "이 묻었다" : "가 묻었다")}.")
-            + (drawn ? " 잰 데를 이어 두 미터마다 선을 그었다. 선이 몰린 데가 턱이다." : here.Count < 3 ? " 세 군데를 재면 깊이를 선으로 잇는다." : "");
+            + (drawn ? " 잰 데를 이어 두 미터마다 선을 그었다. 선이 몰린 데가 턱이고, 옅은 선은 아직 짐작이다." : here.Count < 3 ? " 세 군데를 재면 깊이를 선으로 잇는다." : "");
     }
-    public const float Step = 2; // metres from line to line, as Plumbed says it
+    public const float First = 3, Step = 2; // m: the first line sounded, and from line to line, as Plumbed says it; so the guessed ones of five and nine go on as firm ones
     public const string Silt = "앙금", Grit = "굵은 모래", Weed = "물풀 한 가닥", Bare = "긁힌 자국";
 
     public static void Restore(List<Look> list) => All = list?.Where(l => l != null && float.IsFinite(l.x + l.z + l.deep) && l.bed != null).ToList() ?? new();

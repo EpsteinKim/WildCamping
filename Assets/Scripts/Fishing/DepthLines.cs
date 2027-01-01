@@ -6,15 +6,25 @@ using UnityEngine;
 /// Depth lines as one draws them by hand between sounded places: neighbouring places joined into triangles (Delaunay), and along each side the depth taken to change evenly. Knows nothing of the real bed, only what it is given.
 public static class DepthLines
 {
-    /// Lines of every `step` metres. Nothing between places further apart than `most`: what lies there has not been sounded.
-    public static List<(Vector2 a, Vector2 b, float deep)> Between(List<(Vector2 at, float deep)> points, float most, float step)
+    /// The triangles between the places. None between places further apart than `most`, for what lies there has not been sounded, nor between points of the shore alone.
+    public static List<(Vector2 at, float deep)[]> Sounded(List<(Vector2 at, float deep)> points, float most) => Triangles(points.Select(p => p.at).ToList())
+        .Select(f => new[] { points[f.Item1], points[f.Item2], points[f.Item3] })
+        .Where(t => t.Any(p => p.deep > 0) && Enumerable.Range(0, 3).All(n => (t[n].at - t[(n + 1) % 3].at).magnitude <= most)).ToList();
+
+    public static bool Holds(List<(Vector2 at, float deep)[]> sounded, Vector2 p) => sounded.Exists(t =>
+    {
+        float Side(int n) { var (a, b) = (t[n].at, t[(n + 1) % 3].at); return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+        float u = Side(0), v = Side(1), w = Side(2);
+        return u >= 0 && v >= 0 && w >= 0 || u <= 0 && v <= 0 && w <= 0;
+    });
+
+    /// Lines at `first` metres and every `step` below it.
+    public static List<(Vector2 a, Vector2 b, float deep)> Between(List<(Vector2 at, float deep)[]> sounded, float first, float step)
     {
         var lines = new List<(Vector2, Vector2, float)>();
-        foreach (var (i, j, k) in Triangles(points.Select(p => p.at).ToList()))
+        foreach (var t in sounded)
         {
-            var t = new[] { points[i], points[j], points[k] };
-            if (Enumerable.Range(0, 3).Any(n => (t[n].at - t[(n + 1) % 3].at).magnitude > most)) continue;
-            for (float level = step; level < t.Max(p => p.deep); level += step)
+            for (float level = first; level < t.Max(p => p.deep); level += step)
             {
                 var cut = new List<Vector2>();
                 for (int n = 0; n < 3; n++)

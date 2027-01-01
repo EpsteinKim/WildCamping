@@ -43,10 +43,13 @@ public class BedsTests
         // A slope: a metre down for every five outwards, sounded unevenly.
         var at = new List<(UnityEngine.Vector2, float)>();
         for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) { float x = i * 10 + j % 2 * 3, y = j * 10; at.Add((new(x, y), x / 5)); }
-        var lines = DepthLines.Between(at, 20, 2);
+        var lines = DepthLines.Between(DepthLines.Sounded(at, 20), 1, 2);
         Assert.That(lines.Count, Is.GreaterThan(20));
         foreach (var (a, b, deep) in lines) foreach (var p in new[] { a, b }) Assert.That(p.x / 5, Is.EqualTo(deep).Within(0.01f));
-        Assert.That(DepthLines.Between(at, 5, 2), Is.Empty, "too far apart");
-        Assert.That(DepthLines.Between(at.GetRange(0, 2), 50, 2), Is.Empty);
+        Assert.That(DepthLines.Sounded(at, 5), Is.Empty, "too far apart");
+        Assert.That(DepthLines.Sounded(at.GetRange(0, 2), 50), Is.Empty);
+        // The guess gives way only where it was sounded.
+        Assert.That(DepthLines.Holds(DepthLines.Sounded(at, 20), new(25, 25)), Is.True);
+        Assert.That(DepthLines.Holds(DepthLines.Sounded(at, 20), new(80, 25)), Is.False);
     }
 }

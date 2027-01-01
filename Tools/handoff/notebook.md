@@ -322,7 +322,8 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 첫 줄은 10 m에 천 눈표(다섯째마다 빨강), 밤에는 등불이 있어야 한다. 둘째 줄은 20 m에 가죽 눈표, 밤에도 된다(`Beds.Reach`).
 - 묻는 것(`Sounding.At`)은 `Ground.hlsl`의 앙금 식을 간추린 것이라 그림의 얼룩과 자리까지 맞지는 않는다. 4 m보다 깊으면 거의 늘 앙금.
 - 적는 곳은 창경과 같은 `Beds`: `foot`이 null이 아니면 잰 곳, `bed`가 ""이면 창경으로는 안 본 곳, `over`는 줄이 모자란 곳("10+").
-- 공책의 선: `Fishing/DepthLines.cs`(잰 곳과 물가를 삼각형으로 이음, 45 m보다 먼 사이는 잇지 않음), `WaterPage.Soundings`. 전에 거저 그려 주던 5 m, 9 m 선은 뺐다. 되돌리려면 `WaterPage.Survey`의 `(-5f, 0f, 0f)`를 `(-5f, 0.7f, 3.2f), (-9f, 0.7f, 3.2f)`로.
+- 공책의 선: `Fishing/DepthLines.cs`(잰 곳과 물가를 삼각형으로 이음, 45 m보다 먼 사이는 잇지 않음), `WaterPage.Soundings`. 5 m와 9 m 선은 짐작으로 옅게 끊겨 늘 있고(`Sheet.guess`), 세 군데부터 잰 삼각형 안에서는 사라지고 3, 5, 7, 9 m의 또렷한 선이 대신한다.
 - 재료: 상인의 납 한 덩이(12푼, `Ware.Lead`, `Food.Lead`). `LadderTests`의 보통 걸음으로 21일째와 24일째.
-- 근거: 작은 배의 추 1.4~3.6 kg, 여섯이나 여덟 모, 위가 좁음, 밑의 홈 깊이 2.5~4 cm, 쇠기름이나 밀랍, 천과 가죽 눈표(navyandmarine.org, yachtingmonthly.com). 홈의 너비, 1 m마다의 눈표, 우리 민물에서 쓴 일은 짐작이다. 사진은 직접 보지 못하고 쪽의 글과 치수만 보았다.
+- 생김새는 사진을 보고 만들었다(2027-01-01): 위키미디어 공용의 Portable Antiquities FindID 709532(2.5 kg, 여덟 모, 불거진 밑, 납작한 귀와 둥근 구멍, 돌에 팬 자국)와 마드리드 해군 박물관의 추 둘. 밑의 홈과 눈표 달린 줄이 보이는 사진은 찾지 못해, 그 둘은 글(navyandmarine.org, yachtingmonthly.com)을 따랐다. 홈의 너비, 1 m마다의 눈표, 우리 민물에서 쓴 일은 짐작이다.
+- 닿는 순간은 `Act.Feel`: 손이 조금 들리고 줄이 1.3초 늘어졌다가, 들어 보면 팽팽해지고, 다시 대면 늘어진다(`Draw`의 `Limp`).
 - 그림: `WalkCheck.LeadHands`, `WalkCheck.LeadPage`. 빌드 단계 `plumb plumb2`(`Camp/SoundingPlay.cs`).

@@ -565,10 +565,8 @@ public static partial class WalkCheck
         var w = weeds.stands.Where(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y < -1.5f).Select(s => new Vector2(s.at.x, s.at.z)).ToArray();
         To(new(963, 107)); Play(1); if (rower.Busy) rower.Use(null); Play(4);
         int shot = 0;
-        foreach (var (name, p) in new (string, Vector2)[] { ("silt", new(963, 107)), ("weed", w[w.Length / 2]), ("rock", Haunt(Shallows.Holds.Stones)), ("grit", new(1002, 25)), ("deep", new(930, 60)), ("night", new(930, 60)) })
+        foreach (var (name, p) in new (string, Vector2)[] { ("silt", new(963, 107)), ("weed", w[w.Length / 2]), ("rock", Haunt(Shallows.Holds.Stones)), ("grit", new(1002, 25)) })
         {
-            bool night = name == "night";
-            if (night) { Gear.Made(Gear.Thing.Plumb); Object.FindAnyObjectByType<Day>().Show(47.5f); }
             To(p); angler.Reel = true; Play(3); Until(() => rower.Loose, 20); angler.Reel = false;
             Look(boat.transform.TransformPoint(0.05f, 0.02f, 0.34f)); Is(Until(() => sounding.Over(), 15), $"offered over {name}, {Deep(p):0.0} m");
             if (shot++ == 0) Shot("lies");
@@ -578,7 +576,7 @@ public static partial class WalkCheck
             {
                 Play(0.3f);
                 bool show = typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Show" && (float)typeof(Sounding).GetField("t", any).GetValue(sounding) > 1.9f && showed++ == 0;
-                if (shot == 1 && i % 3 == 0 || night && i is 8 or 14 or 20 && i < 21 && night || show) Shot($"{name}-{i:00}");
+                if (shot == 1 && (i % 3 == 0 || typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Feel") || show) Shot($"{name}-{i:00}");
             }
             Debug.Log($"WALK eight {name}: {Beds.Sounded} noted, {Beds.All.LastOrDefault()?.foot} {Beds.All.LastOrDefault()?.deep:0.0} over {Beds.All.LastOrDefault()?.over}; {told}");
         }

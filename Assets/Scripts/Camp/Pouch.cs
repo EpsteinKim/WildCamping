@@ -250,18 +250,7 @@ public class Pouch : Chore
         if (press.pouch && closing <= 0 && (open || camper.HandsFree))
         {
             if (open) Fold();
-            else
-            {
-                open = true;
-                Opened?.Invoke(true);
-                if (sewn != Gear.Level(Gear.Thing.Cloth) > 0) { sewn = !sewn; (cloth, wide) = (wide, cloth); Lie(); }
-                Loops();
-                Gear.Used(Gear.Thing.Cloth);
-                cloth.gameObject.SetActive(true);
-                cloth.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, -0.75f, 0.25f);
-                held = new Grip(cloth, eye, 0.6f);
-                Lay();
-            }
+            else Unfold();
         }
         if (Busy) camper.Held[0] = onCloth;
         if (closing > 0)
@@ -500,12 +489,38 @@ public class Pouch : Chore
         else whittling.Begin(r.needs[^1]);
     }
 
+    /// In the cloth itself, without what lies in the box.
+    public int Carried(Food food) => things.FindAll(f => f == food).Count;
+    /// Opened with this picked out (Belongings).
+    public void Show(Food food) => Show(things.IndexOf(food));
+    public void ShowFly(int i) => Show(things.Count + i);
+    void Show(int at)
+    {
+        if (at < 0 || at >= All || open || closing > 0 || !camper.HandsFree) return;
+        chosen = at;
+        Unfold();
+    }
+
+    void Unfold()
+    {
+        open = true;
+        Opened?.Invoke(true);
+        if (sewn != Gear.Level(Gear.Thing.Cloth) > 0) { sewn = !sewn; (cloth, wide) = (wide, cloth); Lie(); }
+        Loops();
+        Gear.Used(Gear.Thing.Cloth);
+        cloth.gameObject.SetActive(true);
+        cloth.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, -0.75f, 0.25f);
+        held = new Grip(cloth, eye, 0.6f);
+        Lay();
+    }
+
     void Fold()
     {
         open = false;
         closing = 0.4f;
         held.Again();
         Opened?.Invoke(false);
+        Hint.Once("belongings", "I  가진 것 모두 보기");
     }
 
     /// Laid out from the middle; a full cloth piles up a little.

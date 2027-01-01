@@ -112,7 +112,8 @@ public class Journal : MonoBehaviour
 
     bool Fighting => angler && angler.Engaged;
 
-    bool Free()
+    /// Hands and fish leave time to read; says why when not. What is carried (Belongings) asks it too.
+    public bool Free()
     {
         bool free = !walker.HandsFull && !Fighting && (!TryGetComponent<PhotoCamera>(out var photos) || photos.Free());
         if (!free && !walker.Gazing) Hint.Say(Fighting ? "걸린 물고기를 먼저 챙기거나 놓아주세요" : Crafts.First(camper ? camper.Down : null));

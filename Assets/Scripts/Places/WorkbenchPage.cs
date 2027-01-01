@@ -14,19 +14,7 @@ public static class WorkbenchPage
     public static void Draw(LastPage paper, VisualElement root, Recipes.Board board, Func<Food, int> have)
     {
         var (left, right) = (paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false));
-        paper.Write(left, Side, 50, Broad, "작업대", 76);
-        float x = Side;
-        for (int g = 0; g < Recipes.Groups.Length; g++)
-        {
-            string name = Recipes.Groups[g];
-            bool here = g == (int)board.group;
-            float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 50;
-            var tab = LastPage.Box(left, x, 168, wide + 20, 68);
-            if (!here) tab.style.opacity = 0.85f;
-            paper.Write(tab, 0, 0, wide + 60, name, 50);
-            if (here) LastPage.Box(left, x, 236, wide, 6).style.backgroundColor = Ink;
-            x += wide + 22;
-        }
+        Head(paper, left, "작업대", Recipes.Groups, (int)board.group);
         for (int i = 0; i < board.rows.Count; i++)
         {
             var (r, y) = (board.rows[i], 280 + i * Mathf.Min(108, 800f / Mathf.Max(1, board.rows.Count - 1))); // the last one above the thumb
@@ -34,7 +22,7 @@ public static class WorkbenchPage
             if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.9f : 0.8f;
             if (i == board.at) LastPage.Box(left, Side - 34, y + 12, 11, 62).style.backgroundColor = Ink;
             paper.Write(row, Side, 0, 560, r.name, 68);
-            Steps(row, 650 - Mathf.Max(0, r.most - 4) * 40, 30, r); // more than four grow to the left, clear of the word
+            Steps(row, 650 - Mathf.Max(0, r.most - 4) * 40, 30, r.level, r.most); // more than four grow to the left, clear of the word
             if (r.can) paper.Write(row, 820, 10, 200, "지금", 54);
         }
         if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 90, board.note, 48); // clear of the thumb
@@ -42,7 +30,7 @@ public static class WorkbenchPage
         if (board.Picked is not { } it) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, it.key, 374, 340, it.learnt ? 1 : 0.8f);
         paper.Write(right, Side, 390, 640, it.name, 88);
-        Steps(right, 750, 440, it);
+        Steps(right, 750, 440, it.level, it.most);
         // As large as the paper allows: twice what it was, but for the few things that take four sorts.
         var said = new List<string>();
         void Say(string words) { if (words != "") said.Add(Controls.Words(words)); }
@@ -68,6 +56,54 @@ public static class WorkbenchPage
             if (!it.can && it.hint != "" && it.lacks == null) Say(it.hint + ".");
             does = Workbench.Does(it);
         }
+    }
+
+    /// The title and the names of the parts, the open one underlined.
+    static void Head(LastPage paper, VisualElement left, string title, string[] names, int at)
+    {
+        paper.Write(left, Side, 50, Broad, title, 76);
+        float x = Side;
+        for (int g = 0; g < names.Length; g++)
+        {
+            string name = names[g];
+            bool here = g == at;
+            float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 50;
+            var tab = LastPage.Box(left, x, 168, wide + 20, 68);
+            if (!here) tab.style.opacity = 0.85f;
+            paper.Write(tab, 0, 0, wide + 60, name, 50);
+            if (here) LastPage.Box(left, x, 236, wide, 6).style.backgroundColor = Ink;
+            x += wide + 22;
+        }
+    }
+
+    /// What one has (Belongings): on the left a part of it, on the right the one picked out.
+    public static void Draw(LastPage paper, VisualElement root, Belongings all)
+    {
+        const int Shown = 9; // rows; more roll by with the choice
+        var (left, right) = (paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false));
+        Head(paper, left, "가진 것", Belongings.Groups, (int)all.At);
+        int from = Mathf.Clamp(all.Row - Shown / 2, 0, Mathf.Max(0, all.Rows.Count - Shown));
+        for (int i = from; i < Mathf.Min(all.Rows.Count, from + Shown); i++)
+        {
+            var (it, y) = (all.Rows[i], 280 + (i - from) * 100);
+            if (i == all.Row) LastPage.Box(left, Side - 34, y + 12, 11, 62).style.backgroundColor = Ink;
+            LastPage.Box(left, Side, y + 4, 84, 78).generateVisualContent += c => Sketch(c.painter2D, it.key, 84, 78, 1, 2.5f);
+            paper.Write(left, Side + 110, y, 560, it.name, LastPage.Long(it.name, 64) > 520 ? 46 : 64);
+            if (it.most > 0) Steps(left, 800 - Mathf.Max(0, it.most - 4) * 40, y + 30, it.level, it.most); else paper.Write(left, 800, y + 4, 200, it.many, 58);
+        }
+        if (from > 0) paper.Write(left, 940, 236, 60, "↑", 44);
+        if (from + Shown < all.Rows.Count) paper.Write(left, 940, 1160, 60, "↓", 44);
+        if (all.Rows.Count == 0) paper.Write(left, Side, 300, Broad, all.At == Belongings.Group.Pouch ? "비어 있다. 숲과 물가에서 주운 것이 여기에 담긴다." : all.At == Belongings.Group.Gear ? "아직 손본 것이 없다. 불가의 작업대에서 만든다." : "아직 모아 둔 것이 없다.", 64);
+        paper.Write(left, Side + 110, 1210, Broad - 90, all.Note, 48); // clear of the thumb
+        Keys(paper, left, Side + 110, 1300, "휠  고르기     F  갈래     I  덮기", 48);
+        if (all.Picked is not { } one) return;
+        LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, one.key, 374, 340, 1);
+        paper.Write(right, Side, 390, Broad, one.name + (one.many == "" ? "" : "  " + one.many), LastPage.Long(one.name + one.many, 88) > 800 ? 64 : 88);
+        string says = Controls.Words(one.says);
+        int size = 76;
+        while (size > 48 && LastPage.Height(says, size, Broad) > 600) size -= 4;
+        float down = 540 + paper.Write(right, Side, 540, Broad, says, size);
+        if (one.does != null) Keys(paper, right, Side, Mathf.Min(down + 30, 1230), "E  " + one.does, 76);
     }
 
     /// How wide the font itself sets it: LastPage.Long only guesses, by a third too much for Korean.
@@ -130,14 +166,14 @@ public static class WorkbenchPage
 
     static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", Food.Resin => "길가 가문비 줄기에서", >= Food.Tar => "상인에게서", >= Food.Cord => "작업대에서", _ => "숲 바닥에서" };
 
-    static void Steps(VisualElement on, float x, float y, Recipes.Recipe r)
+    static void Steps(VisualElement on, float x, float y, int level, int most)
     {
-        for (int k = 0; k < r.most; k++)
+        for (int k = 0; k < most; k++)
         {
             var mark = LastPage.Box(on, x + k * 40, y, 26, 26);
             (mark.style.borderLeftWidth, mark.style.borderRightWidth, mark.style.borderTopWidth, mark.style.borderBottomWidth) = (4, 4, 4, 4);
             (mark.style.borderLeftColor, mark.style.borderRightColor, mark.style.borderTopColor, mark.style.borderBottomColor) = (Ink, Ink, Ink, Ink);
-            if (k < r.level) mark.style.backgroundColor = Ink;
+            if (k < level) mark.style.backgroundColor = Ink;
         }
     }
 
@@ -184,12 +220,40 @@ public static class WorkbenchPage
         ["Soup"] = "s 14 46 18 84 34 92 66 92 82 84 86 46;o 50 46 36 9;s 14 44 26 18 50 8 74 18 86 44;s 38 42 34 32 42 26 38 16;s 52 40 48 30 56 24 52 14;s 64 42 60 32 68 26;s 30 46 36 40 44 46;l 37 46 37 50;o 60 47 5 2",
         ["Dried"] = "l 4 14 96 12;s 50 13 44 20 48 26;s 50 26 32 40 34 66 50 84 66 66 68 40 50 26;l 40 20 50 28 60 20;h 6 40 40 40 66 60 44 60 70;o 50 76 2 2;s 50 32 48 50 50 70",
         ["Smoked"] = "l 4 14 96 12;s 50 13 44 20 48 26;s 50 26 32 40 34 66 50 84 66 66 68 40 50 26;l 40 20 50 28 60 20;h 6 40 40 40 66 60 44 60 70;o 50 76 2 2;s 18 96 12 84 20 72 14 58 20 46;s 82 96 88 84 80 72 86 58 80 46",
+        // What one has (Belongings).
+        ["Mushroom"] = "s 12 46 20 22 50 10 80 22 88 46;s 12 46 50 54 88 46;s 40 52 36 72 32 86 50 94 68 86 64 72 60 52;h 7 26 49 74 49 30 42 70 42;s 42 66 44 76 42 86;s 54 62 56 74 55 86",
+        ["Berries"] = "o 32 62 16 16;o 62 68 17 17;o 50 40 14 14;o 32 58 5 3;o 62 63 5 3;o 50 36 5 3;s 50 26 54 14 66 6;s 32 46 40 30 54 14;s 66 8 82 8 92 22 76 26 62 14;l 64 12 84 20",
+        ["Garlic"] = "s 48 96 30 66 28 36 50 4 68 36 64 66 48 96;l 49 94 50 10;s 42 84 36 58 42 26;s 56 84 61 58 57 26;s 48 96 72 78 92 50 88 30 72 44",
+        ["Twigs"] = "l 4 78 94 30;l 6 84 96 36;l 10 30 90 82;l 8 36 88 88;l 20 96 74 8;l 26 97 79 10;l 34 62 24 48;l 66 45 72 26;l 60 62 78 62",
+        ["Fish"] = "s 8 54 26 30 58 24 90 40;s 90 40 92 56 70 72 34 76 8 54;s 24 54 34 46 32 64;s 42 42 54 52 42 66;s 60 38 72 50 60 62;s 8 54 12 66 36 86 70 82 92 56",
+        ["Kept"] = "s 6 50 24 30 52 26 78 44;s 6 50 24 70 52 72 78 54;s 78 44 88 34 96 28;s 78 54 88 62 96 70;s 96 28 90 49 96 70;o 18 46 2 2;s 28 34 34 49 28 64;s 44 27 54 14 62 30;s 48 72 54 82 60 68;h 6 40 42 70 47 44 52 72 51",
+        ["Caddis"] = "s 20 38 50 30 84 36;s 20 62 50 68 84 64;s 84 36 90 50 84 64;s 20 38 16 50 20 62;h 7 28 37 78 36 34 64 82 63;s 16 42 6 44 4 54 16 58;l 10 44 4 34;l 12 58 4 68;l 16 58 10 72;o 8 49 1.5 1.5",
+        ["Worm"] = "s 8 74 18 50 34 46 46 62 60 72 74 58 76 36 90 22;s 14 82 26 60 34 56 42 70 60 82 82 66 86 42 96 28;s 8 74 8 82 14 82;s 90 22 97 20 96 28;h 5 22 50 34 47 27 62 36 57;h 4 66 69 75 54 72 78 84 60",
+        ["Hopper"] = "s 10 46 20 34 34 40 62 42 94 56;s 10 46 14 60 34 62 64 62 94 56;o 18 45 3 3;s 46 56 58 14 64 12 70 30 82 88;l 82 88 94 90;l 30 62 22 84;l 38 62 42 84;s 16 36 8 22 2 20;s 20 35 18 18 10 10;h 5 40 44 76 50 42 60 78 58",
+        ["Scrap"] = "l 14 44 40 28 56 46 30 64 14 44;l 52 66 76 54 90 72 64 86 52 66;s 62 30 76 20 88 34 74 44 62 30;h 4 24 44 42 34 32 56 48 46;h 4 60 68 76 60 68 80 84 72",
+        ["Feather"] = "s 10 96 34 62 60 34 90 6;s 30 68 22 44 44 18 90 6;s 30 68 56 72 80 46 90 6;h 9 34 62 80 15 28 46 66 11;h 9 36 62 82 16 54 68 88 20",
+        ["Hair"] = "s 40 94 34 60 18 34 8 8;s 44 94 40 58 32 30 26 4;s 48 94 48 56 48 28 46 2;s 52 94 56 58 64 30 70 4;s 56 94 64 60 80 36 92 10;s 46 94 44 60 40 36 36 8;s 50 94 52 60 56 32 58 4;l 36 74 62 74;l 36 79 62 79",
+        ["Tar"] = "o 50 24 30 9;s 20 24 16 54 22 86;s 80 24 84 54 78 86;s 22 86 50 96 78 86;s 18 42 50 52 82 42;s 18 66 50 76 82 66;s 38 31 40 52 46 54 48 33;l 60 22 84 2;l 65 24 90 5",
+        ["Brass"] = "o 34 36 24 24;o 34 36 9 9;o 74 72 18 18;o 74 72 6 6;l 14 78 42 90;l 16 72 44 84;l 14 78 16 72;l 42 90 44 84;h 5 22 20 46 20 20 27 50 27",
+        ["Nails"] = "l 12 20 62 78;l 16 16 62 78;l 8 24 20 12;l 34 8 74 62;l 38 5 74 62;l 29 12 43 1;o 74 78 18 18;o 74 78 12 12",
+        ["Thread"] = "o 50 18 28 8;o 50 84 28 8;l 30 24 30 80;l 70 24 70 80;h 9 30 32 30 74 70 27 70 69;s 70 66 86 70 84 88 96 94",
+        ["Sheet"] = "s 8 30 50 20 92 28;s 92 28 94 54 90 80;s 90 80 50 88 10 82;s 10 82 6 56 8 30;s 8 48 50 40 92 46;s 8 64 50 56 92 62;h 9 14 26 86 24 14 33 86 31",
+        ["Wick"] = "s 36 96 30 70 42 50 38 24 42 6;s 58 96 54 70 64 50 60 24 62 6;l 42 6 62 6;l 36 96 58 96;h 8 40 16 36 88 61 16 56 88",
+        ["Glass"] = "s 38 6 36 26 20 50 30 78 34 94;s 62 6 64 26 80 50 70 78 66 94;o 50 6 12 3;o 50 94 16 4;s 30 42 26 52 32 68;s 36 40 33 50 37 62",
+        ["Pane"] = "l 14 18 82 10 88 80 20 90 14 18;l 20 24 77 17 82 75 25 84 20 24;l 34 62 58 30;l 42 68 70 32",
+        ["Lead"] = "l 10 54 34 30 90 38 70 64 10 54;l 10 54 14 78 68 88 70 64;l 90 38 90 62 68 88;h 6 18 60 62 68 20 74 62 82",
+        ["Rod"] = "l 4 94 40 54;l 9 98 45 59;s 40 54 66 26 96 4;o 46 66 9 9;o 46 66 3 3;l 52 72 60 80;o 62 82 3 3;o 60 37 3 3;o 76 22 2.5 2.5;o 88 12 2 2;s 50 60 62 42 78 26 96 4 97 50;l 4 94 9 98",
+        ["Glasses"] = "o 28 52 20 17;o 72 52 20 17;s 47 48 50 44 53 48;s 8 48 4 38 14 30;s 92 48 96 38 86 30;h 5 18 42 34 42 14 58 30 62;h 5 62 42 78 42 58 58 74 62",
+        ["Tea"] = "l 18 34 24 92;l 24 92 76 92;l 76 92 82 34;s 18 34 34 26 50 36 66 26 82 34;s 30 30 40 12 60 10 70 28;s 38 62 50 48 64 60 50 74 38 62;l 38 62 62 60",
+        ["Salt"] = "s 34 28 14 56 18 88 50 94 82 88 86 56 66 28;s 34 28 50 34 66 28;s 34 28 26 10 42 16 50 6 60 16 74 10 66 28;s 30 30 50 38 70 30;o 42 62 1.5 1.5;o 56 58 1.5 1.5;o 50 72 1.5 1.5;o 62 74 1.5 1.5;o 36 76 1.5 1.5",
+        ["Blanket"] = "s 8 42 30 34 70 34 92 42;l 8 42 8 80;l 92 42 92 80;s 8 80 50 90 92 80;s 8 54 50 62 92 54;s 8 66 50 75 92 66;h 9 14 82 86 82 14 92 86 92;h 7 22 38 78 38 22 54 78 54",
+        ["Flask"] = "l 32 30 32 92;l 68 30 68 92;s 32 92 50 97 68 92;l 36 12 36 28;l 64 12 64 28;o 50 12 14 4;l 32 30 68 30;s 32 44 50 48 68 44;s 32 78 50 82 68 78;s 68 46 82 50 82 72 68 76;h 4 38 52 48 54 38 72 48 74",
         ["Smoker"] = "l 10 96 56 6;l 90 96 44 6;l 50 96 50 12;l 24 66 76 66;s 34 50 26 72 18 88;s 66 50 74 72 82 88;s 34 50 50 46 66 50;s 40 66 36 72 40 80 44 72 40 66;s 60 66 56 72 60 80 64 72 60 66;s 40 96 46 90 54 90 60 96;s 50 4 46 0 52 -4",
     };
 
-    static void Sketch(Painter2D pen, string key, float wide, float high, float strong)
+    static void Sketch(Painter2D pen, string key, float wide, float high, float strong, float thick = 7)
     {
-        if (drawings.TryGetValue(key, out var all)) Pen(pen, all, wide, high, strong);
+        if (drawings.TryGetValue(key, out var all)) Pen(pen, all, wide, high, strong, thick);
     }
 
     /// The strokes of such a drawing, on a field of 100 by 100 laid over wide by high.

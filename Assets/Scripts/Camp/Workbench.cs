@@ -6,32 +6,23 @@ using UnityEngine.Rendering;
 
 /// The bench by the fire: a round of wood stood on end with the cloth, the knife and the thread on it. E there opens a sheet with all that can be made (Recipes); what is chosen on it the hands then do as they always did
 /// (Making, Tying, Whittling), or the guide shows where the stuff lies. In no built world: it is put up when the camp wakes.
-public class Workbench : Chore
+public class Workbench : HeldPage
 {
     const float Tall = 0.34f, Away = 1.75f; // of the round (Chopper); m from the fire
-    static readonly Vector3 Before = new(0, -0.012f, 0.27f); // as the journal is held (Journal)
-    static readonly Quaternion Upright = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0);
 
     Transform bench;
     Pouch pouch;
     Angler angler;
-    Notebook notebook;
     Guide guide;
-    Journal journal;
-    Renderer sheet;
     Recipes.Board board;
-    float lift;
-    int opened; // the frame of the E that opened it: the same press must not make something too
-    bool stale, printing, shut;
     Recipes.Recipe begun; // done when the sheet is away
 
-    public bool Open => board != null;
     public Recipes.Board Board => board;
 
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
-        (pouch, angler, notebook, guide, journal) = (GetComponent<Pouch>(), GetComponent<Angler>(), GetComponent<Notebook>(), GetComponent<Guide>(), GetComponent<Journal>());
+        (pouch, angler, guide) = (GetComponent<Pouch>(), GetComponent<Angler>(), GetComponent<Guide>());
         if (!bench && pouch && TryGetComponent<Chopper>(out var chopper) && chopper.round && Free() is { } at) Build(chopper.round, at);
         Gear.Changed -= Whittled; Gear.Changed += Whittled;
         Whittled();
@@ -137,49 +128,13 @@ public class Workbench : Chore
             note = "작업대 곁에 마른 잔가지 둘이 놓여 있었다.";
         }
         board = new(Now) { note = note };
-        Hint.Page = true;
-        (lift, shut, begun, opened) = (0, false, null, Time.frameCount);
-        walker.HandsFull = true;
-        sheet = notebook.Bare;
-        sheet.transform.SetParent(eye, false);
-        sheet.gameObject.SetActive(true);
-        var size = sheet.GetComponent<MeshFilter>().sharedMesh.bounds;
-        for (int i = 0; i < 2; i++) camper.Reading[i] = HandHold.Leaf(sheet.transform, i * 2 - 1, size.extents.x, size.max.z);
-        Rustle();
-        Print();
-        Hold(0);
+        begun = null;
+        Raise();
     }
 
-    void Rustle() { if (journal) Voices.Play(journal.rustles, eye.position + eye.forward * 0.3f, 0.5f, 1, 1, 0.08f); }
+    protected override void Write(LastPage paper, UnityEngine.UIElements.VisualElement root) => WorkbenchPage.Draw(paper, root, board, pouch.Count);
 
-    /// One print after another: turned quickly, only the last choice is drawn.
-    void Print() { stale = true; if (!printing && isActiveAndEnabled && Application.isPlaying) StartCoroutine(Printing()); }
-    IEnumerator Printing()
-    {
-        printing = true;
-        var paper = GetComponent<LastPage>();
-        while (stale && Open) { stale = false; yield return paper.Print(notebook.Spread, root => WorkbenchPage.Draw(paper, root, board, pouch.Count)); }
-        printing = false;
-    }
-
-    void Update()
-    {
-        if (!Open || Time.timeScale == 0 || Time.frameCount == opened) return;
-        if (shut) { Away_(); return; } // a frame after the key, or the same press opened the pouch or the bench again
-        if (Cursor.lockState != CursorLockMode.Locked) return;
-        Read(Controls.Step, Controls.LeftPressed || Controls.Pressed(Key.F), Controls.Pressed(Key.E), Controls.Pressed(Key.Tab) || Controls.Pressed(Key.N)); // F and N as in the notebook
-    }
-
-    MaterialPropertyBlock block;
-    void LateUpdate() { if (Open) Hold(Time.deltaTime); }
-
-    void Hold(float dt)
-    {
-        Journal.Lit(sheet, block ??= new(), camper.fire);
-        lift = Mathf.Min(1, lift + dt / 0.55f);
-        float k = Mathf.SmoothStep(0, 1, lift);
-        sheet.transform.SetLocalPositionAndRotation(Vector3.Lerp(Before + new Vector3(0.03f, -0.26f, -0.02f), Before, k), Quaternion.Slerp(Quaternion.Euler(50, 0, 6), Quaternion.Euler(4, 0, -1.5f), k) * Upright);
-    }
+    protected override void Keys() => Read(Controls.Step, Controls.LeftPressed || Controls.Pressed(Key.F), Controls.Pressed(Key.E), Controls.Pressed(Key.Tab) || Controls.Pressed(Key.N)); // F and N as in the notebook
 
     /// What E does with what is picked out, null for nothing.
     public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.lacks is { } food && Stuff.Is(food) && !Stuff.Bought(food) ? "재료부터 만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
@@ -203,21 +158,13 @@ public class Workbench : Chore
         else if (use && Does(board.Picked) != null) (begun, shut) = (board.Picked, true);
     }
 
-    void Away_()
+    protected override void Closed()
     {
-        Hint.Page = false;
-        sheet.gameObject.SetActive(false);
-        walker.HandsFull = false;
-        camper.Reading[0] = camper.Reading[1] = null;
-        (board, shut) = (null, false);
-        Rustle();
+        board = null;
         if (begun is not { } r) return;
         begun = null;
         if (r.can) pouch.Craft(r);
         else if (r.way == Recipes.Way.Elsewhere) { guide.Hear(r.where); Hint.Say(r.hint); }
         else if (r.lacks is { } food) { if (!Stuff.Bought(food)) guide.Hear(Pouch.Name(food)); Hint.Say(Gear.Lies(food)); }
     }
-
-    /// For the picture checks: closed at once.
-    public void Shut() { if (Open) Away_(); }
 }

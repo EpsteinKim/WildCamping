@@ -50,6 +50,11 @@ public class Trader : Chore
     void Update()
     {
         if (Trade.Have(Ware.Glasses) == 0 || Time.timeScale == 0 || UnityEngine.Cursor.lockState != CursorLockMode.Locked || !Controls.Pressed(Key.G)) return;
+        Wear();
+    }
+
+    public void Wear()
+    {
         Glasses.Worn = Trade.Worn = !Trade.Worn;
         Hint.Done("glasses");
         if (!angler || !angler.Engaged) Hint.Say(!Trade.Worn ? "편광 안경을 벗었습니다" : Day.IsNight ? "편광 안경을 썼습니다. 밤에는 벗어야 더 잘 보입니다" : "편광 안경을 썼습니다");

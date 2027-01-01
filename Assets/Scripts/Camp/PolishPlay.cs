@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "glasses" => Polarised(), "peer" => Peer(), "peer2" => PeerAgain(), "plumb" => Plumb(), "plumb2" => PlumbAgain(), "disgorge" => Disgorge(), "disgorge2" => DisgorgeAgain(), "catch" => Catch(), "signs" => Signs("noon", 12, false, false), "signs2" => Signs("overcast", 12, true, false), "signs3" => Signs("dusk", 20.2f, false, false), "signs4" => Signs("lamp", 22.5f, false, true), "splash" => Splashes("noon", false), "splash2" => Splashes("overcast", true), "rises" => Rises("noon", 12, false), "rises2" => Rises("overcast", 12, true), "rises3" => Rises("dusk", 20.2f, false), "slack" => Slack(), "afloat" => Afloat(), "aboard" => FromTheBoat(Tackle.Fly, 1), "aboardfloat" => FromTheBoat(Tackle.Float, 1.6f), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "bag" => Carried(), "bag2" => CarriedAgain(), "favour" => Asked(), "favour2" => AskedAgain(), "glasses" => Polarised(), "peer" => Peer(), "peer2" => PeerAgain(), "plumb" => Plumb(), "plumb2" => PlumbAgain(), "disgorge" => Disgorge(), "disgorge2" => DisgorgeAgain(), "catch" => Catch(), "signs" => Signs("noon", 12, false, false), "signs2" => Signs("overcast", 12, true, false), "signs3" => Signs("dusk", 20.2f, false, false), "signs4" => Signs("lamp", 22.5f, false, true), "splash" => Splashes("noon", false), "splash2" => Splashes("overcast", true), "rises" => Rises("noon", 12, false), "rises2" => Rises("overcast", 12, true), "rises3" => Rises("dusk", 20.2f, false), "slack" => Slack(), "afloat" => Afloat(), "aboard" => FromTheBoat(Tackle.Fly, 1), "aboardfloat" => FromTheBoat(Tackle.Float, 1.6f), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -39,6 +39,56 @@ public static partial class CampLifePlay
         }
 
         void Turn(float yaw, float pitch) { player.transform.rotation = Quaternion.Euler(0, yaw, 0); On<Walker>().Pitch = pitch; }
+
+        /// The sheet of what one has: empty, then full, leafed through with the keys, a worm taken from it to the cloth.
+        IEnumerator Carried()
+        {
+            var (all, pouch, angler) = (On<Belongings>(), On<Pouch>(), On<Angler>());
+            var hearth = FindAnyObjectByType<Campfire>().transform.position;
+            FindAnyObjectByType<Day>().Show(4 * 24 + 11);
+            yield return Go(On(hearth + new Vector3(3, 0, 3)), hearth);
+            yield return Press(Key.I); yield return Wait(1.2f);
+            Expect(all.Open && all.Rows.Count == 0, $"I opens it, the pouch empty: {all.Rows.Count} rows");
+            yield return Shot("bag-empty");
+            yield return Press(Key.I); yield return Wait(0.3f);
+            Expect(!all.Open && !On<Walker>().HandsFull, "I puts it away");
+            foreach (var f in new[] { Food.Mushroom, Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs, Food.Twigs, Food.Worm, Food.Worm, Food.Hopper, Food.Feather, Food.Hair, Food.Dried }) pouch.Put(f);
+            for (var f = Food.Cord; f <= Food.Lead; f++) Stuff.Put(f, 2);
+            foreach (var t in new[] { Gear.Thing.Line, Gear.Thing.Reel, Gear.Thing.Reel, Gear.Thing.Trap, Gear.Thing.Lantern }) Gear.Made(t);
+            On<Camper>().GiveFish(0.3f, "산천어"); On<Camper>().GiveFish(0.5f, "산천어");
+            Carving.All.Add(Carving.Cut.Stout | Carving.Cut.Dark);
+            angler.Tied.Add(new Vector2(0.5f, 1));
+            yield return Leaf("bag");
+            Save.Write();
+            while (all.At != Belongings.Group.Pouch) yield return Hold(0.08f);
+            for (int i = 0; i < 12 && all.Picked.key != "Worm"; i++) { yield return Wheel(-1); yield return Wait(0.2f); }
+            yield return Press(Key.E); yield return Wait(1.5f);
+            Expect(!all.Open && pouch.Open && pouch.Offer(null).StartsWith("지렁이"), $"E opens the cloth at it: {pouch.Offer(null)}");
+            yield return Shot("bag-worm");
+            yield return Press(Key.Tab); yield return Wait(1);
+            Expect(On<Camper>().HandsFree, "and Tab folds it");
+        }
+
+        IEnumerator Leaf(string name)
+        {
+            var all = On<Belongings>();
+            yield return Press(Key.I); yield return Wait(1.2f);
+            Expect(all.Open, "open");
+            for (int g = 0; g < 4 && all.Open; g++)
+            {
+                yield return Wheel(-1); yield return Wait(0.6f);
+                Log($"{all.At}: {string.Join(" | ", all.Rows.Select(r => $"{r.name} {r.many}{(WorkbenchPage.Drawn(r.key) ? "" : " NO DRAWING " + r.key)}"))}; {all.Note}");
+                yield return Shot($"{name}-{all.At}");
+                if (g < 3) { yield return Hold(0.08f); yield return Wait(0.4f); }
+            }
+        }
+
+        IEnumerator CarriedAgain()
+        {
+            FindAnyObjectByType<Day>().Show(4 * 24 + 22.5); yield return Wait(2);
+            yield return Leaf("bag2");
+            Expect(On<Belongings>().Rows.Count > 0, "what one has is there after a new start");
+        }
 
         /// The trader comes, one fish is handed over and tea taken with the keys, the trader nods and is gone at four.
         IEnumerator Barter()

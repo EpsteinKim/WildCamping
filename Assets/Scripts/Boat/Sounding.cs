@@ -12,7 +12,7 @@ public class Sounding : Chore
     const float High = 0.182f, Hollow = 0.0135f, Eye = 0.168f, Ring = 0.27f; // Ring: where the hand takes the line, above the foot
     const float Sinks = 2, Hauls = 1.9f, Pull = 0.7f; // m/s, m/s and m of line at a pull
     static readonly Vector3 Aboard = new(0.03f, -0.028f, 0.43f), Coil = new(0.17f, -0.04f, 0.33f); // the boat's space
-    static readonly Vector3 Outside = new(-0.9f, 0.44f, 0.2f), Low = new(-0.84f, 0.42f, 0.18f), Drawn = new(-0.44f, 0.58f, 0.4f), Feeds = new(-0.42f, 0.5f, 0.46f), Rail = new(-0.84f, 0.43f, 0.18f);
+    static readonly Vector3 Outside = new(-0.9f, 0.44f, 0.2f), Low = new(-0.84f, 0.42f, 0.18f), Feeds = new(-0.42f, 0.5f, 0.46f), Aside = new(0, 0, 0.13f); // Aside: the right hand draws on its own side of the left, or the arms cross
 
     static readonly Quaternion Lying = Quaternion.Euler(-92.5f, 15, 0); // on its side, the ear towards the one who sits there
 
@@ -373,7 +373,7 @@ public class Sounding : Chore
             {
                 hauled += Hauls * dt * Mathf.Min(1, t * 2);
                 float turn = hauled / Pull;
-                Reach(grip, onLine, turn % 2); Reach(other, onLine2, (turn + 1) % 2);
+                Reach(grip, onLine, turn % 2, Low, new(-0.5f, 0.58f, 0.13f)); Reach(other, onLine2, (turn + 1) % 2, Low + Aside, Feeds);
                 onLine.Elbow = onLine2.Elbow = null;
                 right = true;
                 // It swings in under the hand as the boat has moved on.
@@ -436,11 +436,11 @@ public class Sounding : Chore
 
         void Hang() => lead.SetPositionAndRotation(grip.position + Vector3.down * Ring, hull.rotation * Quaternion.Euler(0, 20, 0));
         Vector3 Flat(Vector3 p) => Quaternion.Euler(0, transform.eulerAngles.y, 0) * p;
-        void Reach(Transform hand, HandHold hold, float p) // 0 to 1 it draws, 1 to 2 it goes back down
+        void Reach(Transform hand, HandHold hold, float p, Vector3 low, Vector3 drawn) // 0 to 1 it draws, 1 to 2 it goes back down
         {
             float k = p < 1 ? p : Mathf.SmoothStep(1, 0, p - 1);
-            hand.localPosition = Vector3.Lerp(Low, Drawn, k) + (p < 1 ? Vector3.zero : new Vector3(0, 0.07f, 0.03f) * Mathf.Sin(Mathf.PI * (p - 1)));
-            hand.localRotation = Quaternion.FromToRotation(Vector3.right, Drawn - Low);
+            hand.localPosition = Vector3.Lerp(low, drawn, k) + (p < 1 ? Vector3.zero : new Vector3(0, 0.07f, 0.03f) * Mathf.Sin(Mathf.PI * (p - 1)));
+            hand.localRotation = Quaternion.FromToRotation(Vector3.right, drawn - low);
             hold.Closed = p < 1 ? 1 : 1 - 0.35f * Mathf.Sin(Mathf.PI * (p - 1));
         }
     }
@@ -488,7 +488,13 @@ public class Sounding : Chore
         line.gameObject.SetActive(true);
         knots[0] = lead.TransformPoint(0, Eye + 0.0445f, 0);
         knots[3] = boat.transform.TransformPoint(Coil + new Vector3(0, 0.05f, 0));
-        if (act == Act.Haul) (knots[1], knots[2]) = (boat.transform.TransformPoint(Rail), hauled / Pull % 2 < 1 ? grip.position : other.position);
+        if (act == Act.Haul)
+        {
+            // Straight up to a hand held outside the boat; over the edge of the rail to one drawn in.
+            var hand = hauled / Pull % 2 < 1 ? grip.localPosition : other.localPosition;
+            float over = Mathf.InverseLerp(-0.78f, -0.66f, hand.x);
+            (knots[1], knots[2]) = (boat.transform.TransformPoint(new Vector3(Mathf.Min(hand.x, -0.73f), Mathf.Lerp(hand.y, 0.355f, over), hand.z)), boat.transform.TransformPoint(hand));
+        }
         else if (drawn) (knots[1], knots[2]) = (grip.position, other.position);
         else knots[1] = knots[2] = Vector3.Lerp(knots[0], act == Act.Back || act == Act.Show && t > 1.1f ? knots[3] : grip.position, 0.999f);
         float slack = act == Act.Feel && !over ? Ease(0, 0.35f, t) * (1 - Ease(1.3f, 1.5f, t)) + Ease(2, 2.3f, t) * (1 - Ease(2.7f, 2.9f, t)) : 0;
@@ -509,7 +515,7 @@ public class Sounding : Chore
             {
                 // From outside the boat it comes in over the rail, not through the planks.
                 var hull = boat.transform;
-                if (hull.InverseTransformPoint(knots[2]) is { x: < -0.74f } o) { var rail = hull.TransformPoint(-0.72f, Mathf.Max(0.43f, o.y - 0.25f), o.z + 0.03f); p = s < 0.34f ? Vector3.Lerp(knots[2], rail, s * 3) : Vector3.Lerp(rail, knots[3], s * 1.5f - 0.5f); }
+                if (hull.InverseTransformPoint(knots[2]) is { x: < -0.74f } o) { var rail = hull.TransformPoint(-0.72f, Mathf.Max(0.36f, o.y - 0.25f), o.z + 0.03f); p = s < 0.34f ? Vector3.Lerp(knots[2], rail, s * 3) : Vector3.Lerp(rail, knots[3], s * 1.5f - 0.5f); }
                 else p += Vector3.down * (0.16f * 4 * s * (1 - s) * Mathf.Clamp01((knots[2] - knots[3]).magnitude));
             }
             line.SetPosition(i, p);

@@ -576,7 +576,7 @@ public static partial class WalkCheck
             {
                 Play(0.3f);
                 bool show = typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Show" && (float)typeof(Sounding).GetField("t", any).GetValue(sounding) > 1.9f && showed++ == 0;
-                if (shot == 1 && (i % 3 == 0 || typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() == "Feel") || show) Shot($"{name}-{i:00}");
+                if (shot == 1 && (i % 3 == 0 || typeof(Sounding).GetField("act", any).GetValue(sounding).ToString() is "Feel" or "Haul") || show) Shot($"{name}-{i:00}");
             }
             Debug.Log($"WALK eight {name}: {Beds.Sounded} noted, {Beds.All.LastOrDefault()?.foot} {Beds.All.LastOrDefault()?.deep:0.0} over {Beds.All.LastOrDefault()?.over}; {told}");
         }

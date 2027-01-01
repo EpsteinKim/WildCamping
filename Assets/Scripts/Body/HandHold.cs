@@ -11,6 +11,8 @@ public class HandHold
     public float Arrived => Mathf.Clamp01(Closed / Full);
     /// Where the hand comes from, seen from the eye and level; without it from beside the hip.
     public Vector3? From;
+    /// How far the fingers are bent on the way already, of how they will lie: 0 open, as by one that reaches out.
+    public float Curled;
     /// Degrees a fist may be turned about the bar, towards where the elbow hangs.
     public float Turns;
     /// Where the elbow lies from the wrist, in the world, for work that the sleeve would hide; without it the elbow goes where people's usually does.
@@ -55,7 +57,7 @@ public class HandHold
         to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Arrived * 1.6f)) + Vector3.down * (0.04f * Mathf.Sin(Rolled * Mathf.Deg2Rad)); // the thumb's edge stays under what it carried
         if (gathers) { to.Wrist += on.rotation * new Vector3(0, 0.05f, 0.05f) * (1 - Mathf.Clamp01(Closed * 1.6f)); to.Fingers(Grips.Gaping, held, Mathf.Clamp01(k * 2 - 1)); return; } // from above, half open, and closing as it meets them
         // Fingertips part by an inch and no more; opened as a fist is, the index finger alone shot up straight.
-        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(pinch ? held.Bend[f, j] - (f is 1 or 2 ? 14 - 3 * j : 3) : HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Clamp01(k * 2 - 1));
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(pinch ? held.Bend[f, j] - (f is 1 or 2 ? 14 - 3 * j : 3) : HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Max(Curled, k * 2 - 1));
     }
 
     /// `index` is the bar's direction on the index finger's side, `back` where the back of the hand looks.

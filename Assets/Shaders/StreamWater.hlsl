@@ -1,5 +1,6 @@
 #include "Assets/Shaders/Rings.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Polar.hlsl"
 
 TEXTURE2D(_StreamNoise); // xy: slope of ripples, z: their height, w: foam, dense where it holds longest
 SAMPLER(sampler_StreamNoise);
@@ -516,12 +517,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.specularOcclusion *= 1 - 0.92 * stone;
     }
 #endif
+    float2 polar = 1;
+    UNITY_BRANCH if (_Polar > 0) polar = Polarised(normal, V);
+    surfaceData.specularOcclusion *= polar.x;
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= lerp(1, Taken(1.6), matt); // as what falls: at new moon it shone there as if lit
     // The picture behind is already exposed.
-    builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
+    builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * polar.y * GetInverseCurrentExposureMultiplier();
+    fresnel *= polar.x;
 #ifndef WARM
     builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(0.95, 1, 0.8) * hills * fresnel * (1 - matt); // their own light
     builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(1, 0.93, 0.84) * stone * fresnel * (1 - matt);

@@ -173,6 +173,49 @@ public class Rings : Creature
         }
     }
 
+    ParticleSystem low;
+    /// The white a small fish throws turning hard at the top, as filmed (CF79Frposak 144 to 145 s): not a tall puff but a few narrow torn sheets along the body's line,
+    /// each wider than high, thrown low and out to both sides, falling back by gravity within a third of a second; single drops beyond their edge; lace left
+    /// lying. `wide` and `high` the whole, in metres, at its highest. One system more beside Sheets (same material, 16 cards at most), made at the first.
+    public void Sheet(Vector3 at, float wide, float high, int cards, int drops, float lace = 1)
+    {
+        if (!sheets) return;
+        if (!low)
+        {
+            low = Object.Instantiate(sheets, sheets.transform.parent);
+            low.name = "Low sheets";
+            var m = low.main; (m.maxParticles, m.startSize3D, m.gravityModifier) = (16, true, 1);
+            var look = low.GetComponent<ParticleSystemRenderer>(); look.renderMode = ParticleSystemRenderMode.Billboard; // wide and low, not drawn out along the flight
+            var grow = low.sizeOverLifetime; grow.enabled = true; grow.separateAxes = true;
+            (grow.x, grow.y) = (new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.7f, 1, 1.5f)), new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(0.35f, 1), new Keyframe(1, 0.6f))));
+        }
+        spray.transform.position = at;
+        Light(at);
+        var along = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
+        var aside = Vector3.Cross(along, Vector3.up);
+        float up = Mathf.Sqrt(2 * 9.81f * high * 0.6f); // its middle reaches 60 % of the height, the card's upper half the rest
+        for (int i = 0; i < cards; i++)
+        {
+            float u = cards > 1 ? i / (cards - 1f) - 0.5f : 0, out_ = (i % 2 == 0 ? 1 : -1) * Random.Range(0.4f, 0.9f);
+            low.Emit(new ParticleSystem.EmitParams
+            {
+                position = at + along * (u * wide * 0.6f) + aside * (out_ * 0.05f),
+                velocity = aside * out_ + along * (u * 0.6f) + Vector3.up * (up * Random.Range(0.7f, 1.1f)),
+                startSize3D = new Vector3(wide / Mathf.Max(1, cards * 0.55f) * Random.Range(0.8f, 1.2f), high * Random.Range(0.45f, 0.6f), 1),
+                startLifetime = Random.Range(0.28f, 0.38f), startColor = Kind(false),
+            }, 1);
+        }
+        var e = new ParticleSystem.EmitParams();
+        for (int i = 0; i < drops; i++)
+        {
+            var out_ = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
+            e.position = at + out_ * wide * 0.45f;
+            e.velocity = out_ * Random.Range(0.6f, 1.2f) + Vector3.up * Random.Range(1.3f, 2f);
+            spray.Emit(e, 1);
+        }
+        for (int i = 0; i < 3; i++) Lace(at + along * Random.Range(-0.2f, 0.2f) * wide, Random.Range(0.12f, 0.3f) * wide / 0.4f, Random.Range(1.2f, 2f) * lace, Vector3.zero);
+    }
+
     /// Foam that lies on the water at `at` and goes with the current.
     public void Lace(Vector3 at, float wide, float life, Vector3 way, bool churned = false)
     {

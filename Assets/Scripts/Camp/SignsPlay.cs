@@ -30,7 +30,7 @@ public static partial class CampLifePlay
             var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
             var side = Vector3.Cross(way, Vector3.up);
             // Over open water 6 m off, with nothing of the shore's rocks between (the overcast 3.5 m lay behind one in w0102).
-            var spot = Enumerable.Range(0, 11).Select(i => stand + way * 6 + side * ((i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 1f)).FirstOrDefault(q => Ground(q) < -0.5f && !Physics.Linecast(stand + Vector3.up * 1.6f, new Vector3(q.x, 0.1f, q.z)));
+            var spot = Enumerable.Range(0, 11).Select(i => stand + way * 6 + side * ((i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 1f)).FirstOrDefault(q => Ground(q) < -0.5f && !Physics.Linecast(stand + Vector3.up * 1.6f, new Vector3(q.x, 0.1f, q.z)) && !Physics.CheckBox(new Vector3(q.x, 0.5f, q.z), new Vector3(1.2f, 0.4f, 1.2f)) && Ground(q + way * 0.8f) < -0.4f && Ground(q - way * 0.8f) < -0.3f); // clear water under it and round it: in w0103 overcast a rock stood right before it
             if (spot == Vector3.zero) spot = stand + way * 6;
             var rings = FindAnyObjectByType<Wildlife>().Get<global::Rings>();
             float level = Of<float>(angler, "waterAt"); spot.y = level;
@@ -38,16 +38,16 @@ public static partial class CampLifePlay
             var throws = new (string name, System.Action throw_)[]
             {
                 ("now", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)))),
-                ("heavier", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), 1.1f)),
-                ("sheets", () => rings.Spray(spot, 5 + (int)(8 * 0.2f), Mathf.Max(0.55f, global::Rings.Heft(0.4f, 1)), 2, 2.5f)),
-                ("filmed", () => { rings.Spray(spot, 8, 0.8f, 2.8f, 2, 0.55f); rings.Drop(spot, 1.3f, 0.8f); }),
+                ("low40", () => { rings.Sheet(spot, 0.4f, 0.2f, 4, 8); rings.Drop(spot, 1.3f, 0.8f); }),
+                ("low50", () => { rings.Sheet(spot, 0.5f, 0.25f, 6, 10); rings.Drop(spot, 1.3f, 0.8f); }),
+                ("low30crown", () => { rings.Sheet(spot, 0.3f, 0.15f, 3, 6); rings.Spray(spot, 5, 0.85f); rings.Drop(spot, 1.3f, 0.8f); }),
             };
             before = null;
             foreach (var (name, throw_) in throws)
             {
                 throw_();
                 float begun = Time.time;
-                foreach (float at in new[] { 0.05f, 0.15f, 0.3f, 0.5f, 0.9f })
+                foreach (float at in new[] { 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 0.5f, 0.9f })
                 {
                     while (Time.time - begun < at) yield return null;
                     yield return Capture($"splash-{light}-{name}-{at:0.00}s", spot);

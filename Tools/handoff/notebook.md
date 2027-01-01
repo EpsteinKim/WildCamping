@@ -354,4 +354,8 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 만든 것은 글보다 조금 위로 올라오고(`Making.Show`), 글은 화면 맨 아래에 선다(`Hint.Under`).
 - 통발은 다 엮으면 진짜 통발을 두 팔로 2.8초 들어 보인 뒤 모닥불 곁에 놓고 윤곽을 켠다(`Trap.Present`). 안내 표시도 개울이 아니라 통발을 가리킨다.
 - 그림: `WalkCheck.Results`(여덟 가지, 일하는 중 / 들어 보임 / 그 뒤), `WalkCheck.ResultTrap`.
-- 아직 없는 것: 뱃머리 등불 장대, 낚싯대 걸이, 훈연대는 손에 갈라진 가지만 보이고 진짜 모습은 그 자리에 가야 보인다. 창경과 수심추는 손에 보이지만 그 뒤에는 배에 있어 배까지 가야 한다. 등불과 릴은 손에 보이고 바로 쓴다.
+- 통발은 진짜 통발의 그물로 엮인다(`Camp/Weaving.cs`): 테에 살을 세 번에 나누어 꽂고, 겹가지 다섯 줄이 입에서 꼬리로 가며 살을 조이고, 끝을 묶는다. 면을 일의 차례로 한 번 늘어놓고 길이만 늘인다. 그래서 `trap.fbx`는 읽을 수 있어야 한다(isReadable). 그대로 `Trap.Present`로 이어진다.
+- 훈연대는 장대 셋을 왼손에 쥐고 끈을 아홉 번 감은 뒤 벌려 보인다(`Camp/Lashing.cs`). 낚싯대 걸이와 등불 장대는 배에 서는 그 크기로 깎이고(`Boat.CradleSize`, `PoleSize`), 다 되면 묶을 끈이 감긴다. 놋쇠 갓은 갓을 문질러 닦는다.
+- 안내가 훈연대, 낚싯대 걸이, 등불 장대로 이끌고 가까이서는 고리와 이름을 붙인다(`Goals.Smoker`, `Cradle`, `Pole`).
+- 그림: `WalkCheck.Woven`, `WovenAtNight`, `ResultsOfWood`, 빌드는 `made`(밤에 패드로 엮어 들고 가 담그기, 낮에 나머지 셋).
+- 아직 없는 것: 받침, 등불 걸이, 방울, 통나무 벽은 손에 갈라진 가지만 보인다.

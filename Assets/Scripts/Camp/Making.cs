@@ -73,7 +73,7 @@ public class Making : Chore
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : what.gives == null && what.thing == Gear.Thing.Disgorger && angler.carvedModels ? new Paring(this, camper) : null;
+        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : what.gives == null && what.thing == Gear.Thing.Disgorger && angler.carvedModels ? new Paring(this, camper) : what.gives == null && what.thing == Gear.Thing.Trap && Weaving.Can ? new Weaving(this, camper) : what.gives == null && what.thing == Gear.Thing.Smoker ? new Lashing(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -82,11 +82,13 @@ public class Making : Chore
         many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : what.thing == Gear.Thing.Rings ? 12 : Gear.Level(what.thing) > 0 ? 6 : 9; // the thread is laid a turn in some 0.9 s: at 6 the hands raced
         bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
-        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;
+        bool gilt = what.gives == null && what.thing == Gear.Thing.Bowlamp && Gear.Level(what.thing) > 0; // the brass shade for the pole that stands already
+        bool twig = !gilt && what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall;
         slim = what.gives == null && what.thing == Gear.Thing.Disgorger;
+        (held, rises) = what.thing switch { Gear.Thing.Cradle => (0.15f, Boat.CradleSize), Gear.Thing.Bowlamp => (0.2f, Boat.PoleSize), _ => (Held, Vector3.one) };
         if (slim) Slim(look); else if (twig) Twig(look);
         if (hung) lantern.Aside(true);
-        var size = slim ? new Bounds(new Vector3(0, -Under, 0), Vector3.one * 0.0095f) : twig ? new Bounds(new Vector3(0, -Held, 0), Vector3.one * 0.022f) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
+        var size = slim ? new Bounds(new Vector3(0, -Under, 0), Vector3.one * 0.0095f) : twig ? new Bounds(new Vector3(0, -held, 0), Vector3.one * 0.022f) : gilt ? Dish(look) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Rings => angler.RingLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, Gear.Thing.Woodfish => GetComponent<Workbench>().Woodfish, Gear.Thing.Window => GetComponent<Peering>().Look(Gear.Level(what.thing) + 1), Gear.Thing.Plumb => GetComponent<Sounding>().Look(), _ => angler.SpoolLook,
         }, look);
@@ -95,8 +97,8 @@ public class Making : Chore
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
         boxed = what.gives == null && what.thing == Gear.Thing.Window;
-        rubbed = boxed || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
-        var turn = boxed ? Quaternion.Euler(-72, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
+        rubbed = gilt || boxed || spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign || banded != null;
+        var turn = gilt ? Quaternion.Euler(-20, 160, 0) : boxed ? Quaternion.Euler(-72, 0, 0) : fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon || fish || boxed)
         {
             Vector3 x = turn * Vector3.right, y = turn * Vector3.up, z = turn * Vector3.forward, e = size.extents;
@@ -219,6 +221,9 @@ public class Making : Chore
 
     // --- the rod rest: a forked twig peeled from its tips down
     const float Tips = 0.09f, Low = -0.15f, Held = 0.26f, Tall = 0.056f; // m from its crotch: where the peeling begins and ends, and how far below it the left hand has it; m from the fingers to where the strip still hangs on
+    float held = Held;
+    Vector3 rises = Vector3.one; // how much taller and thicker than that twig it is
+    GameObject lash; // the cord it will be tied to the boat with
     bool slim; // the disgorger: held nearer
     const float Under = 0.118f; // and how far below its fork
     Transform strip;
@@ -264,6 +269,24 @@ public class Making : Chore
         strip = new GameObject("Strip of bark").transform;
         Instantiate(rests.strip, strip);
         peeled.SetTriangles(barkSides, 0);
+        look.localScale = rises;
+        if (rises == Vector3.one) return;
+        // A hank round its stem, above the hand: for the rail of the boat.
+        if (!twine) (twine, twineDark) = (angler.Stained(new Color(0.56f, 0.45f, 0.32f), 0.05f), angler.Stained(new Color(0.36f, 0.27f, 0.18f), 0.05f));
+        var turns = new Vector3[120];
+        for (int i = 0; i < turns.Length; i++) { float a = i / 119f * 14 * Mathf.PI; turns[i] = new Vector3(Mathf.Cos(a) * 0.0175f, i / 119f * 0.035f + 0.0015f * Mathf.Sin(a * 0.37f), Mathf.Sin(a) * 0.0175f); }
+        lash = Angler.Small("Cord", Tube.Along(turns, _ => 0.0026f, 6), twine, look);
+        lash.transform.localPosition = Vector3.up * (0.055f - held) / rises.y;
+        lash.transform.localScale = new Vector3(1 / rises.x, 1 / rises.y, 1 / rises.z); // the cord is as thick as ever
+        lash.SetActive(false);
+    }
+
+    /// The shade for the lantern on the bow, its hollow to the eye.
+    Bounds Dish(Transform look)
+    {
+        copies.Clear();
+        Angler.Small("Brass shade", Boat.Dish(0.065f, 0.026f), Boat.Brass(angler), look);
+        return new Bounds(new Vector3(0, 0, 0.013f), new Vector3(0.13f, 0.13f, 0.026f));
     }
 
     /// Only what is seen of it, in its own size and upright; returns how large it is.
@@ -321,7 +344,7 @@ public class Making : Chore
             if (work.After(dt, t - Long)) return;
             over = true;
             work.Clear();
-            if (work is Melting or Engraving or Winding or Printing) { End(); return; } // seen already
+            if (work is Melting or Engraving or Winding or Printing or Lashing) { End(); return; } // seen already
             thing.gameObject.SetActive(true);
             thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
             grip.Again();
@@ -336,7 +359,7 @@ public class Making : Chore
         // Turned a little after each stroke, so that it is rubbed all round.
         // What is made comes up a little, clear of the words.
         var up = Vector3.up * (0.045f * Ease(Long, Long + 0.5f, t));
-        grip.Hold(dt, up + (hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f)), hung ? grip.Plumb() * Upright : Upright);
+        grip.Hold(dt, up + (hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, rises.y > 1 ? 0.62f : 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f)), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
@@ -355,7 +378,7 @@ public class Making : Chore
             float at = Mathf.Lerp(Tips, Low, (n + down) / many), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
             if (!done) Peel(at);
             strip.localScale = new Vector3(1, much, 1);
-            fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at + Held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
+            fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at * rises.y + held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
         }
         camper.Held[0] = onThing;
         fingers.gameObject.SetActive(!done);
@@ -391,6 +414,7 @@ public class Making : Chore
         }
         Ended?.Invoke();
         if (bark) bark.SetActive(false);
+        if (lash) lash.SetActive(true);
     }
 
     void End()

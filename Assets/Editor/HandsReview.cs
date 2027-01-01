@@ -949,7 +949,7 @@ public static partial class HandsCheck
             } Sheet($"longest-{what}"); }
         Take(Tackle.Lure); Step(2);
         Strip("rest", 1);
-        Strip("cast", 20, i => angler.Hold = i < 8);
+        Strip("cast", 25, i => angler.Hold = i < 13);
         Step(2); angler.Reel = true; Step(1.5f); Strip("wind", 10); angler.Reel = false; Step(1);
         Strip("strike", 20, i => { if (i == 1) Hooked(1.2f, 9); angler.Hold = i == 1; angler.Reel = i > 14; });
         (Wide, High, Columns) = (800, 600, 4);

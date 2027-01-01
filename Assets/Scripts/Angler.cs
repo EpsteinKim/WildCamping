@@ -1232,7 +1232,7 @@ public partial class Angler : MonoBehaviour
         float back = Mathf.Clamp01(-(angle - followRest * through) / 70) * (1 - Mathf.Clamp01(3 * strikes)), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
         var at = new Vector3(0.18f, -0.27f, 0.4f) + (Way == Tackle.Fly || sunk > 0 ? new Vector3(0.02f, 0.02f, -0.02f) * back : castArm.At(back)) + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         // After the throw both arms stay stretched out after the lure at the height of the chest, the elbow low, and sink a little; they came down in 0.15 s.
-        at = Vector3.Lerp(at, new Vector3(0.15f, -0.21f - 0.03f * Mathf.InverseLerp(0.3f, 1.25f, Followed), 0.5f), Mathf.SmoothStep(0, 1, reached));
+        at = Vector3.Lerp(at, new Vector3(0.15f, -0.21f + 0.15f * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.1f, 0.6f, Followed))) - 0.03f * Mathf.InverseLerp(0.3f, 1.25f, Followed), 0.5f), Mathf.SmoothStep(0, 1, reached));
         if (Way != Tackle.Fly) at = castArm.Heavy(at);
         // The hand low, to the other side of the lean, and the rod carried well over to its side: the butt some 55 degrees off the line to the fish,
         // so that the last third turns back across the picture to it, the arc of the films. Led across at 38 degrees with the hand high and

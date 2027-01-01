@@ -15,7 +15,7 @@ public static class Settings
         public float master = 1, music = 1, ambience = 1, effects = 1;
         public float padSensitivity = 1, rumble = 1; // the right stick; the pad's motors, 0 is off
         public bool invertY;
-        public int quality = 1, frameLimit = 60;
+        public int quality = 1, frameLimit = 60; // frames a second, or 0: as the display refreshes (Pace)
         public int guide = 2; // markers, outlines and what to do next: 0 off, 1 little, 2 all
     }
 
@@ -54,7 +54,7 @@ public static class Settings
         Now.rumble = Mathf.Clamp01(Now.rumble);
         Now.quality = Mathf.Clamp(Now.quality, 0, 2);
         Now.guide = Mathf.Clamp(Now.guide, 0, 2);
-        if (Now.frameLimit is not (30 or 60 or 120)) Now.frameLimit = 60;
+        if (Now.frameLimit is not (0 or 30 or 60 or 120)) Now.frameLimit = 60;
     }
 
     public static void Remember() => Save.WriteSafely(Path, JsonUtility.ToJson(Now, true));
@@ -65,9 +65,9 @@ public static class Settings
         SoundLevels.Music = Now.music;
         SoundLevels.Ambience = Now.ambience;
         SoundLevels.Effects = Now.effects;
-        // Uncapped, frames pile up on the GPU and arrive unevenly (3 to 60 ms); capped they are all 17 ms.
-        QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = Now.frameLimit;
+        paced = -1; // Pace sets the clock anew
+        // A check or bench: as before, the limiter once, here, and left as the check then sets it (Pace does not touch it).
+        if (Automated) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = Now.frameLimit > 0 ? Now.frameLimit : 60; }
         var cam = Camera.main;
         if (!cam.usePhysicalProperties) cam.fieldOfView = Now.fieldOfView * Steady; // as narrow as it was, if set during fine work
         GroundCover.Reach = Grass[Now.quality];
@@ -85,6 +85,27 @@ public static class Settings
         }
         Fit(cam.pixelWidth, cam.pixelHeight);
     }
+
+    /// How the frames are clocked, each frame (Frame.Update). Uncapped, frames pile up on the GPU and arrive unevenly (3 to 60 ms); capped
+    /// they are all 17 ms. Unity's limiter sleeps to its rate and on this Mac overshoots: 60 came to 58 with frames of 17 to 19 ms while
+    /// the work took 5 (bench -uncapped, 2027-01-02). "화면에 맞춤" (0) waits for the display instead. Only
+    /// once a few frames are drawn, while the window has the focus, and never in a check or bench run: drawn so in a window that cannot be
+    /// seen the game stood before its first frame. Otherwise the limiter at 60.
+    public static void Pace()
+    {
+        if (Automated) return;
+        bool fit = Now.frameLimit == 0 && Time.frameCount > 10 && Application.isFocused;
+        // Every Nth refresh with N the whole number of sixtieths: 120 Hz draws every 2nd (60), 60 every one; a 100 Hz display (this Mac's window
+        // reported 100) every one (100), where rounding would have made it 50.
+        int want = fit ? Mathf.Max(1, Mathf.FloorToInt((float)Screen.currentResolution.refreshRateRatio.value / 60 + 0.05f)) : 0;
+        if (want == paced) return;
+        paced = want;
+        QualitySettings.vSyncCount = want;
+        Application.targetFrameRate = want > 0 ? -1 : Now.frameLimit > 0 ? Now.frameLimit : 60;
+    }
+    static int paced = -1;
+    /// A check or a bench runs this game: it keeps to the limiter.
+    static readonly bool Automated = Application.isBatchMode || Array.Exists(Environment.GetCommandLineArgs(), a => a.EndsWith("check") || a is "-bench" or "-survey" or "-dispatch" or "-vsync");
 
     /// The percentage of each side to render, so that any display costs about what 1440p at 67% does.
     public static float Percentage(int width, int height, int quality) =>

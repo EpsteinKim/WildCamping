@@ -176,11 +176,12 @@ public static class Bench
                 lamp.lantern.position = new Vector3(stand.x, ground.SampleHeight(stand) + Landscape.Bottom + 0.1f, stand.z);
                 typeof(Lantern).GetMethod("Light", (System.Reflection.BindingFlags)36).Invoke(lamp, new object[] { true });
             }
+            if (Has("-glasses")) Glasses.Worn = true; // the polarised ones, for what they cost over water
             var day = FindAnyObjectByType<Day>();
             double start = Day.Clock;
-            float[] spot = After("-at")?.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); // x, z, yaw of a view the survey found
+            float[] spot = After("-at")?.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); // x, z, yaw and, if given, pitch of a view the survey found
             var n = Land.North;
-            foreach (var (name, x, z, up, yaw, pitch) in spot != null ? new[] { ("at", spot[0], spot[1], 1.65f, spot[2], 4f) } : Has("-wall") ? new[]
+            foreach (var (name, x, z, up, yaw, pitch) in spot != null ? new[] { ("at", spot[0], spot[1], 1.65f, spot[2], spot.Length > 3 ? spot[3] : 4f) } : Has("-wall") ? new[]
             {
                 ("foot", 46f + n.x, 1476f + n.y, 1.65f, -12f, -32f), ("ledge", 66f + n.x, 1664.5f + n.y, 1.65f, 20f, -30f), ("shoulder", 70f + n.x, 1876f + n.y, 1.65f, -75f, -22f), ("summit", -109f + n.x, 1806f + n.y, 1.65f, 100f, 12f),
                 ("face", 100f + n.x, 1664.6f + n.y, 1.65f, -0.6f, -20f), ("arm", 49.6f + n.x, 1885.9f + n.y, 1.65f, -94.6f, -10f),

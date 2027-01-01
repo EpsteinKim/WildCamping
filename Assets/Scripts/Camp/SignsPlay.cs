@@ -12,6 +12,11 @@ public static partial class CampLifePlay
 {
     partial class Runner
     {
+        /// `splash` (clear noon), `splash2` (overcast): the white a shallow hooked fish throws as it turns hard, brought about at once (Angler.SplashNow) 3.5 and 6 m off,
+        /// a picture every 0.05 s for 0.6 s, the whole view, a crop at full size and what moved.
+        IEnumerator Splashes(string light, bool overcast) { splashing = true; return Signs(light, 12, overcast, false); }
+        bool splashing;
+
         IEnumerator Signs(string light, float hour, bool overcast, bool lantern)
         {
             var (day, angler, lamp) = (FindAnyObjectByType<Day>(), On<Angler>(), On<Lantern>());
@@ -58,8 +63,8 @@ public static partial class CampLifePlay
             }
             // (Rings are drawn in the build: the wild fish's stood plain by the lantern, s0101 signs4. No proof ring any more.)
             var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            foreach (float far in new[] { 3.5f, 6f, 10f })
-                foreach (bool now in new[] { true, false })
+            foreach (float far in splashing ? new[] { 3.5f, 6f } : new[] { 3.5f, 6f, 10f })
+                foreach (bool now in splashing ? new[] { true } : new[] { true, false })
                 {
                     Angler.Signs = now;
                     typeof(Angler).GetMethod("NewRig", flags)?.Invoke(angler, null); // a fresh line: the one before may have parted (s0101 signs4, 10 m)
@@ -73,10 +78,11 @@ public static partial class CampLifePlay
                     Expect(angler.Sim.Hook(at, 0.4f, 5), $"{far} m {(now ? "new" : "old")}: hooked");
                     var spot = new Vector3(at.x, level, at.z);
                     Look(spot);
-                    float begun = Time.time;
-                    for (int k = 0; k < 20; k++)
+                    if (splashing) { yield return Wait(0.5f); angler.SplashNow(); }
+                    float begun = Time.time, every = splashing ? 0.05f : 0.1f;
+                    for (int k = 0; k < (splashing ? 12 : 20); k++)
                     {
-                        while (Time.time - begun < k * 0.1f)
+                        while (Time.time - begun < k * every)
                         {
                             angler.Reel = angler.Sim.Tension < 7 && Vector3.Distance(angler.Sim.FishPosition, stand) > 2.5f; // not so near that the sim lands it: set back to Hooked, a landed fish hung in the air (s0101, 6 m)
                             // Neither landed nor lost while it is filmed: set back, the game's rules untouched.
@@ -85,10 +91,10 @@ public static partial class CampLifePlay
                             yield return null;
                         }
                         if (k == 0) before = null;
-                        yield return Capture($"signs-{light}-{far:0.0}m-{(now ? "new" : "old")}-{k:00}", Of<Fish>(angler, "fish").transform.position);
+                        yield return Capture($"{(splashing ? "splash" : "signs")}-{light}-{far:0.0}m-{(now ? "new" : "old")}-{k:00}", Of<Fish>(angler, "fish").transform.position);
                         var fish = Of<Fish>(angler, "fish");
-                        int rings = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Count(d => d.isActiveAndEnabled && d.name != "Wake of a fish");
-                        bool vee = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Any(d => d.isActiveAndEnabled && d.name == "Wake of a fish");
+                        int rings = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Count(d => d.isActiveAndEnabled && !d.name.StartsWith("Wake of"));
+                        bool vee = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Any(d => d.isActiveAndEnabled && d.name == "Wake of the hooked fish");
                         var p = angler.Sim.FishPosition;
                         notes.AppendLine($"{light} {far:0.0} m {(now ? "new" : "old")} {k:00} {Time.time - begun:0.00} s: rings {rings}, V {vee}, flash {fish.Flash:0.00}, fish {level - p.y:0.00} m down, water over the bed {level - Ground(p):0.00} m, {Vector3.Distance(p, stand):0.0} m off, tension {angler.Sim.Tension:0.0} N, sun {Weather.Now.Sun:0.00}");
                     }

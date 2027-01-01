@@ -201,16 +201,18 @@ public class Rings : Creature
         if (Random.value < 0.3f * size) Lace(at, Random.Range(0.06f, 0.14f) * Mathf.Max(size, 1), Random.Range(0.8f, 1.6f), way * (speed * 0.1f)); // left lying behind as a trail
     }
 
-    WaterDecal vee;
+    readonly WaterDecal[] vees = new WaterDecal[2]; // 0 a wild fish passing (Signs), 1 the hooked one (Angler): neither takes the other's
+    Texture2D veeShape;
     const float Vee = 5; // metres a side of the picture below, the fish at the middle of its front edge
     /// The V that a big fish just under the surface pushes up: a hump over its back, and on either side a few waves slanting away that die out behind it.
-    /// `size` 1 is the full picture, `high` the first crest in metres, 0 takes it away.
-    public void Wake(Vector3 head, Vector3 way, float size, float high)
+    /// `size` 1 is the full picture, `high` the first crest in metres, 0 takes it away. `which`: 0 a wild fish's, 1 the hooked one's; one picture for both.
+    public void Wake(Vector3 head, Vector3 way, float size, float high, int which = 0)
     {
+        var vee = vees[which];
         if (high <= 0) { if (vee) vee.gameObject.SetActive(false); return; }
-        if (!vee)
+        const int n = 256;
+        if (!veeShape)
         {
-            const int n = 256;
             var picture = new Texture2D(n, n, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Clamp };
             var h = new Color[n * n];
             for (int y = 0; y < n; y++)
@@ -224,10 +226,14 @@ public class Rings : Creature
                     h[y * n + x].r = Mathf.Max(arm * Mathf.Clamp01((behind + 0.2f) / 0.4f), hump) * edge;
                 }
             picture.SetPixels(h); picture.Apply(false, true);
-            vee = new GameObject("Wake of a fish").AddComponent<WaterDecal>();
+            veeShape = picture;
+        }
+        if (!vee)
+        {
+            vees[which] = vee = new GameObject(which == 0 ? "Wake of a fish" : "Wake of the hooked fish").AddComponent<WaterDecal>();
             vee.transform.SetParent(w.transform, false);
             vee.material = new Material(w.ring);
-            vee.material.SetTexture("_Deformation_Texture", picture);
+            vee.material.SetTexture("_Deformation_Texture", veeShape);
             vee.resolution = new Vector2Int(n, n);
         }
         vee.regionSize = Vector2.one * (Vee * size);

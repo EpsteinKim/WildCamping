@@ -17,7 +17,7 @@ public abstract class HeldPage : Chore
     MaterialPropertyBlock block;
     float lift;
     int opened; // the frame of the key that opened it: the same press must not choose something too
-    bool stale, printing;
+    bool stale, printing, padded;
 
     public bool Open { get; private set; }
 
@@ -51,7 +51,7 @@ public abstract class HeldPage : Chore
     protected void Rustle() { if (journal) Voices.Play(journal.rustles, eye.position + eye.forward * 0.3f, 0.5f, 1, 1, 0.08f); }
 
     /// One print after another: turned quickly, only the last choice is drawn.
-    protected void Print() { stale = true; if (!printing && isActiveAndEnabled && Application.isPlaying) StartCoroutine(Printing()); }
+    protected void Print() { (stale, padded) = (true, Controls.PadLast); if (!printing && isActiveAndEnabled && Application.isPlaying) StartCoroutine(Printing()); }
     IEnumerator Printing()
     {
         printing = true;
@@ -63,6 +63,7 @@ public abstract class HeldPage : Chore
     protected void Update()
     {
         if (!Open || Time.timeScale == 0 || Time.frameCount == opened) return;
+        if (padded != Controls.PadLast) Print(); // the other keys
         if (shut) Shut();
         else if (Cursor.lockState == CursorLockMode.Locked) Keys();
     }

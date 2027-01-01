@@ -345,6 +345,7 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 그 빛의 값(2027-01-01, 23시, 2560x1440, 번갈아 네 번씩): 켜면 17.28 ms, 끄면 17.35 ms. 잴 수 있는 차이가 없다.
 - 노를 젓는 중에는 I가 열지 않고 "먼저 E로 노를 거두세요"라고 한다(`Journal.Free`). 의자 위에서는 열린다.
 - 화면 너비의 0.56을 넘는 알림과 설명은 두 줄로 나뉜다(`PadMap.Middle`: 문장 끝, 쉼표, 가운데 빈칸 차례). 열쇠 안내는 전처럼 한 줄이다. 만든 뒤의 글은 `CraftsTests.ResultsPartInTwo`가 한 줄 62자 아래로 지킨다.
+- 시트 아래의 열쇠 줄은 쪽을 넘으면 들어가는 크기로 줄고(`WorkbenchPage.Keys`), 패드에서는 짧은 Y로 덮으라고 한다(`Closes`). 키보드와 패드를 바꿔 잡으면 시트가 다시 그려진다(`HeldPage.padded`). 그림: `bag-pad`, `disgorge-row-pad`.
 - 시트를 덮은 직후에는 낚싯대가 아직 손에 없어 `Rods.Swap`이 거절한다. 그래서 `Belongings.Change`가 돌아올 때까지 기다린다.
 - 재료의 설명은 재료 자체의 쓸모만 말한다. 배우지 않은 물건의 이름은 넣지 않는다.
 - 상인이 없는 오래된 장면으로 빌드하면 안경 줄에서 오류가 난다: 먼저 `WorldBuilder.Build`.

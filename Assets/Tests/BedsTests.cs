@@ -38,6 +38,18 @@ public class BedsTests
     }
 
     [Test]
+    public void APlaceSeenOnlyThroughTheBoxIsNoSoundingAfterASave()
+    {
+        // As JsonUtility brings them back: it writes "" for null.
+        Beds.Restore(new List<Beds.Look> { new() { bed = "물풀", deep = 3, kind = "", foot = "" }, new() { x = 20, bed = "", deep = 10, kind = "", foot = "", over = true }, new() { x = 40, bed = "", deep = 5, kind = "", foot = Beds.Silt } });
+        Assert.That(Beds.Sounded, Is.EqualTo(2), "the one where the line was too short is a sounding too");
+        Assert.That(Beds.Line(Beds.All), Is.EqualTo("창경으로 바닥을 한 군데 보았다. 가장 깊은 데가 3 m쯤."));
+        Assert.That(Beds.Sound(0, 0, 3, Beds.Weed, 10, 5), "and it can still be sounded");
+        Assert.That(Beds.Note(0, 0, 3, "물풀", "붕어", 1, 6), "its first fish is still news");
+        Beds.Restore(null);
+    }
+
+    [Test]
     public void DepthLinesLieWhereTheDepthIsAndNowhereUnsounded()
     {
         // A slope: a metre down for every five outwards, sounded unevenly.

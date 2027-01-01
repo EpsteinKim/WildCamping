@@ -49,6 +49,9 @@ public static partial class CampLifePlay
             Expect(rower.Aboard, "sits in the boat");
             if (rower.Busy) { yield return Press(Key.E); yield return Wait(2); }
 
+            Vector3 seen = new(950, 0, 95); // one only looked at through the box: it must not come back from the save as a sounding
+            Beds.Note(seen.x, seen.z, Deep(seen), "자갈 바닥", null, 0, Save.Clock());
+
             yield return Over(first);
             yield return Shot("plumb-offer");
             yield return Frames("before", 3);
@@ -78,7 +81,7 @@ public static partial class CampLifePlay
         IEnumerator PlumbAgain()
         {
             Expect(Gear.Level(Gear.Thing.Plumb) == 2 && On<Rower>().boat.transform.Find("Sounding lead"), $"the lead stands in the boat, step {Gear.Level(Gear.Thing.Plumb)}");
-            Expect(Beds.Sounded == 4, $"{Beds.Sounded} soundings kept: {string.Join("; ", Beds.All.Select(b => $"{b.foot} {b.deep:0.0} m"))}");
+            Expect(Beds.Sounded == 4 && Beds.All.Count == 5, $"{Beds.Sounded} soundings kept of {Beds.All.Count} places: {string.Join("; ", Beds.All.Select(b => $"{b.foot} {b.deep:0.0} m"))}");
             yield return SeenPage("plumb2-page");
         }
     }

@@ -76,5 +76,10 @@ public static class Beds
     public const float First = 3, Step = 2; // m: the first line sounded, and from line to line, as Plumbed says it; so the guessed ones of five and nine go on as firm ones
     public const string Silt = "앙금", Grit = "굵은 모래", Weed = "물풀 한 가닥", Bare = "긁힌 자국";
 
-    public static void Restore(List<Look> list) => All = list?.Where(l => l != null && float.IsFinite(l.x + l.z + l.deep) && l.bed != null).ToList() ?? new();
+    public static void Restore(List<Look> list)
+    {
+        All = list?.Where(l => l != null && float.IsFinite(l.x + l.z + l.deep) && l.bed != null).ToList() ?? new();
+        // JsonUtility writes "" for null. A foot of "" is a sounding only where the line was too short.
+        foreach (var l in All) { if (l.kind == "") l.kind = null; if (l.foot == "" && !l.over) l.foot = null; }
+    }
 }

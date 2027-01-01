@@ -101,13 +101,14 @@ public static class WaterPage
             foreach (var g in groups) Pen(c.painter2D, new[] { Round(g, here, marks) }, 0.8f, 3);
         };
         // What was seen through the box: how deep it was there, and a fish left hollow for one only seen.
+        var bare = new HashSet<Beds.Look>(); // no room for their figure: a cross alone would tell nothing
         var looked = Beds.All.Where(l => sheet.Holds(new Vector2(l.x, l.z))).ToList();
-        LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c => { foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); if (l.kind != null) Swims(c.painter2D, at, l.hours, 0.5f, fish * 1.1f, false); else Pen(c.painter2D, new[] { new[] { at - new Vector2(5, 5), at + new Vector2(5, 5) }, new[] { at - new Vector2(5, -5), at + new Vector2(5, -5) } }, 0.9f, 3.5f); } };
+        LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c => { foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); if (bare.Contains(l)) continue; if (l.kind != null) Swims(c.painter2D, at, l.hours, 0.5f, fish * 1.1f, false); else Pen(c.painter2D, new[] { new[] { at - new Vector2(5, 5), at + new Vector2(5, 5) }, new[] { at - new Vector2(5, -5), at + new Vector2(5, -5) } }, 0.9f, 3.5f); } };
         var (contour, guess) = Soundings(sheet, looked);
         LastPage.Box(page, Side, Top, Wide, High).generateVisualContent += c => { Pen(c.painter2D, guess, 0.45f, 2.2f); Pen(c.painter2D, contour, 0.85f, 3); };
         var taken = marks.Select(m => new Rect(m.x - fish / 2, m.y - fish / 3, fish, fish * 0.66f)).ToList();
         // A word stands on the side of its thing where it covers least: never another word or a fish.
-        void Put(string words, float w, float h, int size, IEnumerable<Vector2> spots)
+        bool Put(string words, float w, float h, int size, IEnumerable<Vector2> spots)
         {
             Rect? best = null;
             float least = float.MaxValue;
@@ -118,9 +119,10 @@ public static class WaterPage
                 float over = sheet.strokes.Sum(s => s.line.Count(spot.Contains) * s.strong) + contour.Sum(s => s.Count(spot.Contains));
                 if (over < least - 0.5f) (best, least) = (spot, over);
             }
-            if (best is not { } to) return;
+            if (best is not { } to) return false;
             taken.Add(to);
             paper.Write(field, to.x, to.y, w * 1.5f, words, size); // in one line: Write takes the hand for wider than it is
+            return true;
         }
         for (int i = 0; i < groups.Count; i++)
         {
@@ -128,8 +130,8 @@ public static class WaterPage
             var mid = (ring[0] + ring[15]) / 2;
             Put(Letter(i), 44, 60, 64, ring.Select(p => p + (p - mid).normalized * 36 - new Vector2(20, 34)));
         }
-        foreach (var l in looked) taken.Add(new Rect(sheet.On(new Vector2(l.x, l.z)) - new Vector2(fish / 2, fish / 3), new Vector2(fish, fish * 0.66f)));
-        foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); string deep = Beds.Figure(l); float w = LastPage.Long(deep, 44) * 0.9f; Put(deep, w, 44, 44, new Vector2[] { new(-w / 2, 16), new(-w / 2, -60), new(l.kind != null ? fish * 0.7f : 26, -22), new(-w - (l.kind != null ? fish * 0.7f : 26), -22) }.Select(o => at + o)); }
+        foreach (var l in looked) { var half = l.kind != null ? new Vector2(fish / 2, fish / 3) : new Vector2(12, 12); taken.Add(new Rect(sheet.On(new Vector2(l.x, l.z)) - half, half * 2)); }
+        foreach (var l in looked) { var at = sheet.On(new Vector2(l.x, l.z)); string deep = Beds.Figure(l); float w = LastPage.Long(deep, 44) * 0.9f; if (!Put(deep, w, 44, 44, new Vector2[] { new(-w / 2, 16), new(-w / 2, -60), new(l.kind != null ? fish * 0.7f : 26, -22), new(-w - (l.kind != null ? fish * 0.7f : 26), -22), new(14, 10), new(-w - 14, 10), new(14, -54), new(-w - 14, -54) }.Select(o => at + o)) && l.kind == null) bare.Add(l); }
         foreach (var name in sheet.names)
         {
             float w = LastPage.Long(name.words, NameSize) * 0.85f;

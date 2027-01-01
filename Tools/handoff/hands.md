@@ -485,3 +485,10 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - Left: cloth of the upper sleeve still goes through the horn, below the edge of the view: to port at 0.93 s, to starboard 0.87 to 0.97 s.
 - By lamp, one side of the boat a run (`LetGoBoatLamp`, `LetGoBoatLampRight`): two stood still.
 - Sleeve by a lantern at the feet (2027-01-01): it is lit from below, and the side one sees had only an even light (0.06 from all round), so no folds. Bounce.cs `clothes` now gives dry cloth 0.5 of the light thrown up aslant from the lamp's side (1.2 under water) and 0.02 from all round. Seen with `HourLamp`, `HourNoon`, `HourDusk`, `LetGoBoatLamp`; noon and dusk are as before.
+
+## What is pale at dusk, and the sleeve by the lantern (2027-01-01)
+- Cause: Day.cs raises the sky's light about tenfold after sunset, and Wet.hlsl took it back only from materials with a mark in `_Thickness`. What had none (1: thermos, pot, pegs, stump, hut, animals; 3: the lantern while unlit) kept all of it. Now no mark means `OpenNight(1)`; a mark is for what differs.
+- What Bounce.cs lights as held has the raise taken from it already: it sets `_InHand` in the property block and Wet.hlsl leaves it alone. A thermos held and one standing look alike at dusk.
+- Cairns keep `SkyShare^0.35` by night (was all of it): greyer, the quartz on top still the palest spot of the path. Signs (2.4 times the pebbles at 19:30) and the blanket on the line (by eye only) were left as they are.
+- Sleeve by a standing lantern: `clothes = Tinted(..., 0.4)` in Bounce.cs, skin not touched. At 0.6 it was as green as at noon. On a photograph white paper by such a lamp is R/G 2.7 (linear), so a camera would show brown; olive is what an eye used to the lamp sees.
+- Look again with `PaleNoon / PaleDusk / PaleLate / PaleMoonless / PaleMoon / PaleRain` (Assets/Editor/PaleCheck.cs), the trader's back included. It calls RainBuilder.Soakable first: a material made anew in the editor is dry, and its poles shine falsely.

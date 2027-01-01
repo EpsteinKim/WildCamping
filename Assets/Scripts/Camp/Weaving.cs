@@ -19,8 +19,8 @@ public class Weaving : Handwork
     readonly Vector2[] outward; // of a point of a rod, from the trap's axis
     readonly float[] order; // of a point of a rod, 0 to 1 as its rod comes; below 0 for all else
     readonly int first, rods, cord; // indices: what is there from the start, the rods, the cord of the tail
-    readonly int[] band = new int[Kinds];
-    readonly float[] at = new float[Kinds]; // where the bands lie
+    readonly int[] band;
+    readonly float[] at; // where the bands lie
     readonly Trap trap;
     readonly float axis; // its middle over the ground
     float drawn = -1, came = -1;
@@ -29,23 +29,89 @@ public class Weaving : Handwork
     public static bool Can => Shape && Near(Shape) is { sharedMesh: { isReadable: true } };
     static MeshFilter Near(GameObject shape) => System.Array.Find(shape.GetComponentsInChildren<MeshFilter>(true), f => f.name.Contains("LOD0"));
 
-    public Weaving(Making making, Camper camper) : base(making, camper)
+    /// What is the same each time it is woven: the faces in the order of the work, and which point belongs to what. Worked out while the world comes up (Trap), or its first frame took a tenth of a second.
+    class Order
     {
-        var near = Near(Shape);
-        var upright = near.transform == Shape.transform ? Matrix4x4.Scale(near.transform.lossyScale) : Shape.transform.worldToLocalMatrix * near.transform.localToWorldMatrix;
-        mesh = Object.Instantiate(near.sharedMesh);
-        mesh.name = "Trap in the making";
-        mesh.MarkDynamic();
-        whole = System.Array.ConvertAll(mesh.vertices, v => upright.MultiplyPoint3x4(v));
-        var all = new Bounds(whole[0], Vector3.zero);
-        foreach (var v in whole) all.Encapsulate(v);
-        axis = all.center.y; // what stands furthest out is the rim and the withies, alike on all sides
-        now = (Vector3[])whole.Clone();
-        (outward, order) = (new Vector2[whole.Length], new float[whole.Length]);
-        System.Array.Fill(order, -1);
-        var faces = mesh.triangles;
+        public readonly Mesh mesh;
+        public readonly Vector3[] whole;
+        public readonly Vector2[] outward; // of a point of a rod, from the trap's axis
+        public readonly float[] order; // of a point of a rod, 0 to 1 as its rod comes; below 0 for all else
+        public readonly int first, rods, cord; // indices: what is there from the start, the rods, the cord of the tail
+        public readonly int[] band = new int[Kinds];
+        public readonly float[] at = new float[Kinds]; // where the bands lie
+        public readonly float axis; // its middle over the ground
 
-        // The parts are what hangs together; corners that lie in one place are one.
+        public Order()
+        {
+            var near = Near(Shape);
+            var upright = near.transform == Shape.transform ? Matrix4x4.Scale(near.transform.lossyScale) : Shape.transform.worldToLocalMatrix * near.transform.localToWorldMatrix;
+            mesh = Object.Instantiate(near.sharedMesh);
+            mesh.name = "Trap in the making";
+            mesh.MarkDynamic();
+            whole = System.Array.ConvertAll(mesh.vertices, v => upright.MultiplyPoint3x4(v));
+            var all = new Bounds(whole[0], Vector3.zero);
+            foreach (var v in whole) all.Encapsulate(v);
+            axis = all.center.y; // what stands furthest out is the rim and the withies, alike on all sides
+            (outward, order) = (new Vector2[whole.Length], new float[whole.Length]);
+            System.Array.Fill(order, -1);
+            var faces = mesh.triangles;
+
+            var (Root, size) = Parts(whole, faces);
+
+            bool Rod(Bounds b) => b.size.z > 0.5f && b.size.x < 0.15f && b.size.y < 0.15f;
+            bool Ring(Bounds b) => b.size.z < 0.03f && b.min.z > 0.02f;
+            for (int k = 0; k < Kinds; k++) at[k] = 0.06f + (Long * 0.86f - 0.06f) * k / (Kinds - 1);
+            // From over the top down behind, under, and up before the eye, which looks along -x.
+            var starts = new Dictionary<int, (float z, float turn)>();
+            for (int i = 0; i < whole.Length; i++)
+            {
+                int r = Root(i);
+                outward[i] = new Vector2(whole[i].x, whole[i].y - axis).normalized;
+                if (Rod(size[r]) && (!starts.TryGetValue(r, out var s) || whole[i].z < s.z)) starts[r] = (whole[i].z, Mathf.Repeat(Mathf.Atan2(outward[i].y, outward[i].x) * Mathf.Rad2Deg - 60, 360) / 360);
+            }
+            // A rod moves as a whole where it is round: each of its points by itself, it swelled at the thin end.
+            var rings = new Dictionary<(int, int), Vector2>();
+            (int, int) Ringed(int i) { int r = Root(i); return (r, Mathf.RoundToInt(whole[i].z / size[r].max.z * 10)); } // ten steps to a rod
+            for (int i = 0; i < whole.Length; i++)
+                if (starts.TryGetValue(Root(i), out var s))
+                {
+                    order[i] = s.turn;
+                    rings.TryGetValue(Ringed(i), out var sum);
+                    rings[Ringed(i)] = sum + new Vector2(whole[i].x, whole[i].y - axis);
+                }
+            for (int i = 0; i < whole.Length; i++) if (order[i] >= 0) outward[i] = rings[Ringed(i)].normalized;
+
+            var body = new List<(float key, int face)>();
+            for (int i = 0; i < faces.Length; i += 3)
+            {
+                var b = size[Root(faces[i])];
+                var middle = (whole[faces[i]] + whole[faces[i + 1]] + whole[faces[i + 2]]) / 3;
+                float round = Mathf.Repeat(Mathf.Atan2(middle.y - axis, middle.x) * Mathf.Rad2Deg + 70, 360) / 360;
+                if (Rod(b)) { body.Add((1 + order[faces[i]], i)); rods++; }
+                else if (b.size.z > 0.5f) continue; // the dark lining that stands for the gaps from afar: so near one looks through between the rods, by night at the fire
+                else if (!Ring(b)) { body.Add((0, i)); first++; }
+                else if (b.min.z > 0.64f) { body.Add((20 + middle.z * 10 + round * 0.01f, i)); cord++; }
+                else { int k = Mathf.Clamp(Mathf.RoundToInt((b.center.z - at[0]) / (at[1] - at[0])), 0, Kinds - 1); body.Add((3 + 2 * k + round, i)); band[k]++; }
+            }
+            body.Sort();
+            (first, rods, cord) = (first * 3, rods * 3, cord * 3);
+            for (int k = 0; k < Kinds; k++) band[k] *= 3;
+            var sides = new int[body.Count * 3];
+            for (int i = 0; i < body.Count; i++) for (int k = 0; k < 3; k++) sides[i * 3 + k] = faces[body[i].face + k];
+            mesh.subMeshCount = 1;
+            mesh.SetTriangles(sides, 0);
+            mesh.normals = System.Array.ConvertAll(mesh.normals, n => upright.MultiplyVector(n).normalized);
+            mesh.vertices = whole;
+            mesh.bounds = new Bounds(new Vector3(0, axis, 0.45f), new Vector3(0.7f, 0.7f, 1.3f));
+        }
+    }
+    static Order known;
+    static Order Known => known != null && known.mesh ? known : known = new Order();
+    public static void Ready() { if (Can) _ = Known; }
+
+    /// Which corners hang together, those in one place being one, and how large each such part is.
+    internal static (System.Func<int, int> root, Dictionary<int, Bounds> size) Parts(Vector3[] whole, int[] faces)
+    {
         var (same, parent) = (new Dictionary<Vector3Int, int>(), new int[whole.Length]);
         int Root(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
         for (int i = 0; i < whole.Length; i++)
@@ -56,53 +122,16 @@ public class Weaving : Handwork
         for (int i = 0; i < faces.Length; i += 3) { parent[Root(faces[i])] = Root(faces[i + 1]); parent[Root(faces[i + 2])] = Root(faces[i + 1]); }
         var size = new Dictionary<int, Bounds>();
         for (int i = 0; i < whole.Length; i++) { int r = Root(i); if (size.TryGetValue(r, out var b)) { b.Encapsulate(whole[i]); size[r] = b; } else size[r] = new Bounds(whole[i], Vector3.zero); }
+        return (Root, size);
+    }
 
-        bool Rod(Bounds b) => b.size.z > 0.5f && b.size.x < 0.15f && b.size.y < 0.15f;
-        bool Ring(Bounds b) => b.size.z < 0.03f && b.min.z > 0.02f;
-        for (int k = 0; k < Kinds; k++) at[k] = 0.06f + (Long * 0.86f - 0.06f) * k / (Kinds - 1);
-        // From over the top down behind, under, and up before the eye, which looks along -x.
-        var starts = new Dictionary<int, (float z, float turn)>();
-        for (int i = 0; i < whole.Length; i++)
-        {
-            int r = Root(i);
-            outward[i] = new Vector2(whole[i].x, whole[i].y - axis).normalized;
-            if (Rod(size[r]) && (!starts.TryGetValue(r, out var s) || whole[i].z < s.z)) starts[r] = (whole[i].z, Mathf.Repeat(Mathf.Atan2(outward[i].y, outward[i].x) * Mathf.Rad2Deg - 60, 360) / 360);
-        }
-        // A rod moves as a whole where it is round: each of its points by itself, it swelled at the thin end.
-        var rings = new Dictionary<(int, int), Vector2>();
-        (int, int) Ringed(int i) { int r = Root(i); return (r, Mathf.RoundToInt(whole[i].z / size[r].max.z * 10)); } // ten steps to a rod
-        for (int i = 0; i < whole.Length; i++)
-            if (starts.TryGetValue(Root(i), out var s))
-            {
-                order[i] = s.turn;
-                rings.TryGetValue(Ringed(i), out var sum);
-                rings[Ringed(i)] = sum + new Vector2(whole[i].x, whole[i].y - axis);
-            }
-        for (int i = 0; i < whole.Length; i++) if (order[i] >= 0) outward[i] = rings[Ringed(i)].normalized;
-
-        var body = new List<(float key, int face)>();
-        for (int i = 0; i < faces.Length; i += 3)
-        {
-            var b = size[Root(faces[i])];
-            var middle = (whole[faces[i]] + whole[faces[i + 1]] + whole[faces[i + 2]]) / 3;
-            float round = Mathf.Repeat(Mathf.Atan2(middle.y - axis, middle.x) * Mathf.Rad2Deg + 70, 360) / 360;
-            if (Rod(b)) { body.Add((1 + order[faces[i]], i)); rods++; }
-            else if (b.size.z > 0.5f) continue; // the dark lining that stands for the gaps from afar: so near one looks through between the rods, by night at the fire
-            else if (!Ring(b)) { body.Add((0, i)); first++; }
-            else if (b.min.z > 0.64f) { body.Add((20 + middle.z * 10 + round * 0.01f, i)); cord++; }
-            else { int k = Mathf.Clamp(Mathf.RoundToInt((b.center.z - at[0]) / (at[1] - at[0])), 0, Kinds - 1); body.Add((3 + 2 * k + round, i)); band[k]++; }
-        }
-        body.Sort();
-        (first, rods, cord) = (first * 3, rods * 3, cord * 3);
-        for (int k = 0; k < Kinds; k++) band[k] *= 3;
-        var sides = new int[body.Count * 3];
-        for (int i = 0; i < body.Count; i++) for (int k = 0; k < 3; k++) sides[i * 3 + k] = faces[body[i].face + k];
-        mesh.subMeshCount = 1;
-        mesh.SetTriangles(sides, 0);
-        mesh.normals = System.Array.ConvertAll(mesh.normals, n => upright.MultiplyVector(n).normalized);
-        mesh.vertices = whole;
-        mesh.bounds = new Bounds(new Vector3(0, axis, 0.45f), new Vector3(0.7f, 0.7f, 1.3f));
-
+    public Weaving(Making making, Camper camper) : base(making, camper)
+    {
+        var o = Known;
+        mesh = Object.Instantiate(o.mesh);
+        mesh.MarkDynamic();
+        (whole, outward, order, band, at, axis, first, rods, cord) = (o.whole, o.outward, o.order, o.band, o.at, o.axis, o.first, o.rods, o.cord);
+        now = (Vector3[])whole.Clone();
         trap = making.GetComponent<Trap>();
         var willow = trap.Willow;
         frame = Part("Trap in the making", mesh, willow);

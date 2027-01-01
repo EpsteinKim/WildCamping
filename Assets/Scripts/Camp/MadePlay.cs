@@ -77,14 +77,14 @@ public static partial class CampLifePlay
         IEnumerator Make(Making making, Gear.Thing thing, string name, params float[] at)
         {
             making.Begin(Gear.Next(thing).Value);
-            float t = 0, worst = 0; int frames = 0;
+            float t = 0, worst = 0; int frames = 0; var slow = new System.Text.StringBuilder();
             foreach (float s in at)
             {
-                for (; t < s && making.Busy; t += Time.deltaTime) { yield return null; worst = Mathf.Max(worst, Time.deltaTime); frames++; }
+                for (; t < s && making.Busy; t += Time.deltaTime) { yield return null; worst = Mathf.Max(worst, Time.deltaTime); frames++; if (Time.deltaTime > 0.03f) slow.Append($" {t:0.00} s {Time.deltaTime * 1000:0}"); }
                 yield return Shot($"made-{name}-{s:00.0}"); yield return null; yield return null;
             }
             for (float w = 0; making.Busy && w < 20; w += Time.deltaTime) yield return null;
-            Expect(!making.Busy && Gear.Level(thing) > 0, $"{name} made, {t / Mathf.Max(1, frames) * 1000:0.0} ms a frame, the longest {worst * 1000:0} ms");
+            Expect(!making.Busy && Gear.Level(thing) > 0, $"{name} made, {t / Mathf.Max(1, frames) * 1000:0.0} ms a frame, the longest {worst * 1000:0} ms{(slow.Length > 0 ? ", over 30:" + slow : "")}");
         }
     }
 }

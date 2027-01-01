@@ -61,6 +61,7 @@ public class Trap : Chore
         base.Begin(owner);
         (pouch, angler) = (GetComponent<Pouch>(), GetComponent<Angler>());
         Gear.Changed += Made;
+        if (Gear.Level(Gear.Thing.Trap) == 0) Weaving.Ready();
     }
     void OnDestroy() => Gear.Changed -= Made;
 

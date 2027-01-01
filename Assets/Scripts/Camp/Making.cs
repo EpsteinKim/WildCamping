@@ -30,10 +30,13 @@ public class Making : Chore
     /// For sound: a stroke, on glass or not; and it is made.
     public event System.Action<bool> Stroked;
     public event System.Action Ended;
+    /// A log came to lie on the others (Stacking).
+    public event System.Action Laid;
+    internal void Lay() => Laid?.Invoke();
 
     public override bool Busy => t >= 0;
     public override string Down => "Tab으로";
-    public override bool Fine => t >= 0 && work is not (Melting or Printing); // those kneel by themselves
+    public override bool Fine => t >= 0 && work is not (Melting or Printing or Stacking); // those kneel by themselves
     /// Out of the pouch until it is done; a save writes them back into it.
     public Food[] Holds => Busy && !done ? step.needs : new Food[0];
     void Awake()
@@ -73,7 +76,7 @@ public class Making : Chore
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : what.gives == null && what.thing == Gear.Thing.Disgorger && angler.carvedModels ? new Paring(this, camper) : what.gives == null && what.thing == Gear.Thing.Trap && Weaving.Can ? new Weaving(this, camper) : what.gives == null && what.thing is Gear.Thing.Smoker or Gear.Thing.Wall ? new Lashing(this, camper, what.thing == Gear.Thing.Wall ? 2 : 3) : null;
+        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : what.gives == null && what.thing == Gear.Thing.Rings ? new Winding(this, camper) : what.gives == null && what.thing == Gear.Thing.Disgorger && angler.carvedModels ? new Paring(this, camper) : what.gives == null && what.thing == Gear.Thing.Trap && Weaving.Can ? new Weaving(this, camper) : what.gives == null && what.thing == Gear.Thing.Smoker ? new Lashing(this, camper) : what.gives == null && what.thing == Gear.Thing.Wall && Stacking.Can(this, camper) ? new Stacking(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -382,7 +385,7 @@ public class Making : Chore
             if (work.After(dt, t - Long)) return;
             over = true;
             work.Clear();
-            if (work is Melting or Engraving or Winding or Printing or Lashing) { End(); return; } // seen already
+            if (work is Melting or Engraving or Winding or Printing or Lashing or Stacking) { End(); return; } // seen already
             thing.gameObject.SetActive(true);
             thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
             grip.Again();

@@ -835,6 +835,34 @@ public static partial class HandsCheck
         Sheet("chase");
         (Wide, High, Columns) = (800, 600, 4);
     });
+    /// `SamePull`: does a change to how arms and rod look leave the line's pull alone? Instead of a live fish a fixed force straight away from the angler, always fresh. The log has the pull's sum and
+    /// maximum over a strike (2.4 s) and 5 s of winding, and the sums of each half second. Run it with the code before and after: within 2 %.
+    static void SamePull() => Run(() =>
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            foreach (float strength in new[] { 5f, 26f })
+            {
+                Take(way); Step(3);
+                void Pulls(string what, int frames, Action<int> before)
+                {
+                    float most = 0, sum = 0, half = 0; var halves = "";
+                    for (int i = 0; i < frames; i++)
+                    {
+                        before(i);
+                        if (angler.Sim.Fish == FishState.Hooked) { foreach (string f in new[] { "heading", "wanted" }) Set(angler.Sim, f, Vector3.left); Set(angler.Sim, "running", true); Set(angler.Sim, "timer", 99f); typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 1f); }
+                        Step(Dt);
+                        float pull = angler.Sim.Tension; most = Mathf.Max(most, pull); sum += pull * Dt; half += pull * Dt;
+                        if (i % 30 == 29) { halves += $" {half:0.000}"; half = 0; }
+                    }
+                    Debug.Log($"PULL {way} {strength:0} N {what}: sum {sum:0.000} Ns, max {most:0.000} N, line {angler.Sim.LineLength:0.000} m, {angler.Sim.Fish};{halves}");
+                }
+                Pulls("strike", 144, i => { if (i == 6) Hooked(1.2f, 9, 0, strength); angler.Hold = i == 6; });
+                Pulls("wind", 300, i => angler.Reel = true);
+                angler.Reel = false;
+                Call(angler, "NewRig"); Step(1);
+            }
+    });
+
     static void Deeds(Tackle way) => Run(() =>
     {
         (Wide, High, Columns) = (640, 360, 7);

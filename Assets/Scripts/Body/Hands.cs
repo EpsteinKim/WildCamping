@@ -73,7 +73,8 @@ public class Hands : MonoBehaviour
         {
             var level = Quaternion.Inverse(Quaternion.Euler(0, eye.eulerAngles.y, 0));
             Vector3 Rest(int side) => level * (Shoulder(eye, side) - eye.position);
-            chest.Step(dt, eye.eulerAngles.y, angler ? angler.DrawnBack : 0, hauled * fought, angler ? angler.Walking : 0, angler ? angler.Strode : 0, Rest(-1), Rest(1), works[0] ? wrists[0] : null, works[1] ? wrists[1] : null);
+            var past = angler ? angler.Overshot : default;
+            chest.Step(dt, eye.eulerAngles.y, angler ? angler.DrawnBack : 0, hauled * fought, angler ? angler.Walking : 0, angler ? angler.Strode : 0, Rest(-1), Rest(1), works[0] ? wrists[0] - past : null, works[1] ? wrists[1] - past : null);
             works[0] = works[1] = false;
         }
         bool climbing = climber && climber.Climbing, fishing = !climbing && angler && angler.enabled && angler.Rod

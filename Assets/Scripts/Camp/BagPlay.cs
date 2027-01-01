@@ -106,5 +106,52 @@ public static partial class CampLifePlay
             yield return Press(Key.I); yield return Wait(0.5f);
             Expect(!all.Open && !walker.HandsFull && rower.Aboard, "away, still aboard");
         }
+
+        /// Stage `bagaway`: what is picked out on the cloth by day and by night, I on the stool and with the oars in the hands. Pictures bagaway-*.jpg.
+        IEnumerator CarriedAfloat()
+        {
+            var (all, walker, camper, rower, stool) = (On<Belongings>(), On<Walker>(), On<Camper>(), On<Rower>(), On<Stool>());
+            FindAnyObjectByType<Day>().Show(5 * 24 + 11);
+            var fire = camper.fire.transform.position;
+            var hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+            var (pouch, angler) = (On<Pouch>(), On<Angler>());
+            foreach (var f in new[] { Food.Mushroom, Food.Mushroom, Food.Berries, Food.Garlic, Food.Twigs, Food.Twigs, Food.Worm, Food.Hopper, Food.Feather, Food.Hair, Food.Dried }) pouch.Put(f);
+            angler.Tied.Add(new Vector2(0.5f, 1));
+            yield return Go(On(fire + new Vector3(3, 0, 3)), fire);
+            foreach (var (hour, name) in new[] { (11, "noon"), (23, "night") })
+            {
+                FindAnyObjectByType<Day>().Show(5 * 24 + hour); yield return Wait(2);
+                pouch.Show(Food.Feather); yield return Wait(1.5f); yield return Shot($"bagaway-feather-{name}"); yield return Press(Key.Tab); yield return Wait(1);
+                pouch.ShowFly(0); yield return Wait(1.5f); yield return Shot($"bagaway-fly-{name}"); yield return Press(Key.Tab); yield return Wait(1);
+            }
+            FindAnyObjectByType<Day>().Show(6 * 24 + 11); yield return Wait(1);
+            var at = On(fire + new Vector3(-7, 0, -7));
+            typeof(Stool).GetMethod("Build", hidden).Invoke(stool, null);
+            typeof(Stool).GetMethod("Set", hidden).Invoke(stool, new object[] { at, 0f });
+            yield return Go(On(at + new Vector3(0.7f, 0, 0.7f)), at + Vector3.up * Stool.Tall); yield return Wait(0.5f);
+            yield return Press(Key.E); yield return Wait(2.5f);
+            Expect(stool.Sat, $"sits on the stool, {camper.On} at {at - fire}");
+            yield return Press(Key.I); yield return Wait(1.2f);
+            Expect(all.Open && stool.Sat, "I opens it on the stool");
+            yield return Shot("bagaway-stool");
+            yield return Press(Key.I); yield return Wait(1);
+            Expect(!all.Open && stool.Sat && !walker.HandsFull, "away, still on the stool");
+            down.Add(Key.W); Send(); yield return Wait(0.3f); down.Remove(Key.W); Send(); yield return Wait(2.5f);
+
+            rower.boat.Crewed = true;
+            rower.boat.Lay(new Pose(new Vector3(963, 0, 107), Quaternion.Euler(0, 180, 0))); yield return Wait(5);
+            if (!rower.Busy) { yield return Press(Key.W); yield return Wait(2); }
+            down.Add(Key.W); Send(); yield return Wait(2.5f);
+            Expect(rower.Busy, "rows");
+            yield return Press(Key.I); yield return Wait(0.6f);
+            Expect(!all.Open && rower.Busy && !walker.HandsFull, $"I while rowing says what to do first: open {all.Open}");
+            yield return Shot("bagaway-rowing");
+            down.Remove(Key.W); Send(); yield return Wait(0.5f);
+            yield return Press(Key.E); yield return Wait(2);
+            yield return Press(Key.I); yield return Wait(1.2f);
+            Expect(all.Open && rower.Aboard, $"the oars in, I opens it: oars {rower.Busy}");
+            yield return Shot("bagaway-oars-in");
+            yield return Press(Key.I); yield return Wait(0.5f);
+        }
     }
 }

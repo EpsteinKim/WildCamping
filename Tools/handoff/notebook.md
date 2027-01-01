@@ -336,10 +336,13 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 그림: `Logs/hands/what.txt`에 Disgorge, `HandsCheck.Some`. 빌드 단계는 `disgorge`, `disgorge2`(`Camp/DisgorgePlay.cs`): 붕어를 `Meet`로 불러 낚고, 기록의 시각만 규칙이 깊다고 하는 다음 분으로 옮긴다. 빌드에서 모두 돌았다(맨손 5.2초, 도구 2.7초).
 - 까닭을 알리는 글은 무릎을 꿇는 순간 `Teach`로 바로 뜬다. `Hint.Once`는 손이 빌 때까지(`Hint.Hold`) 기다리므로 물고기가 떠난 뒤에야 나왔다. 그때 "revive"는 다음 물고기로 미룬다.
 - 막대와 갈라진 끝은 한 그물(`Split`), 나뭇결은 64x256 그림(`Grain`).
-- 깎는 동안의 잔가지(`Making.Slim`)는 쓰는 도구와 같은 그물에서 나온다: `Angler.Split(굵기)`가 둥근 가지, `Split()`이 다 깎은 것이고 껍질이 벗겨진 데부터 하나에서 다른 하나로 옮긴다. 그림: `WalkCheck.Slimmed`.
+- 깎기는 `Camp/Paring.cs`(Handwork): 칼 여덟 번에 양쪽을 두 번씩 납작하게 깎고(사이마다 가지를 뒤집는다), 마지막에 날을 끝에 대고 눌러 가른다. 칼은 늘 왼손에서 바깥으로 간다. `Angler.Split(굵기)`의 점을 프레임마다 옮긴다(`Shape`). 그림: `WalkCheck.Slimmed`, 빌드는 `disgorge`.
+- 손에 칼이 있는 동안(`Making.Cuts`, `Whittling.Busy`) 작업대의 칼은 보이지 않는다.
 
 ## 가진 것 (2027-01-01)
 - `bag` 단계의 뒤 절반은 `Camp/BagPlay.cs`: 등에 멘 낚싯대, 맨 플라이, 안경을 E로, 통나무와 배에서 펴기, 패드의 십자 아래 길게(시트)와 짧게(보온병).
+- 천에서 고른 작은 것(플라이, 깃털, 털, 벌레)은 앞자락으로 나오며 커지고(`Pouch.Seen`), 고른 것에는 늘 안내 윤곽이 있다. 그림: `WalkCheck.PickedOut`, `PickedOutAtNight`, 빌드는 `bagaway`.
+- 노를 젓는 중에는 I가 열지 않고 "먼저 E로 노를 거두세요"라고 한다(`Journal.Free`). 의자 위에서는 열린다.
 - 시트를 덮은 직후에는 낚싯대가 아직 손에 없어 `Rods.Swap`이 거절한다. 그래서 `Belongings.Change`가 돌아올 때까지 기다린다.
 - 재료의 설명은 재료 자체의 쓸모만 말한다. 배우지 않은 물건의 이름은 넣지 않는다.
 - 상인이 없는 오래된 장면으로 빌드하면 안경 줄에서 오류가 난다: 먼저 `WorldBuilder.Build`.

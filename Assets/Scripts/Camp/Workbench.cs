@@ -96,7 +96,7 @@ public class Workbench : HeldPage
         // Plain Lit took the evening's raised sky whole, and the knife shone white on the dark bench: the shader of the trap and the poles takes it back.
         var blade = angler.carvedSkin ? new Material(angler.carvedSkin) : null;
         if (blade && Shader.Find("WildCamping/Wet") is { } wet) { blade.shader = wet; blade.SetFloat("_Thickness", 5); }
-        if (angler.carvedModels) Lay(angler.CarvedPart("knife", bench, blade), new Vector3(0.015f, top, -0.04f), Quaternion.Euler(0, 65, 90));
+        if (angler.carvedModels) Lay(knife = angler.CarvedPart("knife", bench, blade), new Vector3(0.015f, top, -0.04f), Quaternion.Euler(0, 65, 90));
         bench.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Bench;
     }
 
@@ -113,7 +113,14 @@ public class Workbench : HeldPage
     }
 
     public override string Offer(CampSpot spot) => Is(spot, CampSpot.Kind.Bench) ? "E  작업대에서 만들기" : "";
-    public override void Tick(float dt, Press press) { if (camper.fire.Sim.Lit) Stuff.Ash = true; }
+    public override void Tick(float dt, Press press)
+    {
+        if (camper.fire.Sim.Lit) Stuff.Ash = true;
+        // There is one knife: in the hand it is not on the bench too.
+        bool lies = !(TryGetComponent<Making>(out var making) && making.Cuts) && !(TryGetComponent<Whittling>(out var whittling) && whittling.Busy);
+        if (knife && knife.gameObject.activeSelf != lies) knife.gameObject.SetActive(lies);
+    }
+    Transform knife;
 
     Recipes.Now Now => new() { have = pouch.Count, fire = camper.fire.Sim.Lit, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies, eaten = FlyBook.Fresh(Angler.Catches, Save.Clock()) is { } fresh ? FlyBook.Eaten(fresh) : null, band = FloatBook.Fresh(Angler.Catches, Save.Clock()), line = angler.Carved >= 0 ? Carving.All[angler.Carved] : null, ash = Stuff.Ash && !camper.fire.Sim.Lit };
 

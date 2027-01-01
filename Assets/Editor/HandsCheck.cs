@@ -71,7 +71,8 @@ public static partial class HandsCheck
         Call(angler, "Start");
         if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         hands.Setup();
-        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Anchoring or Lantern)) Object.DestroyImmediate(other);
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Forage or Baiting or Tying or Rods or Rests or Anchoring or Lantern)) Object.DestroyImmediate(other);
+        if (!player.GetComponent<Rests>()) player.AddComponent<Rests>(); // the shelf asks for them (Shelf.PutUp), an older saved scene has none
         foreach (var c in player.GetComponents<Chore>()) c.GetType().GetMethod("Awake", Own)?.Invoke(c, null);
         camper.Begin();
         var p = player.transform.position;

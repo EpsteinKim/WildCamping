@@ -878,6 +878,7 @@ public partial class Angler : MonoBehaviour
             Bump(dt);
         }
         simTip = tip;
+        Overshoots();
         Turn(winds && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)
@@ -1015,7 +1016,7 @@ public partial class Angler : MonoBehaviour
             // A WF5 line is a millimetre thick: so near by, and further off never under a pixel and a half of the screen, the leader a pixel, so that
             // it stays seen and does not fall into dashes on the 67 % picture. At three pixels at the least it was a yellow rope with knots before
             // the eye (Logs/tackle-edit/05-rods-brooktake).
-            float width = fly ? Mathf.Max(0.0018f, away * pixel * 2.25f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * MonoPixels); // the fly line half again as wide for its soft edges
+            float width = fly ? Mathf.Max(0.0018f, away * FlyWide(pixel)) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * MonoPixels); // the fly line half again as wide for its soft edges
             // A weight-forward line thins over its last 2.5 m to the leader (the front taper): drawn even to its end it was a rope.
             if (fly && leaderLine && leaderLine.enabled) width *= Mathf.Lerp(1, 0.6f, Mathf.InverseLerp(all - 2.5f, all, along));
             // The float's line, taken up, thins out over its last two metres to the water: at 12 m real nylon is not seen there, and drawn on at
@@ -1031,6 +1032,8 @@ public partial class Angler : MonoBehaviour
         line.widthCurve = lineCurve;
         line.widthMultiplier = fly ? line.widthMultiplier : 1;
     }
+    /// The fly line's least width at a metre: two pixels and a quarter, and on a large picture a 340th of its height, as it is seen on film (jhRT61Ulz78, 97 to 103 s).
+    float FlyWide(float pixel) => Mathf.Max(2.25f * pixel, 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / 340);
     public static float MonoPixels = 1.6f, MonoDay = 0.12f; // the mono line at least so many pixels wide; its own light by day (was 1.25 and 0.25: hardly seen from tip to water in any cell, rods-round)
     LineRenderer leaderLine, sunkLine;
     Vector3[] linePoints = new Vector3[64];
@@ -1275,9 +1278,9 @@ public partial class Angler : MonoBehaviour
         // so that the last third turns back across the picture to it, the arc of the films. Led across at 38 degrees with the hand high and
         // over to the side of the lean, the rod bent away along the view and read as a stick with a hook at its end (strike3-float-eye).
         float flung = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt)); // up before the eyes, then down to where it holds (xbeaWxipvXg 46.2 to 48.6 s)
-        // Carried past it by their own weight, both arms then give to the fish and come up again, less each time. Without a fish they only go past. The rod turns about its tip for it, which stays where it was: the pull on the fish is the sim's.
-        float past = clock - struckAt - 0.28f, settles = Way == Tackle.Fly ? 0 : past < 0 ? 1 : Mathf.Exp(-3.2f * past) * Mathf.Cos(past * 11) * (past < 0.14f || Sim?.Fish == FishState.Hooked ? 1 : 0);
-        at = Vector3.Lerp(at, new Vector3(Way == Tackle.Fly ? Mathf.Lerp(0.06f, 0.2f, (leanSide + 1) / 2) : Mathf.Lerp(0.09f, 0.2f, (leanSide + 1) / 2), (Way == Tackle.Fly ? -0.14f - 0.03f * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) : -0.23f + 0.23f * flung + 0.09f * settles) - 0.03f * yields, 0.34f - (Way == Tackle.Fly ? 0 : 0.06f * flung) + 0.025f * yields), struck); // drawn down by the fish
+        // Carried past it by their own weight, both arms then give to the fish and come up again, less each time. Without a fish they only go past. Drawn only (Overshoots).
+        float past = clock - struckAt - 0.28f; settles = struck * (Way == Tackle.Fly ? 0 : past < 0 ? 1 : Mathf.Exp(-3.2f * past) * Mathf.Cos(past * 11) * (past < 0.14f || Sim?.Fish == FishState.Hooked ? 1 : 0));
+        at = Vector3.Lerp(at, new Vector3(Way == Tackle.Fly ? Mathf.Lerp(0.06f, 0.2f, (leanSide + 1) / 2) : Mathf.Lerp(0.09f, 0.2f, (leanSide + 1) / 2), (Way == Tackle.Fly ? -0.14f - 0.03f * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) : -0.23f + 0.23f * flung) - 0.03f * yields, 0.34f - (Way == Tackle.Fly ? 0 : 0.06f * flung) + 0.025f * yields), struck); // drawn down by the fish
         // The fly caster's hand goes 30 to 40 cm with the stroke, up beside the ear and back, and forward again (reference-rods.md).
         // Elbow out and the hand beside and behind the eye: a caster looking ahead does not see hand or reel on the back cast.
         // Back to about 1 o'clock, the hand by the ear and ahead of it: the butt and reel stay at the right edge of the view all through the back
@@ -1346,7 +1349,7 @@ public partial class Angler : MonoBehaviour
         float gives = turns * (0.004f + 0.009f * Mathf.PerlinNoise(clock * 0.8f, 44)) * (1 + 1.2f * heavy); // more at one turn than at the next
         float nods = fights ? 0 : turns * Mathf.Lerp(0.25f, 1.3f, heavy) * cranked.z; // the tip, once a turn
         at += new Vector3(Stray(41), Stray(42) - gives * cranked.z, 0.6f * Stray(43) + gives * cranked.y);
-        rod.SetLocalPositionAndRotation(at + drawnTo + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * (0.006f + 0.02f * struck), 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle - trails + nods + 0.09f / RodLength * Mathf.Rad2Deg * settles * struck + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - (Way == Tackle.Float ? 2 + FloatUp * pulled - 8 * sideOn : Way == Tackle.Lure ? 2 + FightUp * pulled + pump : 10) * up + (PoseB ? 15 : 0) * up + (Way == Tackle.Fly ? FlyRunLower : RunLower) * low + 4 * Mathf.SmoothStep(0, 1, flyNear) + NearPitch * closing - LiftAngle + Drift(3) * 1.6f + shake * (1.5f + 5 * struck), -5 + (Way == Tackle.Fly ? 26 * side + 38 * leanSide * struck - 36 * Mathf.SmoothStep(0, 1, flyNear) : acrossTo * Mathf.Max(up, struck)) * (1 - (Way == Tackle.Float ? 0.6f : 0.45f) * low) + NearSide * leanSide * closing - 11 * across + (Way == Tackle.Fly ? 0 : 16 * back * back) + Drift(4) * 1.6f + 0.8f * turns * cranked.y, -12 * side + (Way == Tackle.Fly ? 15 * leanSide * struck : ReelRoll * Mathf.Max(struck, up * (1 - closing))) - 12 * across + 1.5f * turns * cranked.z));
+        rod.SetLocalPositionAndRotation(at + drawnTo + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * (0.006f + 0.02f * struck), 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle - trails + nods + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - (Way == Tackle.Float ? 2 + FloatUp * pulled - 8 * sideOn : Way == Tackle.Lure ? 2 + FightUp * pulled + pump : 10) * up + (PoseB ? 15 : 0) * up + (Way == Tackle.Fly ? FlyRunLower : RunLower) * low + 4 * Mathf.SmoothStep(0, 1, flyNear) + NearPitch * closing - LiftAngle + Drift(3) * 1.6f + shake * (1.5f + 5 * struck), -5 + (Way == Tackle.Fly ? 26 * side + 38 * leanSide * struck - 36 * Mathf.SmoothStep(0, 1, flyNear) : acrossTo * Mathf.Max(up, struck)) * (1 - (Way == Tackle.Float ? 0.6f : 0.45f) * low) + NearSide * leanSide * closing - 11 * across + (Way == Tackle.Fly ? 0 : 16 * back * back) + Drift(4) * 1.6f + 0.8f * turns * cranked.y, -12 * side + (Way == Tackle.Fly ? 15 * leanSide * struck : ReelRoll * Mathf.Max(struck, up * (1 - closing))) - 12 * across + 1.5f * turns * cranked.z));
         // A turn of the view faster than a person swings 3.7 m of rod: the rod comes after, its tip no faster than about 7 m/s from turning, and
         // catches up softly. About the hand, which goes with the body; aim and cast stay the view's.
         // At rest with the line on the water the fly rod points after the fly, a little under level, its tip some 90 cm over the water with the line hanging from it, as
@@ -1576,6 +1579,22 @@ public partial class Angler : MonoBehaviour
     }
 
     /// The blank drawn along the beam: rings round its centre line, turned with it without twisting; the guides on it.
+    float settles;    // how far the arms are past their place after a strike: 1 is 9 cm
+    Vector3 overshot; // and by how much that moves the drawn tip
+    /// The hands' way past their place: the chest is not to follow it, or it took the rod along in the next frame (Hands.Within).
+    public Vector3 Overshot => eye.up * (0.09f * settles);
+
+    /// After bend and sim, on the drawn rod alone: posed with it, the rod's tip took it to the line and a strike pulled otherwise than before (HandsReview.SamePull).
+    void Overshoots()
+    {
+        overshot = default;
+        if (Mathf.Abs(settles) < 1e-4f) return;
+        var at = rod.InverseTransformPoint(tip);
+        rod.position += Overshot;
+        rod.RotateAround(rod.position, Vector3.Cross(eye.up, rod.forward).normalized, 0.09f / RodLength * Mathf.Rad2Deg * settles);
+        overshot = rod.TransformPoint(at) - tip;
+    }
+
     Vector3 BuildRod()
     {
         var beam = Beam();
@@ -1747,7 +1766,7 @@ public partial class Angler : MonoBehaviour
             if (hanging > 0 && Sim.Fish == FishState.Landed && n > 0) p = Vector3.Lerp(p, Vector3.Lerp(Sim.Line[0], lipAt, i / (float)n), Mathf.SmoothStep(0, 1, hanging) * Mathf.Clamp01(landedPull / 2));
             p.y = Mathf.Max(p.y, GroundAt(p) + 0.005f);
             if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
-            line.SetPosition(i, p);
+            line.SetPosition(i, p + overshot * (1 - (float)i / n)); // from the tip that is seen
         }
         line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
         Drown(n);
@@ -2421,7 +2440,7 @@ public partial class Angler : MonoBehaviour
         // The loose line to the hand and reel as wide as the rest where it is furthest, at the first ring: at its 1.3 mm it was some two pixels
         // there and fell into dashes as the line outside did.
         // Reckoned at the forefinger, the middle of this short line: at the first ring, twice as far as the reel, it came out as thick as a pencil beside the reel.
-        if (fly) loose.widthMultiplier = Mathf.Max(0.0015f, Vector3.Distance(eye.position, Forefinger()) * pixel * 2.25f); // half again for the soft edges (AnglerTackle, the edge)
+        if (fly) loose.widthMultiplier = Mathf.Max(0.0015f, Vector3.Distance(eye.position, Forefinger()) * FlyWide(pixel)); // half again for the soft edges (AnglerTackle, the edge)
         const int Between = 3; // points in each stretch between two rings, for the slack
         int rings = Made.guides.Length + 2, most = (rings - 1) * Between + 1;
         if (threadPath.Length != rings) (threadPath, ringPath, widthKeys, innerWidths) = (new Vector3[rings], new Vector3[most], new Keyframe[0], new AnimationCurve());

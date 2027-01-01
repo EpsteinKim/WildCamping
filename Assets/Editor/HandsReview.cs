@@ -835,6 +835,34 @@ public static partial class HandsCheck
         Sheet("chase");
         (Wide, High, Columns) = (800, 600, 4);
     });
+    /// `SamePull`: does a change to how arms and rod look leave the line's pull alone? Instead of a live fish a fixed force straight away from the angler, always fresh. The log has the pull's sum and
+    /// maximum over a strike (2.4 s) and 5 s of winding, and the sums of each half second. Run it with the code before and after: within 2 %.
+    static void SamePull() => Run(() =>
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            foreach (float strength in new[] { 5f, 26f })
+            {
+                Take(way); Step(3);
+                void Pulls(string what, int frames, Action<int> before)
+                {
+                    float most = 0, sum = 0, half = 0; var halves = "";
+                    for (int i = 0; i < frames; i++)
+                    {
+                        before(i);
+                        if (angler.Sim.Fish == FishState.Hooked) { foreach (string f in new[] { "heading", "wanted" }) Set(angler.Sim, f, Vector3.left); Set(angler.Sim, "running", true); Set(angler.Sim, "timer", 99f); typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 1f); }
+                        Step(Dt);
+                        float pull = angler.Sim.Tension; most = Mathf.Max(most, pull); sum += pull * Dt; half += pull * Dt;
+                        if (i % 30 == 29) { halves += $" {half:0.000}"; half = 0; }
+                    }
+                    Debug.Log($"PULL {way} {strength:0} N {what}: sum {sum:0.000} Ns, max {most:0.000} N, line {angler.Sim.LineLength:0.000} m, {angler.Sim.Fish};{halves}");
+                }
+                Pulls("strike", 144, i => { if (i == 6) Hooked(1.2f, 9, 0, strength); angler.Hold = i == 6; });
+                Pulls("wind", 300, i => angler.Reel = true);
+                angler.Reel = false;
+                Call(angler, "NewRig"); Step(1);
+            }
+    });
+
     static void Deeds(Tackle way) => Run(() =>
     {
         (Wide, High, Columns) = (640, 360, 7);
@@ -1432,6 +1460,25 @@ public static partial class HandsCheck
     {
         for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; film(stroke % 2 == 0 ? "back" : "forward", 8); }
         angler.Hold = false; film("down", 10);
+    });
+    /// `FlySeen`: the fly line as large as on the screen (2560 x 1440), in the back cast and on the water at 19:30; a third picture goes over the 12 GB. In the strips it is as wide again as in play.
+    static void FlySeen() => Run(() =>
+    {
+        LongSize(2560, 1);
+        Take(Tackle.Fly); Step(1.5f);
+        for (int stroke = 0; stroke < 2; stroke++) { angler.Hold = stroke == 0; Step(0.8f); }
+        angler.Hold = true; Step(0.5f); Seen(Eyes); Step(0.3f);
+        angler.Hold = false; Step(3.5f);
+        foreach (float hour in new[] { 19.5f }) { Object.FindAnyObjectByType<Day>().Show(hour); Step(0.5f); Seen(Eyes); var m = Of<Material>(angler, "flyLineStill"); Debug.Log($"FLYLIT {hour}: lit {Of<float>(angler, "flyLit"):0.00}, own light {m.GetColor("_EmissiveColor")}, colour {m.GetColor("_BaseColor")}"); }
+        Sheet("fly-seen");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+    /// `FlyStrikes`: the strike with the fly rod, line on the water, the fish hooked as the key goes down.
+    static void FlyStrikes() => FlyFilm("strike", true, film =>
+    {
+        angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt);
+        angler.Hold = false; Step(5);
+        film("rest", 3); Hooked(0.4f, 7, 0, 5); angler.Hold = true; Step(Dt); angler.Hold = false; film("struck", 21);
     });
     static void FlyPulls() => FlyFilm("pull", true, film =>
     {

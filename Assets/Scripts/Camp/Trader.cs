@@ -309,7 +309,7 @@ public class Trader : Chore
         if (Row() is { } favour) { if (found && lines.Count > 0) (lines[0].gap, favour.gap) = (true, false); lines.Insert(found ? 0 : lines.Count, favour); }
         lines.Add(new() { name = giving ? "물건 보기" : "가져온 것 넘기기", gap = true, choose = Turn });
         lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
-        string how = none ? giving ? "지금은 넘길 것이 없습니다. 오후 세 시 전에 물고기를 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
+        string how = none ? giving ? "넘길 것이 없습니다. 오후 세 시 전에 물고기를 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
             : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : $"푼으로 가져갑니다. {Trade.Usual * 1000:0} g쯤 되는 물고기 한 마리가 {Trade.Worth(Barter.Fish, Trade.Usual)}푼이고, 클수록 더 받습니다";
         if (giving && Trade.Asks is { } asks) how = (none ? how + "\n" : "") + $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 찾습니다. 그것은 값을 두 배로 적습니다";
         else if (!giving && Trade.Next is { } next) how += $"\n다음에 올 때는 {next}{(Closed(next) ? "을" : "를")} 찾는다고, 값을 두 배로 쳐 준다고 적혀 있습니다";

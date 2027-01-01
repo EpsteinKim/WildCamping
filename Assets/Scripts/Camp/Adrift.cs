@@ -165,7 +165,7 @@ public class Adrift : Chore
         grip = new Grip(look, eye, 0.8f);
         hold = HandHold.Pinch(look, new Vector3(0, -0.1f, 0), Vector3.forward, Vector3.left);
         int n = OldFloat.Passed(Angler.Catches);
-        Hint.Explain("누가 잃은 옛 찌다. 물고기 세 마리가 칼로 새겨져 있다. " + (n == 0 ? "N을 눌러 수첩에서 견주어 보세요" : n == 3 ? "셋 다 이미 넘어섰다" : $"그중 {n}마리는 이미 넘어섰다"));
+        Hint.Explain("먼저 여기서 낚던 이의 찌다. 제일 큰 세 마리를 칼로 새겨 두었다. " + (n == 0 ? "N을 눌러 수첩에서 견주어 보세요" : n == 3 ? "셋 다 이미 넘어섰다" : $"그중 {n}마리는 이미 넘어섰다"));
     }
 
     /// Before the eyes, turned once round so that the notches are seen.

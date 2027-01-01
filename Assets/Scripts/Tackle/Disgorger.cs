@@ -38,8 +38,7 @@ public partial class Angler
     {
         var all = new GameObject("Disgorger").transform;
         all.SetParent(parent, false);
-        var wood = Stained(Color.white, 0.22f);
-        wood.SetTexture("_BaseColorMap", Grain());
+        var wood = StickWood;
         Small("Stick", Split(), wood, all);
         var loop = new Vector3[15];
         for (int i = 0; i < loop.Length; i++) { float w = Mathf.PI * 2 * i / 14; loop[i] = new Vector3(0.006f * Mathf.Sin(w), 0.002f * Mathf.Cos(w), -StickLong - 0.014f - 0.02f * Mathf.Cos(w)); }
@@ -47,8 +46,13 @@ public partial class Angler
         return all;
     }
 
+    internal Material StickWood { get { var wood = Stained(Color.white, 0.22f); wood.SetTexture("_BaseColorMap", Grain()); return wood; } }
+
+    /// Half of how thick the green twig is that it is cut from, without the bark.
+    internal const float Green = 0.0056f;
     /// Stick and fork of one piece: two halves that meet along the middle, and part from the cut on. Flat, widest towards its rounded end.
-    static Mesh Split()
+    /// `green`: the round twig before the knife, so thick; vertex for vertex the same mesh (Making).
+    internal static Mesh Split(float green = 0)
     {
         const int rows = 44, round = 10, ring = round + 3;
         const float cut = 0.011f;
@@ -59,8 +63,9 @@ public partial class Angler
             for (int i = 0; i <= rows; i++)
             {
                 float v = i / (float)rows, z = StickLong * Mathf.Pow(v, 1.5f), u = z / StickLong, tip = Mathf.Clamp01(z / cut); // closer together at the fork
-                float inner = 0.0032f * Mathf.Pow(1 - tip, 0.8f);
+                float inner = green > 0 ? 0 : 0.0032f * Mathf.Pow(1 - tip, 0.8f);
                 float wide = Mathf.Lerp(0.0052f, 0.0045f, Mathf.SmoothStep(0, 1, z / 0.03f)) + 0.0014f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.6f, 0.95f, u)), thick = Mathf.Lerp(0.0007f, 0.0017f, Mathf.Sqrt(tip));
+                if (green > 0) wide = thick = green * (1 + 0.05f * Mathf.Sin(z * 60));
                 float end = Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(Mathf.InverseLerp(0.95f, 1, u), 2))) * Mathf.Sqrt(Mathf.Clamp01(z / 0.0015f)); // rounded off at both ends
                 float middle = inner > 0 ? (inner + wide) / 2 : 0;
                 (inner, wide, thick) = (Mathf.Lerp(middle, inner, end), Mathf.Lerp(middle, wide, end), thick * end);
@@ -71,7 +76,7 @@ public partial class Angler
                     bool face = k > round; // the cut face, with corners of its own
                     float a = face ? Mathf.PI * (k - round - 1.5f) : Mathf.PI * (0.5f - k / (float)round);
                     at.Add(bend + new Vector3(side * (face ? inner : inner + (wide - inner) * Mathf.Cos(a)), thick * Mathf.Sin(a), 0));
-                    out_.Add(face ? Vector3.left * side : new Vector3(side * Mathf.Cos(a) * 0.38f, Mathf.Sin(a), 0).normalized);
+                    out_.Add(face ? Vector3.left * side : new Vector3(side * Mathf.Cos(a) * (green > 0 ? 1 : 0.38f), Mathf.Sin(a), 0).normalized);
                     uv.Add(new Vector2(0.5f + side * (face ? 0.02f : 0.02f + 0.48f * k / round), u));
                     if (i == rows || k == round || k == ring - 1) continue;
                     int p = first + i * ring + k, q = p + ring;

@@ -82,9 +82,10 @@ public class Making : Chore
         bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
         bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker or Gear.Thing.Wall or Gear.Thing.Disgorger;
-        if (twig) Twig(look);
+        slim = what.gives == null && what.thing == Gear.Thing.Disgorger;
+        if (slim) Slim(look); else if (twig) Twig(look);
         if (hung) lantern.Aside(true);
-        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
+        var size = twig ? new Bounds(new Vector3(0, -Below, 0), Vector3.one * (slim ? 2 * Angler.Green : 0.022f)) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Rings => angler.RingLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, Gear.Thing.Woodfish => GetComponent<Workbench>().Woodfish, Gear.Thing.Window => GetComponent<Peering>().Look(Gear.Level(what.thing) + 1), Gear.Thing.Plumb => GetComponent<Sounding>().Look(), _ => angler.SpoolLook,
         }, look);
@@ -217,6 +218,8 @@ public class Making : Chore
 
     // --- the rod rest: a forked twig peeled from its tips down
     const float Tips = 0.09f, Low = -0.15f, Held = 0.26f, Tall = 0.056f; // m from its crotch: where the peeling begins and ends, and how far below it the left hand has it; m from the fingers to where the strip still hangs on
+    bool slim; // the twig for the disgorger: half as thick, and held nearer
+    float Below => slim ? 0.118f : Held;
     Transform strip;
     GameObject bark;
     Mesh peeled;
@@ -238,6 +241,40 @@ public class Making : Chore
             if (v.y < cut + 0.011f * Mathf.Sin(round * 2 + 90 * cut) + 0.005f * Mathf.Sin(round * 5)) for (int k = 0; k < 3; k++) left.Add(barkSides[i + k]);
         }
         peeled.SetTriangles(left, 0);
+        if (slim) Cut();
+    }
+
+    // --- the disgorger: a slim twig, cut flat and split at its end as the bark comes off
+    Mesh blank;
+    Vector3[] green, flat, greenOut, flatOut, cutAt, cutOut;
+    void Slim(Transform look)
+    {
+        var rests = GetComponent<Rests>();
+        blank = Angler.Split(Angler.Green);
+        var made = Angler.Split();
+        (green, flat, greenOut, flatOut) = (blank.vertices, made.vertices, blank.normals, made.normals);
+        (cutAt, cutOut) = ((Vector3[])green.Clone(), (Vector3[])greenOut.Clone());
+        Pot.Discard(made);
+        var upright = new GameObject("Slim twig").transform;
+        upright.SetParent(look, false);
+        upright.localRotation = Quaternion.Euler(-90, 0, 0); // the fork up
+        Angler.Small("Wood", blank, angler.StickWood, upright);
+        strip = new GameObject("Strip of bark").transform;
+        Instantiate(rests.strip, strip);
+        peeled = Angler.Split(Angler.Green + 0.0006f);
+        peeled.uv = System.Array.ConvertAll(peeled.uv, v => new Vector2(v.x * 0.48f, v.y * 0.25f)); // as large as on the strip
+        bark = Angler.Small("Bark", peeled, strip.GetComponentInChildren<MeshRenderer>(true).sharedMaterials[0], upright);
+        (barkAt, barkSides, cut) = (System.Array.ConvertAll(peeled.vertices, v => new Vector3(v.x, v.z, v.y)), peeled.triangles, 1);
+    }
+    void Cut()
+    {
+        for (int i = 0; i < green.Length; i++)
+        {
+            float k = Mathf.SmoothStep(0, 1, (green[i].z - cut - 0.012f) / 0.02f);
+            (cutAt[i], cutOut[i]) = (Vector3.Lerp(green[i], flat[i], k), Vector3.Lerp(greenOut[i], flatOut[i], k));
+        }
+        blank.SetVertices(cutAt);
+        blank.SetNormals(cutOut);
     }
 
     void Twig(Transform look)
@@ -316,7 +353,7 @@ public class Making : Chore
             grip.Again();
         }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : slim ? new Vector3(-0.045f, -0.105f, 0.37f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : boxed ? new Vector3(-0.19f, -0.2f, 0.7f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
@@ -332,10 +369,11 @@ public class Making : Chore
         if (strip)
         {
             // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.
-            float at = Mathf.Lerp(Tips, Low, (n + down) / many), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
+            float at = slim ? Mathf.Lerp(0.004f, -0.085f, (n + down) / many) : Mathf.Lerp(Tips, Low, (n + down) / many), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
             if (!done) Peel(at);
-            strip.localScale = new Vector3(1, much, 1);
-            fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at + Held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
+            if (slim) much *= 0.5f;
+            strip.localScale = new Vector3(slim ? 0.5f : 1, much, slim ? 0.5f : 1);
+            fingers.SetPositionAndRotation(middle + view * new Vector3((slim ? 0.0105f : 0.016f) + 0.03f * off, at + Below - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
         }
         camper.Held[0] = onThing;
         fingers.gameObject.SetActive(!done);
@@ -371,6 +409,7 @@ public class Making : Chore
         }
         Ended?.Invoke();
         if (bark) bark.SetActive(false);
+        if (slim) { blank.SetVertices(flat); blank.SetNormals(flatOut); }
     }
 
     void End()
@@ -383,6 +422,7 @@ public class Making : Chore
         Pot.Discard(thing.gameObject);
         Pot.Discard(fingers.gameObject);
         if (peeled) Pot.Discard(peeled);
+        if (blank) Pot.Discard(blank);
         if (!done) foreach (var f in step.needs) pouch.Put(f);
     }
 }

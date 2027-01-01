@@ -1,6 +1,6 @@
 #include "Assets/Shaders/Lamp.hlsl"
 float4 _Hearth; // the fire's light (Campfire): xyz where, w candela
-float _Sheen, _Glints, _Shut, _Ripple, _Waves, _WaveSize, _Veil;
+// _Sheen, _Glints, _Shut, _Ripple, _Waves, _WaveSize, _Veil: in UnityPerMaterial (FishSkinProperties.hlsl)
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 // HDRP gives a skin the sky on all sides: chrome, a carp in the hands mirrored a bright horizon down to two thirds of its flank. In truth only the back mirrors the sky;

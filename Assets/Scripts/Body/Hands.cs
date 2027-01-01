@@ -332,7 +332,14 @@ public class Hands : MonoBehaviour
             float still = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Waiting, 1, crossed));
             made.Wrist = Vector3.Lerp(made.Wrist, hangs.position + turn * (made.Wrist - angler.Cradle), still);
             made.Rotation = Quaternion.Slerp(made.Rotation, turn * made.Rotation, still);
+            // Aside and a little lower, the palm turned up, until the fish is over it: waiting on the way to where it will hang, the open hand stood
+            // between the eye and the small fish rising to it, from 0.2 to 0.7 s (landsmall-f5). In under it as it comes.
+            aside = Mathf.MoveTowards(aside, angler.Comes ? 1 : 0, dt / (angler.Comes ? 0.4f : 0.3f));
+            float off = Mathf.SmoothStep(0, 1, aside);
+            made.Wrist += eye.TransformVector(new Vector3(-0.13f, -0.07f, -0.03f) * off);
+            made.Rotation = Quaternion.AngleAxis(-30 * off, eye.forward) * made.Rotation;
         }
+        else aside = 0;
         var goal = eye.InverseTransformPoint(made.Wrist + (toLine && !waits ? angler.StillToCome : Vector3.zero));
         float way = Vector3.Distance(from.Wrist, goal);
         crossed = Mathf.Min(1, crossed + dt / Mathf.Max(angler.Kneeling ? 3.5f * way : 0, (0.39f + 0.81f * way) * (toLine ? 1.3f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked && !angler.Reel && job == Job.Crank ? 0.8f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1))); // water brakes a hand: a third of a second to its own width
@@ -637,6 +644,7 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(onNeck.Bend[f, j], HandShape.Loose(f, j, 1), open);
     }
 
+    float aside; // the waiting hand held aside (waits)
     const float Waiting = 0.68f; // of the way: beside where the fish will hang, open
 
     // How a fish lies in the fork of the hand, by half the height of its body. Searched for on crucian, trout and carp from the player's eye: the least of the open palm seen,

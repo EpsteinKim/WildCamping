@@ -71,8 +71,8 @@ Shader "WildCamping/Spray"
                     float off = 0.75 * max(smoothstep(6, 14, length(i.world)), smoothstep(0.03, 0.09, fine)); // never quite closed: fully it was a flat pale blob with no inner form at dusk (m0101)
                     float churned = lies * saturate((1 - i.colour.r) * 4); // red 0.75: water beaten by oars and hull, thick with air, white for half its life
                     float gone = lerp(0.48 + 0.36 * age - 0.3 * off, lerp(0.47 + 0.4 * pow(age, 0.75), 0.42 + 0.45 * age * age, churned) + 0.25 * (1 - rim), lies);
-                    a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.65 * smoothstep(0.4, 1, rim) * (1 - off), 0.75, lies); // a sheet is white only where it tears
-                    veil = lerp(0.26 * i.colour.a, 0.1 * i.colour.a * i.colour.a, lies) * rim; // the clear water of a sheet, or the small bubbles under the lace
+                    a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.78 * smoothstep(0.3, 0.85, rim), 0.75, lies); // a sheet is white only where it tears: its torn rim, the clear water inside dark, as small or far as it is (a crown, not one white patch at 0.1 s, m0101)
+                    veil = lerp(0.16 * i.colour.a, 0.1 * i.colour.a * i.colour.a, lies) * rim; // the clear water of a sheet, or the small bubbles under the lace
                 }
                 else a = saturate(1 - r2) * saturate(1.6 - r2 * 1.6); // a streak, firm in the middle
                 if (_Foam <= 0) a *= i.colour.a;

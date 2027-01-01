@@ -200,6 +200,8 @@ public class Arm : MonoBehaviour
     public void Wet(float amount) => skinWetAt = Mathf.Max(skinWetAt, Time.time - SkinDries * (1 - amount));
 
     bool dived;
+    /// The wrist is under water.
+    public bool Dived => dived;
     float deep; // 0 in the air to 1 under water, over half a second
     /// How dark the wet cloth is under water, by what it is out of it. The water's own light lies over it there: as dark as out of it, it came to 0.7 of the bed (0.45 as dark, to the very bed), and the hands seemed cut off at the wrist. Not above 1.2: at 1.6 the wet cloth over the water, which takes the same number, was a pitch black band.
     public static float Sunk = 1.2f;

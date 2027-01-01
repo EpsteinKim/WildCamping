@@ -85,7 +85,9 @@ public static partial class CampLifePlay
                     // The button is heard a frame or two after it is let go: as a hand learns to, so much earlier.
                     float runs = float.IsNaN(last) ? 0 : Mathf.Max(0, last - short_);
                     last = short_;
-                    if (short_ < 1.2f + 1.5f * runs) break; // as the words say: when the ring touches the hoop, not when it is over it
+                    // As the words say now: when the ring lies over the hoop. When it touched it, 1.2 m short, the rig came down short: the ring shows
+                    // where it lands (Angler.Lands, RodCastCurve), so touching was outside the hoop (its 0.7 m and the ring's 0.5 m and more).
+                    if (short_ < 0.15f + 1.5f * runs) break;
                 }
                 left = false; Send();
                 var ring = angler.Lands; yield return null; ring = angler.Lands ?? ring; yield return null; ring = angler.Lands ?? ring;

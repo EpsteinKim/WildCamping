@@ -274,7 +274,7 @@ public class HoopAfloat : Chore
         Rest();
         if (Hoops.At < 0) return;
         Hint.Say(angler && angler.Way == Tackle.Fly ? "고리가 떴다. 여기 서서 다섯 번 던져 보세요. 세 번 들어가면 익힌 것입니다"
-            : "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 버들 고리에 닿으면 놓으세요. 다섯 번에 세 번이면 됩니다");
+            : "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 버들 고리와 겹치면 놓으세요. 다섯 번에 세 번이면 됩니다");
 
         void Reach(Transform hand, HandHold hold, float p, Vector3 low, Vector3 drawn)
         {

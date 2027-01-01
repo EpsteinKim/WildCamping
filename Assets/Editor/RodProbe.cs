@@ -3151,10 +3151,10 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         foreach (var rig in new[] { Tackle.Float, Tackle.Lure })
-            foreach (float hold in new[] { 0.02f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.7f })
+            foreach (float load in new[] { 0.05f, 0.3f, 0.6f, 0.9f, 1.05f, 1.15f, 1.25f, 1.35f, 1.45f, 1.5f, 1.55f, 1.6f }) // the keys of FishingSim.Loads, and between them where the curve is steep
             {
                 string row = "";
-                float sum = 0, miss = 0;
+                float sum = 0, along = 0, aside = 0, worst = 0;
                 foreach (float turn in new[] { -20f, 0, 20 })
                 {
                     UnityEngine.Random.InitState(5);
@@ -3166,18 +3166,25 @@ public static partial class TackleCheck
                     for (int i = 0; i < 120; i++) Step();
                     angler.Hold = true;
                     Vector3? said = null;
-                    for (float t = 0; t < hold; t += 1 / 60f) { Step(); said = angler.Lands; }
+                    // Held until the load is reached, whatever the time held takes to make it (Angler.load).
+                    for (int i = 0; i < 600 && Of<float>(angler, "load") < load - 1e-4f; i++) { Step(); said = angler.Lands; }
+                    float made = Of<float>(angler, "load");
                     angler.Hold = false;
                     for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
                     var p = angler.Sim.FloatPosition - player.transform.position;
                     float far = new Vector2(p.x, p.z).magnitude;
                     sum += far;
-                    if (said is { } s && Mathf.Abs(Vector3.Dot(angler.Sim.FloatPosition - s, way)) > Mathf.Abs(miss)) miss = Vector3.Dot(angler.Sim.FloatPosition - s, way);
+                    if (said is { } s)
+                    {
+                        var off = angler.Sim.FloatPosition - s; off.y = 0;
+                        float a = Vector3.Dot(off, way), b = Vector3.Dot(off, Vector3.Cross(Vector3.up, way));
+                        (along, aside) = (along + a / 3, aside + b / 3);
+                        if (Mathf.Abs(a) > Mathf.Abs(worst)) worst = a;
+                    }
                     row += $" {far:0.0}";
-                    angler.Hold = false;
                     for (int i = 0; i < 60; i++) Step();
                 }
-                log.Append($"\n  {rig} held {hold:0.00} s: comes down{row} m (mean {sum / 3:0.0}), Lands off by {miss:0.0} m at most (+: it went further than said)");
+                log.Append($"\n  {rig} load {load:0.00} s: comes down{row} m (mean {sum / 3:0.0}), the ring off by {along:+0.00;-0.00} m along (worst {worst:+0.0;-0.0}), {aside:+0.00;-0.00} m aside (+ right)");
             }
         Debug.Log("RODS cast curve" + log);
     });

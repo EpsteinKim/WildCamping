@@ -295,7 +295,9 @@ public static partial class CampLifePlay
                 float held = 0, readyFor = 0, longest = 0; int frames = 0;
                 var rigAt = angler.Sim.FloatPosition - angler.Tip;
                 angler.Hold = true;
-                for (float t0 = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t0 < 0.8f; )
+                // Until the angler's own load is 0.8 s, not for 0.8 s of the clock: Angler counts at most 0.1 s a frame, and in slow frames a
+                // held second loaded less (catch m0101f, qa, qb).
+                for (float t0 = Time.realtimeSinceStartup; Of<float>(angler, "load") < 0.8f && Time.realtimeSinceStartup - t0 < 3; )
                 {
                     yield return null;
                     float dt = Mathf.Min(Time.deltaTime, 0.1f);
@@ -353,7 +355,9 @@ public static partial class CampLifePlay
                 }
             }
             StartCoroutine(Film());
-            angler.Hold = true; yield return Wait(1.0f); angler.Hold = false;
+            angler.Hold = true; // until the angler's own load is 1.0 s (it counts at most 0.1 s a frame), not a second of the clock
+            for (float t0 = Time.realtimeSinceStartup; Of<float>(angler, "load") < 1.0f && Time.realtimeSinceStartup - t0 < 4; ) yield return null;
+            angler.Hold = false;
             yield return Wait(5);
             typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, 0.5f);
             for (int tries = 0; tries < 3 && angler.Sim.Fish != FishState.Hooked; tries++)
@@ -377,7 +381,8 @@ public static partial class CampLifePlay
             for (float gone = 1; gone < Vector3.Distance(stand, into); gone++) yield return Go(Vector3.MoveTowards(stand, into, gone), water); // in steps: 3 m at once is a fall, which drops the fish (Angler.fell)
             yield return Go(into, water); yield return Wait(1);
             angler.Reel = true; yield return null; yield return null; angler.Reel = false; // let go
-            for (float t = 0; (angler.Kneeling || t < 1) && t < 12; t += Time.deltaTime) yield return null;
+            // 12 s by the angler's own clock, which slow frames hold back as they do the letting go.
+            for (float since = Of<float>(angler, "clock"); (angler.Kneeling || Of<float>(angler, "clock") - since < 1) && Of<float>(angler, "clock") - since < 12; ) yield return null;
             yield return Wait(1.5f);
             filming = false;
             yield return Wait(0.3f);

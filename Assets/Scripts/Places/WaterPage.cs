@@ -120,7 +120,7 @@ public static class WaterPage
                 if (over < least - 0.5f) (best, least) = (spot, over);
             }
             if (best is not { } to) return false;
-            taken.Add(to);
+            taken.Add(size == NameSize ? new Rect(to.x - 16, to.y, to.width + 32, to.height) : to); // two names side by side read as one
             paper.Write(field, to.x, to.y, w * 1.5f, words, size); // in one line: Write takes the hand for wider than it is
             return true;
         }

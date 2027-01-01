@@ -2312,7 +2312,7 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn, splashIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn, splashIn, skimIn;
     bool floatDipped, waking, wasTurning;
 
     /// Where a fish goes through the surface.

@@ -125,7 +125,11 @@ public partial class Angler
             // in and up together it was 0.9 m under the eye 1.4 m off, below the view for 0.3 s (RodLiftTip, second row).
             Vector3 from = Sim.FishPosition, to = eye.TransformPoint(Hung);
             var swung = Vector3.Lerp(from, to, up);
-            if (!Rower.Under) swung.y = Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3));
+            // A small one is drawn in over the surface and swung up to the free hand only at the end (as filmed: a roach skimming in, then lifted the last half metre);
+            // lifted first out over the water it hung a metre above it, far off, for half a second (w0107, a 0.3 kg crucian). A big one still comes up first.
+            if (!Rower.Under) swung.y = Big ? Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3)) : Mathf.Lerp(Mathf.Max(from.y, waterAt + 0.02f), to.y, Mathf.Pow(up, 2.5f));
+            // Skimming it cuts and skips over the top.
+            if (!Big && !Rower.Under && swung.y < waterAt + 0.08f && life && (skimIn -= dt) < 0) { skimIn = 0.14f; life.Get<global::Rings>().Drop(new Vector3(swung.x, waterAt, swung.z), 0.35f + fish.Length, 0.5f); }
             else swung += Vector3.up * (0.6f * Mathf.Sin(up * Mathf.PI));
             // It hangs from the tip on the line: never up beside it or over it, where the line ran up from the tip to the mouth (RodLiftTip 0.55 s).
             if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.12f - 0.5f * fish.Length);

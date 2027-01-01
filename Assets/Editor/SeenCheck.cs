@@ -26,6 +26,7 @@ public static partial class HandsCheck
         }
         var cases = new[] { ("붕어", 0.4f, 5f, 3.5f), ("붕어", 0.4f, 5f, 6f), ("무지개송어", 2f, 14f, 6f) };
         var lights = new[] { ("noon", 12.0, 0f, false), ("overcast", 12.0, 1f, false), ("dusk", 20.2, 0f, false), ("lamp", 23.5, 0f, true) };
+        if (System.IO.File.Exists("Logs/hands/seen-noon-only")) lights = lights.Take(1).ToArray(); // a quick look at one light
         foreach (var (light, hour, cloud, lamp) in lights)
         {
             var settled = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave }; panels.Add(settled); // Shot renders 6 frames, not 20

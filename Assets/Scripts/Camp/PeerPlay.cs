@@ -56,13 +56,13 @@ public static partial class CampLifePlay
             yield return Shot("peer-offer");
             yield return Frames("over weed, before", 3);
             yield return Press(Key.E);
-            for (int i = 0; i < 8; i++) { yield return Shot($"peer-up-{i}"); yield return Wait(0.25f); }
+            for (int i = 0; i < 11; i++) { yield return Shot($"peer-up-{i}"); yield return Wait(0.25f); }
             yield return Until(true); yield return Wait(3);
             yield return Shot("peer-weed");
             Expect(Beds.All.Count == 1, $"noted: {string.Join("; ", Beds.All.Select(b => $"{b.bed} {b.deep:0.0} m {b.kind} {b.many}"))}");
             yield return Frames("looking, over weed", 4);
             yield return Press(Key.E);
-            for (int i = 0; i < 6; i++) { yield return Shot($"peer-away-{i}"); yield return Wait(0.25f); }
+            for (int i = 0; i < 9; i++) { yield return Shot($"peer-away-{i}"); yield return Wait(0.25f); }
             yield return Until(false);
             Expect(!boat.water.underWater && boat.water.absorptionDistanceMultiplier == 1, "the lake is as it was");
 

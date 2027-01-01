@@ -133,7 +133,7 @@ public static class Diary
         if (Noon.Told(day, all) is { } noon) text.Add(noon);
         if (Made(seen) is { } made) text.Add(made);
         text.AddRange(Favours.On(day));
-        if (OldFloat.Found && Day(OldFloat.Keep().found) == day) text.Add("누가 잃은 옛 찌를 물에서 건졌다.");
+        if (OldFloat.Found && Day(OldFloat.Keep().found) == day) text.Add("먼저 여기서 낚던 이가 잃은 찌를 물에서 건졌다.");
         if (Trapped(seen) is { } trapped) text.Add(trapped);
         if (Off(seen) is { } off) text.Add(off);
         if (Supper(seen) is { } supper) text.Add(supper);

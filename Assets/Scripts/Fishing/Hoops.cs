@@ -8,7 +8,7 @@ using UnityEngine;
 public static class Hoops
 {
     public static readonly int[] Far = { 9, 12, 15 }; // m from the stake. Further out the aim ring runs 100 m a second while the button is held: the hoop lay under it for 15 ms, which no hand can learn
-    public static readonly string[] Cloths = { "빨간", "흰", "노란" };
+    public static readonly string[] Cloths = { "빨간", "파란", "노란" };
     public const int Round = 5, Enough = 3;
     public const float Wide = 0.7f, Edge = 0.12f; // m: its radius; and how far beside it a cast still counts, the float being as broad as the rim
     const float Meant = 5, Aside = 3; // m: a cast that comes down further off was not meant for it
@@ -57,17 +57,17 @@ public static class Hoops
         string all = $"다섯 번에 {Times(hits)}";
         if (tied) return $"{all}! 고리에 {Cloths[i]} 천을 묶었다. " + (Learnt < 3 ? $"말뚝을 보고 E로 고리를 {Far[Learnt]} m로 보내세요" : "이제 세 거리가 모두 손에 익었습니다");
         if (hits >= Enough) return better ? $"{all}! {Far[i]} m에서 가장 잘 던졌다" : $"{all}. {Far[i]} m에서 가장 잘한 것은 {Times(now.best[i])}";
-        return $"{all}. 세 번 들어가면 익힌 것입니다. 다시 던져 보세요";
+        return inside ? $"{all}. 세 번 들어가면 익힌 것입니다. 다시 던져 보세요" : $"{all}. 마지막은 {said}";
     }
 
     static string Times(int n) => n switch { 0 => "한 번도 못 넣었다", 1 => "한 번", 2 => "두 번", 3 => "세 번", 4 => "네 번", _ => "다섯 번" };
 
-    /// The larger of the two errors, and what to do about it; `press`: a longer press throws further (not so the fly).
+    /// The larger of the two errors, and what to do about it; `press`: a longer press throws further. The fly goes as far as there is line out: each stroke lets out more, winding takes it in.
     static string Off(float beyond, float right, bool press)
     {
         string M(float m) => Math.Max(0.5, Math.Round(Math.Abs(m) * 2) / 2).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " m";
         if (Math.Abs(right) > Math.Abs(beyond)) return right > 0 ? $"오른쪽으로 {M(right)} 벗어났다. 조금 왼쪽을 보세요" : $"왼쪽으로 {M(right)} 벗어났다. 조금 오른쪽을 보세요";
-        return beyond < 0 ? $"{M(beyond)} 짧았다." + (press ? " 조금 더 늦게 놓으세요" : "") : $"{M(beyond)} 길었다." + (press ? " 조금 더 일찍 놓으세요" : "");
+        return beyond < 0 ? $"{M(beyond)} 짧았다." + (press ? " 조금 더 오래 누르세요" : " 앞뒤로 한 번 더 흔들어 줄을 늘이세요") : $"{M(beyond)} 길었다." + (press ? " 조금 더 짧게 누르세요" : " 줄을 조금 감고 다시 던지세요");
     }
 
     /// For the notebook, a line each.

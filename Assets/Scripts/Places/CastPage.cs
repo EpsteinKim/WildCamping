@@ -52,7 +52,7 @@ public static class CastPage
     {
         paper.Write(page, Side, 50, Broad, "옛 찌", 76);
         if (!OldFloat.Found) { Say(paper, page, 170, OldFloat.Drifts(Save.Clock()) ? "야영지 앞 물에 낡은 찌가 하나 떠 있다. 그 너머로 던져 천천히 감으면 걸려 올 것이다." : "물은 가끔 남이 잃은 것을 실어 온다. 며칠 더 지내며 물 위를 볼 것."); return; }
-        float y = Say(paper, page, 160, $"{(int)(OldFloat.Keep().found / 24) + 1}일째에 물에서 건졌다. 누가 세 마리를 칼로 새겨 두었다.");
+        float y = Say(paper, page, 160, $"{(int)(OldFloat.Keep().found / 24) + 1}일째에 물에서 건졌다. 먼저 여기서 낚던 이가 제일 큰 세 마리를 새겨 두었다.");
         const float wide = 250, high = 760;
         float top = y + 20;
         LastPage.Box(page, Side - 10, top, wide, high).generateVisualContent += c => WorkbenchPage.Pen(c.painter2D,

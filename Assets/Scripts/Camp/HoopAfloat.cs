@@ -81,7 +81,7 @@ public class HoopAfloat : Chore
             if (peeled) return peeled;
             if (!TryGetComponent<Trap>(out var trap) || !trap.Willow) return peeled = angler.Stained(new Color(0.62f, 0.5f, 0.33f), 0.2f);
             peeled = new Material(trap.Willow) { name = "peeled osier" };
-            peeled.SetColor("_BaseColor", trap.Willow.GetColor("_BaseColor") * new Color(1.75f, 1.65f, 1.45f, 1));
+            peeled.SetColor("_BaseColor", trap.Willow.GetColor("_BaseColor") * new Color(2.2f, 2.1f, 1.85f, 1));
             return peeled;
         }
     }
@@ -119,9 +119,22 @@ public class HoopAfloat : Chore
         bound.CombineMeshes(ties.ToArray());
         foreach (var r in ties) Pot.Discard(r.mesh);
         Angler.Small("Ties", bound, Rope, all);
+        // Bands of white birch bark on the far side and the two flanks: what is seen of it at dusk with no guide ring.
+        var bands = new List<CombineInstance>();
+        foreach (int a in new[] { 22, 67, 113, 158, -22, -158 }) 
+        {
+            // One turn of bark drawn tight round all three rods, its two edges standing off a little.
+            var along = new Vector3[9];
+            for (int i = 0; i < along.Length; i++) along[i] = Rim(a * Mathf.Deg2Rad + (i / 8f - 0.5f) * 0.15f / Hoops.Wide, 0, 0);
+            bands.Add(new CombineInstance { mesh = Tube.Along(along, k => Lay + Thick * (1.12f + 0.25f * Mathf.Pow(Mathf.Abs(2 * k - 1), 6)), 12), transform = Matrix4x4.identity });
+        }
+        var barks = new Mesh { name = "Birch bark" };
+        barks.CombineMeshes(bands.ToArray());
+        foreach (var r in bands) Pot.Discard(r.mesh);
+        Angler.Small("Birch bark", barks, angler.Stained(new Color(0.74f, 0.71f, 0.64f), 0.2f), all);
         if (!dressed) return all;
         // Each strip a broad wrapping and a tail that lies out along the water, far enough from each other to be counted from the bank.
-        var dyes = new[] { new Color(0.5f, 0.05f, 0.035f), new Color(0.78f, 0.75f, 0.68f), new Color(0.72f, 0.48f, 0.07f) };
+        var dyes = new[] { new Color(0.5f, 0.05f, 0.035f), new Color(0.06f, 0.16f, 0.42f), new Color(0.72f, 0.48f, 0.07f) };
         for (int k = 0; k < 3; k++)
         {
             float a = -Mathf.PI / 2 + (k - 1) * 0.75f; // on the side towards the bank

@@ -77,10 +77,13 @@ public class Lantern : Chore
     {
         if (!this) { Gear.Changed -= Rubbed; return; } // of a world left behind, as in Angler.ShowGear
         if (glass) glass.SetColor("_BaseColor", Color.Lerp(new Color(0.03f, 0.018f, 0.008f, 0.42f), new Color(0.03f, 0.03f, 0.03f, 0.06f), 0.5f * Gear.Level(Gear.Thing.Lantern)));
+        if (standing && spread == Gear.Light) return; // the four meshes took 10 to 14 ms at every thing made
+        spread = Gear.Light;
         if (standing) { Pot.Discard(standing); Pot.Discard(inHand); Pot.Discard(roofed); Pot.Discard(dished); }
         (standing, inHand, roofed, dished) = (Spread(Slope, up: Open), Spread(Slope, back: 0), Spread(Slope, up: Up), Spread(Slope, up: Up, back: 0.12f)); // the brass dish on the pole keeps it from the rower, all but what the bow and the water give back
         Light(flame.enabled);
     }
+    float spread; // the light the meshes were laid out for
     static float Slope => 0.2466f / Mathf.Pow(Gear.Light, 1 / 3f);
 
     /// By night a small flame is seen from far across the water, because the eye spreads it: drawn at its true size it was less than a pixel from the boat, and nobody could find back by it.

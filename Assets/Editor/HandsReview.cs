@@ -1323,6 +1323,11 @@ public static partial class HandsCheck
             for (int k = 0; k < 3; k++) Call(trader, "Look", 3 + i * 0.1f + k / 30f, 1 / 30f);
         }
         if (!nods) foreach (var (from, at, lens) in new[] { (eye, In(0, 0.5f, -1.3f), 60f), (eye, cuff, 12f), (eye, boots, 16f), (In(-0.9f, 0.9f, -0.5f), cuff, 24f), (In(0.5f, 0.9f, -0.2f), boots, 30f), (In(-0.5f, 0.9f, -0.2f), boots, 30f) }) Shot(from, at, lens);
+        if (name == "dusk")
+        {
+            var tent = GameObject.Find("camp_tarp").GetComponentInChildren<Renderer>().bounds.center;
+            foreach (var way in new[] { new Vector3(5, 1.2f, 0), new Vector3(0, 1.2f, 5), new Vector3(-5, 1.2f, 0) }) { var from = tent + way; from.y = Ground(from) + 1.6f; Shot(from, tent, 50); }
+        }
         Sheet("trader-" + name);
     });
 

@@ -190,30 +190,35 @@ public class Rings : Creature
             (grow.x, grow.y) = (new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.7f, 1, 1.5f)), new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.5f), new Keyframe(0.35f, 1), new Keyframe(1, 0.6f))));
         }
         spray.transform.position = at;
-        Light(at);
+        judged = 0; Light(at); // a new spot: asked once a second, it could still say shade from the last one
         var along = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
         var aside = Vector3.Cross(along, Vector3.up);
-        float up = Mathf.Sqrt(2 * 9.81f * high * 0.6f); // its middle reaches 60 % of the height, the card's upper half the rest
+        // Under it from the first moment a churned patch lying on the water, breaking up over one and a half to two seconds: what the eye finds (as filmed,
+        // the white is one body near a metre across round the fish); the sheets are its first third of a second.
+        Lace(at, wide * 1.5f, Random.Range(1.5f, 2f) * lace, Vector3.zero, true);
+        for (int i = 0; i < 2; i++) Lace(at + along * Random.Range(-0.35f, 0.35f) * wide, wide * Random.Range(0.5f, 0.8f), Random.Range(1.2f, 1.7f) * lace, Vector3.zero, true);
+        float up = Mathf.Sqrt(2 * 9.81f * high * 0.5f);
         for (int i = 0; i < cards; i++)
         {
-            float u = cards > 1 ? i / (cards - 1f) - 0.5f : 0, out_ = (i % 2 == 0 ? 1 : -1) * Random.Range(0.4f, 0.9f);
+            // Close together and overlapping, one ragged body; each standing on the water, not half in it (at noon the waves before them hid five of six, w0105).
+            float u = cards > 1 ? i / (cards - 1f) - 0.5f : 0, out_ = (i % 2 == 0 ? 1 : -1) * Random.Range(0.15f, 0.4f);
+            float h = high * Random.Range(0.55f, 0.75f), w = wide / Mathf.Max(1, cards * 0.4f) * Random.Range(0.9f, 1.2f);
             low.Emit(new ParticleSystem.EmitParams
             {
-                position = at + along * (u * wide * 0.6f) + aside * (out_ * 0.05f),
-                velocity = aside * out_ + along * (u * 0.6f) + Vector3.up * (up * Random.Range(0.7f, 1.1f)),
-                startSize3D = new Vector3(wide / Mathf.Max(1, cards * 0.55f) * Random.Range(0.8f, 1.2f), high * Random.Range(0.45f, 0.6f), 1),
-                startLifetime = Random.Range(0.28f, 0.38f), startColor = Kind(false),
+                position = at + along * (u * wide * 0.35f) + aside * (out_ * 0.03f) + Vector3.up * (h * 0.4f),
+                velocity = aside * out_ + along * (u * 0.3f) + Vector3.up * (up * Random.Range(0.75f, 1.05f)),
+                startSize3D = new Vector3(w, h, 1),
+                startLifetime = Random.Range(0.3f, 0.4f), startColor = Kind(false),
             }, 1);
         }
         var e = new ParticleSystem.EmitParams();
         for (int i = 0; i < drops; i++)
         {
             var out_ = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
-            e.position = at + out_ * wide * 0.45f;
+            e.position = at + out_ * wide * 0.45f + Vector3.up * 0.03f;
             e.velocity = out_ * Random.Range(0.6f, 1.2f) + Vector3.up * Random.Range(1.3f, 2f);
             spray.Emit(e, 1);
         }
-        for (int i = 0; i < 3; i++) Lace(at + along * Random.Range(-0.2f, 0.2f) * wide, Random.Range(0.12f, 0.3f) * wide / 0.4f, Random.Range(1.2f, 2f) * lace, Vector3.zero);
     }
 
     /// Foam that lies on the water at `at` and goes with the current.

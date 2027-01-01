@@ -35,21 +35,25 @@ public static partial class CampLifePlay
             var rings = FindAnyObjectByType<Wildlife>().Get<global::Rings>();
             float level = Of<float>(angler, "waterAt"); spot.y = level;
             yield return Go(stand, spot); Look(spot - side * 0.7f); yield return Wait(4); // the rod, held on the right, off the spot
+            // Three sizes by the game's own Splash: the whole 0.5, 0.8 and 1.1 m (for the 20 cm crucian it throws 0.5).
+            var drawn = Of<Fish>(angler, "fish"); float small = Mathf.Lerp(0.5f, 1.1f, Mathf.InverseLerp(0.2f, 0.5f, drawn ? drawn.Length : 0.2f));
             var throws = new (string name, System.Action throw_)[]
             {
-                ("game", () => angler.SplashNow(spot)),
+                ("0.5m", () => angler.SplashNow(spot, 0.5f / small)),
+                ("0.8m", () => angler.SplashNow(spot, 0.8f / small)),
+                ("1.1m", () => angler.SplashNow(spot, 1.1f / small)),
             };
             before = null;
             foreach (var (name, throw_) in throws)
             {
                 throw_();
                 float begun = Time.time;
-                foreach (float at in new[] { 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 0.5f, 0.9f })
+                foreach (float at in new[] { 0.05f, 0.15f, 0.3f, 0.6f, 1.2f })
                 {
                     while (Time.time - begun < at) yield return null;
                     yield return Capture($"splash-{light}-{name}-{at:0.00}s", spot);
                 }
-                while (Time.time - begun < 1.2f) yield return null;
+                while (Time.time - begun < 2.5f) yield return null; // the patch breaks up before the next
             }
             Log($"      four throws 6 m off at {spot}, {Vector3.Distance(spot, stand):0.0} m from the stand, sun {Weather.Now.Sun:0.00}");
         }

@@ -2179,9 +2179,14 @@ public partial class Angler : MonoBehaviour
         shading = true;
     }
     /// The white a shallow fish turning hard throws: every third such turn (Cut), and for the checks at once.
-    void Splash(global::Rings rings, Vector3 over) { rings.Sheet(over, 0.5f, 0.25f, 6, 10); rings.Drop(over, 1.3f, 0.8f); } // as filmed (CF79Frposak 144 s): low torn sheets 50 cm wide, 25 cm high, drops beyond, gone in a third of a second; chosen in HandsCheck.Splash (Logs/hands/26, 3.5 m)
+    /// `scale` times the width for the checks. The whole 0.5 m for a crucian of 20 cm up to 1.1 m for a trout of 50 cm, as its length.
+    void Splash(global::Rings rings, Vector3 over, float scale = 1)
+    {
+        float wide = Mathf.Lerp(0.5f, 1.1f, Mathf.InverseLerp(0.2f, 0.5f, fish ? fish.Length : 0.2f)) * scale;
+        rings.Sheet(over, wide, wide * 0.5f, 6, 10); rings.Drop(over, 1.3f + wide, 0.8f); // as filmed (CF79Frposak 144 s): one churned body round the fish, low torn sheets over it for a third of a second
+    }
     public void SplashNow() { if (life) Splash(life.Get<global::Rings>(), new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z)); }
-    public void SplashNow(Vector3 at) { if (life) Splash(life.Get<global::Rings>(), at); }
+    public void SplashNow(Vector3 at, float scale = 1) { if (life) Splash(life.Get<global::Rings>(), at, scale); }
 
     void Unshade()
     {

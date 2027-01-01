@@ -296,7 +296,9 @@ public class Stool : Chore
                 // Knees and back go down first, then the hands out, the elbows below them and close to the ribs; round a lying log the fingers are more open.
                 onLog[i].Full = Mathf.Lerp(lay ? 0.5f : 0.66f, 0.66f, tipped);
                 onLog[i].Closed = onLog[i].Full * (act == Act.Lift ? (i == waits ? Mathf.InverseLerp(Tips - 0.1f, Both, t) : Mathf.InverseLerp(0.35f, Grabs, t)) : 1);
-                onLog[i].From = i == waits ? new Vector3((i * 2 - 1) * 0.3f, -0.26f, -0.05f) : null; // the hip is down among the pile
+                // The hip is down among the pile. From higher up it came in large, its fingers spread as if it waved.
+                onLog[i].From = i == waits ? new Vector3((i * 2 - 1) * 0.3f, -0.4f, -0.08f) : null;
+                onLog[i].Curled = i == waits ? 0.6f : 0;
                 onLog[i].Elbow = act == Act.Lift ? Quaternion.Euler(0, transform.eulerAngles.y, 0) * Pole(i * 2 - 1) : null;
             }
             for (int i = 0; i < 2; i++) camper.Held[i] = onLog[i].Closed > 0 ? onLog[i] : null; // on its way from the hip no sooner than it goes

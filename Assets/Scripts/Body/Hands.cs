@@ -1140,8 +1140,9 @@ public class Hands : MonoBehaviour
             const float round = 0.1f;
             float half = view.fieldOfView * Mathf.Deg2Rad / 2;
             var out_ = eye.rotation * new Vector3(0, -Mathf.Cos(half), -Mathf.Sin(half));
-            float inside = round - Vector3.Dot(pose.Shoulder - eye.position, out_), far_ = round - Vector3.Dot(pose.Wrist - eye.position, out_);
-            if (inside > 0 && far_ < Arms)
+            if (angler.Kneeling) hint += out_ * lowered; // the elbows down too: on the way round over the rail one stood up before the eye like a ball
+            float inside = round - Vector3.Dot(pose.Shoulder - eye.position, out_), far_ = Mathf.Min(round - Vector3.Dot(pose.Wrist - eye.position, out_), Arms); // at most at arm's length: left where it was for lack of 2 cm, the sleeve's end was a ball again
+            if (inside > 0)
             {
                 var foot = pose.Wrist + out_ * far_;
                 pose.Shoulder = foot + Vector3.ClampMagnitude(pose.Shoulder + out_ * inside - foot, Mathf.Sqrt(Arms * Arms - far_ * far_));

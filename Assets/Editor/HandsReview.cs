@@ -1253,6 +1253,31 @@ public static partial class HandsCheck
         });
     }
 
+    /// `LetGoBoat`, `LetGoBoatHeavy`, `LetGoBoatLamp`: a trout let go over the side of the boat, to port and to starboard, the first 1.8 s every 0.1 s. OVER: where hands and snout are in the view (0 to 1, left to right and from below).
+    static void LetGoBoat() { LetGoBoat("", 12, 1, -15); LetGoBoat("", 12, 1, 15); }
+    static void LetGoBoatHeavy() { LetGoBoat("-heavy", 12, 4, -15); LetGoBoat("-small", 12, 0.3f, 15); }
+    static void LetGoBoatLamp() => LetGoBoat("-lamp", 23.5f, 1, -15);
+    static void LetGoBoat(string name, float hour, float kg, float looks) => Run(() =>
+    {
+        FilmSize(); Columns = 6; Aboard(); player.transform.Rotate(0, looks, 0); Hour(hour);
+        if (hour > 20) { Call(player.GetComponent<Lantern>(), "Board", Rower.Under); Settle(cam, player); }
+        Step(1); Land("무지개송어", kg); Step(3.3f); Seen(Eyes); panels.Clear(); SkyWait.Off = true; // or Unity stands still now and then
+        try
+        {
+            angler.Reel = true; Step(Dt); angler.Reel = false; var line = new System.Text.StringBuilder();
+            for (int i = 0; i < 18; i++)
+            {
+                Step(kg < 0.5f ? 0.25f : 0.1f); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Seen(Eyes);
+                if (panels[^1].GetPixels32().All(c => c.r + c.g + c.b == 0)) { Debug.Log($"DARK picture {i}"); panels.RemoveAt(panels.Count - 1); Seen(Eyes); }
+                string At(Vector3 p) { var v = cam.WorldToViewportPoint(p); return $"{v.x:0.00},{v.y:0.00}"; }
+                line.Append($"\n{(i + 1) * 0.1f:0.0}: left {At(Wrist(0))} right {At(Wrist(1))} belly {At(angler.Cradle)} snout {At(angler.Mouth)}");
+            }
+            Debug.Log($"OVER{name} {looks}:{line}");
+        }
+        finally { SkyWait.Off = false; }
+        Sheet($"over{name}{(looks < 0 ? "-port" : "-starboard")}"); Columns = 5;
+    });
+
     /// `PullFloat`, `PullLure`: the fight with 1 kg ahead, to the left and to the right while the line is wound in: a row each of the eye, the side and the hands close by, at two moments.
     /// `PullLoads`: the lure rod at 0.3, 1 and 3 kg. The log has over all frames how far the winding fingers go from the knob (steady: they hold it), elbow and wrist of each arm in degrees.
     static void PullFloat() => Pull(Tackle.Float, (1, 0), (1, 5), (1, -5));

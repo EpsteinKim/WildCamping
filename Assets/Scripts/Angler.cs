@@ -2000,7 +2000,9 @@ public partial class Angler : MonoBehaviour
             // The kick turns it over in the hand by some degrees, and the fingers bring it nearly back; the pull turns hand and fish together.
             slewed = Mathf.Lerp(slewed, 30 * kicks * (ToHook(-0.78f, -0.62f) - 0.7f * ToHook(-0.5f, 0)) * (1 - t), 1 - Mathf.Exp(-5 * dt)); // as slowly as Carry turns it
             lie = Quaternion.AngleAxis(16 * Loosened, Shank) * lie * Quaternion.Euler(0, 0, slewed);
-            var at = Vector3.Lerp(Near ? shown + takenOff * (1 - close) : snout, rest, t) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t + (Rower.Under ? 0.3f * Mathf.Sin(t * Mathf.PI) : 0)); // over the rail
+            // It goes round with the body, which in a boat turns a quarter: straight across to the rail it ran ahead of the eye and out of the view.
+            Vector3 Round(Vector3 from, float turn) => transform.position + Quaternion.Euler(0, facing * turn, 0) * (from - transform.position);
+            var at = (Near ? Vector3.Lerp(shown + takenOff * (1 - close), rest, t) : Vector3.Lerp(Round(snout, t), Round(rest, t - 1), t)) + new Vector3(0, Mathf.Sin(letting * 1.7f) * 0.004f * t + (Rower.Under ? 0.38f * Mathf.Sin(t * Mathf.PI) : 0)); // over the rail, and the wrists over the oarlock
             // The hand that holds it yields to the one at the hook: a little while that works, and after it as the hook comes free.
             float works = Unhooking * (1 - Drawing);
             float Tug(float seed) => (Mathf.PerlinNoise(letting * 2.4f, seed) - 0.5f) * works;

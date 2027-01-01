@@ -472,3 +472,9 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - The check is not in the repo: arms/letgo-lamp/letgo-lamp-check.patch (`LetGoLamp`, `LetGoLampBoat`; at most 20 pictures a run at the bank).
 - Every 35th drawing in such a run came out black, whatever was in it; no NaN in the picture before post-processing. So far seen only in the editor's checks. Take the picture again. `SkyWait.Off` once the sky is settled: with it on Unity stood still at the bank 3 times in 3.
 - Log: the waiting hand comes from lower (`From` -0.4 m) and half closed (`HandHold.Curled` 0.6): from -0.26 m it came in large, fingers spread as if it waved. Same time.
+
+### Over the side of the boat in the hands (2027-01-01)
+- Letting go in a boat, the fish left the view at 0.6 to 0.9 s: it went straight from the lap to the rail while the body still turned. Now it goes round with the body (`Round` in Angler.LetGo; on a bank `facing` is 0 and nothing changes). Same time. Port and starboard, 1 kg: snout, belly and both hands stay in the view.
+- It rises 0.38 m on the way (0.3 before), or the right wrist went through the oarlock on the port side.
+- Overboard in Hands: while letting go the elbows hang towards the lower edge (`hint`), and the shoulder goes out of the view as far as the arm allows; where the arm was 2 cm short it stayed in, and the sleeve's end was a ball (starboard, 1.3 s).
+- `LetGoBoat`, `LetGoBoatHeavy` (4 kg, 0.3 kg), `LetGoBoatLamp`. Under 0.5 kg the fish was never lost: it goes down only once the body is round.

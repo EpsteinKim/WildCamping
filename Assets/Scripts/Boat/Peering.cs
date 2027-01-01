@@ -199,8 +199,6 @@ public class Peering : Chore
         if (act == Act.Look) Study(dt);
     }
 
-    Color lake; // its own murk, while another is lent to it
-
     /// Under or over: the lake is drawn from below its surface only while somebody looks through the box.
     void Dive(bool under)
     {
@@ -209,10 +207,8 @@ public class Peering : Chore
         if (pane) pane.SetActive(!under);
         if (!boat.water) return;
         (boat.water.underWater, boat.water.volumeDepth, boat.water.volumeHeight) = (under, 60, 2);
-        // Bare wood throws light onto the glass and veils what lies deeper, pale and grey; blacked, it does not.
-        if (under) lake = boat.water.scatteringColor;
-        boat.water.scatteringColor = under && built < 2 ? new Color(0.045f, 0.07f, 0.066f) : lake;
-        boat.water.absorptionDistanceMultiplier = under ? built > 1 ? 1.7f : 0.7f : 1; // by pictures of 3 to 8 m (WalkCheck.GlassDepths): these make the bed out to just what Beds.Sight says
+        // Bare wood throws light onto the glass and veils what lies deeper; blacked, it does not.
+        boat.water.absorptionDistanceMultiplier = under ? built > 1 ? 1.7f : 0.8f : 1; // by pictures of 3 to 8 m (WalkCheck.GlassDepths): these make the bed out to just what Beds.Sight says
         if (!under) return;
         boat.Bump(0.25f); // wood on the rail
     }

@@ -550,7 +550,6 @@ public static partial class WalkCheck
         Vector2 Of(Shallows.Holds kind, int n) { var h = weeds.haunts.Where(h => h.kind == kind && Deep((h.from + h.to) / 2) > 1.5f).ElementAt(n); return (h.from + h.to) / 2; }
         var places = new (string name, Vector2 at)[] { ("weed", new(w.x, w.z)), ("lip", Of(Shallows.Holds.Edge, 0)), ("rock", Of(Shallows.Holds.Stones, 0) + new Vector2(1.5f, 1)), ("wood", Of(Shallows.Holds.Timber, 1) + new Vector2(1, 1)), ("five", new(964.4f, 108.6f)) };
         void Aside() => Look(boat.transform.TransformPoint(1.6f, 0, 0.1f));
-        var murk = boat.water.scatteringColor;
         To(places[0].at); Play(1); if (rower.Busy) rower.Use(null); Play(2); To(places[0].at);
         Look(boat.transform.TransformPoint(0.2f, 0, 0.7f)); Play(0.1f); if (!beds) Shot("aboard"); Is(rower.Aboard && !rower.Busy, "the oars are in");
         var holding = life.Get<Holding>();
@@ -575,8 +574,6 @@ public static partial class WalkCheck
                 }
             }
             To(places[3].at); Play(3); Shot("trunk");
-            peering.Use(null); Play(2.2f); Shot("above"); Is(!boat.water.underWater && boat.water.scatteringColor == murk, "the lake has its own murk again");
-            Debug.Log($"WALK eight, for PeerPlay: {weeds.stands.Count(s => weeds.plants[s.plant].kind >= Shallows.Kind.Pondweed && s.at.y is < -1.5f and > -2.9f)} weeds, lips {string.Join(" ", weeds.haunts.Where(h => h.kind == Shallows.Holds.Edge).Select(h => (h.from + h.to) / 2).Where(p => Deep(p) is > 1.5f and < 3).Select(p => $"{p.x:0},{p.y:0}"))}");
             return;
         }
         var far = places[4].at; while (Deep(far) < 5.8f) far = Vector2.MoveTowards(far, new(1007, 251), 1);

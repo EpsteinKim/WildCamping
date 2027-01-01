@@ -48,6 +48,7 @@ public class Day : MonoBehaviour
     Exposure exposure;
     ColorAdjustments colours;
     Campfire fire;
+    TextureCurve pure; // the same by how much colour it has
     TextureCurve fading; // how much of its colour a thing keeps (half: all of it), by its brightness
     float colourLeft = 1, golden;
     float clear; // 1 under a high sun in an open sky
@@ -236,6 +237,9 @@ public class Day : MonoBehaviour
         if (Mathf.Abs(left - colourLeft) > 0.005f || Mathf.Abs(gold - golden) > 0.02f)
         {
             (colourLeft, golden) = (left, gold); // each change draws the curve anew
+            // Not the pure paint of a float, nor a flame: with half its colour the orange float was salmon pink at dusk.
+            pure.MoveKey(2, new Keyframe(0.94f, Mathf.Min(1, 0.5f / left), 0, 0));
+            pure.MoveKey(3, new Keyframe(1, Mathf.Min(1, 0.5f / left), 0, 0));
             fading.MoveKey(0, new Keyframe(0, left / 2, 0, 0));
             fading.MoveKey(1, new Keyframe(Mathf.Lerp(0.12f, 0.08f, gold), left / 2, 0, 0));
             fading.MoveKey(2, new Keyframe(Mathf.Lerp(0.45f, 0.32f, gold), 0.5f + 0.1f * gold, 0, 0));
@@ -341,6 +345,7 @@ public class Day : MonoBehaviour
         if (!profile.TryGet(out deep)) deep = profile.Add<ShadowsMidtonesHighlights>();
         deep.shadows.overrideState = true;
         if (!profile.TryGet(out ColorCurves curves)) curves = profile.Add<ColorCurves>();
+        curves.satVsSat.Override(pure = new TextureCurve(new[] { new Keyframe(0, 0.5f, 0, 0), new Keyframe(0.8f, 0.5f, 0, 0), new Keyframe(0.94f, 0.5f, 0, 0), new Keyframe(1, 0.5f, 0, 0) }, 0.5f, false, new Vector2(0, 1)));
         curves.lumVsSat.Override(fading = new TextureCurve(new[] { new Keyframe(0, 0.5f, 0, 0), new Keyframe(0.12f, 0.5f, 0, 0), new Keyframe(0.45f, 0.5f, 0, 0), new Keyframe(1, 0.5f, 0, 0) }, 0.5f, false, new Vector2(0, 1)));
         deep.shadowsStart.Override(0);
         deep.shadowsEnd.Override(0.05f);

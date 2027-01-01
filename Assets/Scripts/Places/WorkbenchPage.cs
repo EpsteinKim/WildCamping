@@ -26,7 +26,7 @@ public static class WorkbenchPage
             if (r.can) paper.Write(row, 820, 10, 200, "지금", 54);
         }
         if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 90, board.note, 48); // clear of the thumb
-        Keys(paper, left, Side + 110, 1290, "휠  고르기     F  갈래     N  덮기", 64);
+        Keys(paper, left, Side + 110, 1290, "휠  고르기     F  갈래     " + Closes("N"), 64);
         if (board.Picked is not { } it) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, it.key, 374, 340, it.learnt ? 1 : 0.8f);
         paper.Write(right, Side, 390, 640, it.name, 88);
@@ -96,7 +96,7 @@ public static class WorkbenchPage
         if (from + Shown < all.Rows.Count) paper.Write(left, 940, 1160, 60, "↓", 44);
         if (all.Rows.Count == 0) paper.Write(left, Side, 300, Broad, all.At == Belongings.Group.Pouch ? "비어 있다. 숲과 물가에서 주운 것이 여기에 담긴다." : all.At == Belongings.Group.Gear ? "아직 손본 것이 없다. 불가의 작업대에서 만든다." : "아직 모아 둔 것이 없다.", 64);
         paper.Write(left, Side + 110, 1196, 1200, all.Note, Fit(paper, all.Note, 60, Broad - 110)); // clear of the thumb
-        Keys(paper, left, Side + 110, 1290, "휠  고르기     F  갈래     I  덮기", 64);
+        Keys(paper, left, Side + 110, 1290, "휠  고르기     F  갈래     " + Closes("I"), 64);
         if (all.Picked is not { } one) return;
         LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, one.key, 374, 340, 1);
         paper.Write(right, Side, 390, Broad, one.name + (one.many == "" ? "" : $" ({one.many})"), LastPage.Long(one.name + one.many, 88) > 800 ? 64 : 88);
@@ -119,8 +119,21 @@ public static class WorkbenchPage
     /// The size at which the words take no more than so much of the line, at most `size`.
     static int Fit(LastPage paper, string words, int size, float wide) => Mathf.Min(size, (int)(size * wide / Mathf.Max(1, Inked(paper.hand, words, size))));
 
-    /// One line with the keys drawn as they are on the screen (Ink.Line): a letter in its cap, the mouse with its button dark.
+    /// On the pad the button of Tab closes both sheets too, and its name is one letter where those of N and I take half the line.
+    static string Closes(string key) => (Controls.PadLast ? "Tab" : key) + "  덮기";
+
+    /// One line with the keys, as large as the sheet has room for, at most `size`.
     static void Keys(LastPage paper, VisualElement on, float x, float y, string text, int size)
+    {
+        var line = LastPage.Box(on, 0, 0, LastPage.Wide, LastPage.High);
+        float wide = Line(paper, line, x, y, text, size) - x, room = Side + Broad - x;
+        if (wide <= room) return;
+        line.Clear();
+        Line(paper, line, x, y, text, (int)(size * room / wide));
+    }
+
+    /// The keys drawn as they are on the screen (Ink.Line): a letter in its cap, the mouse with its button dark. Where it ends.
+    static float Line(LastPage paper, VisualElement on, float x, float y, string text, int size)
     {
         string signs = Controls.Signs(text);
         VisualElement Framed(float wide, float high, float round)
@@ -166,6 +179,7 @@ public static class WorkbenchPage
                 i += piece.Length;
             }
         }
+        return x;
     }
 
     static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", Food.Resin => "길가 가문비 줄기에서", >= Food.Tar => "상인에게서", >= Food.Cord => "작업대에서", _ => "숲 바닥에서" };

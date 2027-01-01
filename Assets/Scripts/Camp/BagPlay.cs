@@ -87,7 +87,7 @@ public static partial class CampLifePlay
             yield return Cross(GamepadButton.DpadDown, 0.1f); yield return Wait(1);
             Expect(flask.Busy && !all.Open, $"a tap is the flask: {flask.Busy}, sheet {all.Open}");
             yield return Shot("bag-pad-flask");
-            yield return Wait(2);
+            yield return Wait(4); // the pouring takes 2.9 s, and a tap during it does nothing
             yield return Cross(GamepadButton.DpadDown, 0.1f); yield return Wait(1.5f);
             Expect(!flask.Busy, "and a tap puts the cup away");
             yield return Press(Key.LeftShift); // back to the keys first: a pad gone while in use makes the game wait (Frame, lost)

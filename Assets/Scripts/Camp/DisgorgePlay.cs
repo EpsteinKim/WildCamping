@@ -4,8 +4,9 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
-/// `disgorge`: a small crucian on a worm with the hook deep (Swallowed), let go with bare fingers; the disgorger made at the bench with the keys; the same fish again with it. The seconds of each. Pictures disgorge-bare-<s>, disgorge-row, disgorge-hands-<s>, disgorge-with-<s>.jpg.
+/// `disgorge`: a small crucian on a worm with the hook deep (Swallowed), let go with bare fingers; the disgorger made at the bench with the keys; the same fish again with it. The seconds of each. Pictures disgorge-bare-<s>, disgorge-row, disgorge-row-pad, disgorge-hands-<s>, disgorge-with-<s>.jpg.
 /// `disgorge2` goes on from its save: tool and catches are still there.
 public static partial class CampLifePlay
 {
@@ -90,6 +91,11 @@ public static partial class CampLifePlay
             yield return Row(stand, round, "Disgorger", Recipes.Group.Bait);
             if (!bench.Open) yield break;
             yield return Wait(0.5f); yield return Shot("disgorge-row");
+            var pad = InputSystem.AddDevice<Gamepad>();
+            InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.DpadLeft)); yield return Wait(0.2f); InputSystem.QueueStateEvent(pad, new GamepadState()); yield return Wait(0.3f);
+            yield return Shot("disgorge-row-pad");
+            yield return Press(Key.LeftShift); // as in BagPlay
+            InputSystem.RemoveDevice(pad); yield return Wait(0.3f);
             yield return Press(Key.E); yield return Wait(0.6f);
             Expect(!bench.Open && making.Busy, "the page closes and the hands begin");
             float soon = 0;

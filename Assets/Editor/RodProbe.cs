@@ -1518,7 +1518,15 @@ public static partial class TackleCheck
         void Beside() { var side = Vector3.Cross(Vector3.up, (tipAt - butt).normalized); cam.transform.position = Vector3.Lerp(butt, tipAt, 0.5f) + side * 1.6f + Vector3.up * 1.2f; cam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(butt, tipAt, 0.6f) - cam.transform.position); }
         var stood = (cam.transform.position, cam.transform.rotation);
         Look(); Shot("laid-day", 65, () => { Step(); Look(); }, 8);
-        Beside(); Shot("laid-day-side", 65, () => { Step(); Beside(); }, 8);
+        // Without and with the soft tip piece, from the same place.
+        float end = RodBeam.Taper.FloatEnd;
+        foreach (bool after in new[] { false, true })
+        {
+            RodBeam.Taper.FloatEnd = after ? end : 1; typeof(Angler).GetField("beam", Inside).SetValue(angler, null);
+            for (int i = 0; i < 240; i++) Step();
+            Debug.Log($"RODS laid {(after ? "after" : "before")}: tip {angler.Tip}, {angler.Tip.y - Of<float>(angler, "waterAt"):0.000} m over the water, fish {angler.Sim.Fish}");
+            Beside(); Shot(after ? "laid-day-side" : "laid-day-side-before", 65, () => { Step(); Beside(); }, 8);
+        }
         Object.FindAnyObjectByType<Day>().Show(21.5f);
         var lamp = player.GetComponent<Lantern>();
         var lampAt = butt + (tipAt - butt).normalized * 0.8f + Vector3.Cross(Vector3.up, (tipAt - butt).normalized) * 0.5f; lampAt.y = Ground(lampAt);

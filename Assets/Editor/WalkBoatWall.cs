@@ -559,8 +559,9 @@ public static partial class WalkCheck
         Fishes("down"); Play(2.6f); Fishes("looked"); if (beds) Shot("weed"); Is(Beds.All.Count == 1, $"noted {Beds.All.Count}: {Beds.All.FirstOrDefault()?.bed} {Beds.All.FirstOrDefault()?.deep:0.0} {Beds.All.FirstOrDefault()?.kind} {Beds.All.FirstOrDefault()?.many}");
         if (beds) { walker.Pitch = 40; Play(4); for (int i = 0; i < 12; i++) { Look(g.fish[1].at); Play(0.3f); } Shot("fish"); Fishes("raised"); Debug.Log($"WALK fish noted: {Beds.All.Last().kind} {Beds.All.Last().many}"); walker.Pitch = 75; }
         if (beds) foreach (var (name, p) in places.Skip(1)) { To(p); Play(2.8f); Shot(name); Debug.Log($"WALK {name}: {Deep(p):0.0} m, noted {Beds.All.Count} {Beds.All.LastOrDefault()?.bed} {Beds.All.LastOrDefault()?.deep:0.0}; says {told}"); }
-        if (beds) { To(new(1007, 251)); Play(3.5f); Shot("deep-1"); Debug.Log($"WALK eight metres, first box: {told}");
-        Gear.Made(Gear.Thing.Window); Play(0.2f); To(places[4].at); Play(1); Shot("five-2"); To(new(1007, 251)); Play(3); Shot("deep-2"); Debug.Log($"WALK eight metres, second: {told}"); }
+        var far = places[4].at; while (Deep(far) < 5.8f) far = Vector2.MoveTowards(far, new(1007, 251), 1);
+        if (beds) { To(far); Play(3.5f); Shot("deep-1"); Debug.Log($"WALK eight metres (now six), first box: {told}");
+        Gear.Made(Gear.Thing.Window); Play(0.2f); To(places[4].at); Play(1); Shot("five-2"); To(far); Play(3); Shot("deep-2"); Debug.Log($"WALK eight metres, second: {told}"); }
         peering.Use(null); Play(1.9f); Shot("up"); Is(!Peering.Below && !peering.Busy && !boat.water.underWater, "up again");
         rower.boat.Sim.Still(); drive = 1; Play(2.5f); drive = 0; Is(rower.Busy, "and the oars are taken with W");
         if (beds)

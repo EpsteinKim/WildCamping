@@ -9,7 +9,9 @@ public class Peering : Chore
     enum Act { None, Stow, Down, Look, Up }
 
     const float Long = 2.4f, Back = 1.7f, Shuts = 0.8f, Opens = 0.9f; // s to take it up and put the face in, and to sit up again; shares of that at which the eyes shut and are under
-    const float Wide = 0.36f, Deep = 0.29f, High = 0.25f, Board = 0.019f; // m: a plan for such a box says 35 by 25 high, of inch boards
+    // m. As those of the east coast are: plain boards, wide at the water and narrow at the face, longer than wide. The heights in museums go from 15 to 48 cm.
+    public const float Wide = 0.4f, High = 0.36f, Narrow = 0.66f; // Narrow: of the width, at the rim
+    const float Deep = 0.33f, Board = 0.019f;
     const float Under = 0.3f, Out = 0.97f; // m: of the eyes below the lake's level, and from the middle of the boat
     static readonly Vector3 Aboard = new(0.2f, -0.05f, 0.62f), Lap = new(0.16f, 0.5f, 0.42f); // where it stands on the boards, and on its way over the rail; the boat's space
     const float Steady = 2.2f; // s the eyes rest on a bed before it is written down
@@ -61,7 +63,7 @@ public class Peering : Chore
         box = Made(level, boat.transform);
         pane = box.Find("Glass").gameObject; pane.SetActive(!Below);
         holds = new[] { Hold(-1), Hold(1) };
-        HandHold Hold(int i) => new(box, new Vector3(i * (Wide / 2 + 0.034f), High * 0.72f, 0), Vector3.forward, new Vector3(i, 0.2f, 0), 0.009f) { Tucked = true };
+        HandHold Hold(int i) => new(box, new Vector3(i * (Wide / 2 + 0.036f) * Width(High * 0.72f), High * 0.72f, 0), Vector3.forward, new Vector3(i, 0.2f, 0), 0.009f) { Tucked = true };
         Rest();
     }
 
@@ -81,7 +83,7 @@ public class Peering : Chore
         wood.SetColor("_BaseColor", new Color(1, 0.9f, 0.74f)); // fresh split, not weathered
         foreach (var how in new[] { "Albedo", "Smoothness", "Normal" }) wood.SetFloat($"_Detail{how}Scale", 0); // the boat's own wear lies on its second layer, for its own shape
         float x = Wide / 2, z = Deep / 2, b = Board;
-        void Part(string name, Mesh mesh, Material skin, bool shade = false) { var go = Angler.Small(name, mesh, skin, all); if (shade) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.On; }
+        void Part(string name, Mesh mesh, Material skin, bool shade = false) { Taper(mesh); var go = Angler.Small(name, mesh, skin, all); if (shade) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.On; }
         // The long boards run past the short ones, as nailed.
         Part("Boards", Boxes(
             (new(0, High / 2, z - b / 2), new(Wide, High, b)), (new(0, High / 2, -z + b / 2), new(Wide, High, b)),
@@ -98,7 +100,7 @@ public class Peering : Chore
         }
         Part("Resin", Tube.Along(Round(x - b - 0.003f, z - b - 0.003f, 0.016f), k => 0.0032f + 0.0007f * Mathf.Sin(k * 61), 6), angler.Stained(new Color(0.16f, 0.075f, 0.018f), 0.35f));
         var heads = new List<(Vector3, Vector3)>();
-        foreach (int i in new[] { -1, 1 }) foreach (int k in new[] { -1, 1 }) foreach (float y in new[] { 0.03f, 0.1f, 0.165f, 0.222f }) heads.Add((new(i * (x - b / 2), y, k * (z + 0.0006f)), new(0.006f, 0.006f, 0.0014f)));
+        foreach (int i in new[] { -1, 1 }) foreach (int k in new[] { -1, 1 }) foreach (float y in new[] { 0.03f, 0.13f, 0.23f, 0.33f }) heads.Add((new(i * (x - b / 2), y, k * (z + 0.0006f)), new(0.006f, 0.006f, 0.0014f)));
         Part("Nails", Boxes(heads.ToArray()), angler.Stained(new Color(0.09f, 0.085f, 0.08f), 0.4f));
         var cord = TryGetComponent<Anchoring>(out var anchor) ? anchor.rope : wood;
         foreach (int i in new[] { -1, 1 })
@@ -120,6 +122,14 @@ public class Peering : Chore
             Part("Leather", Tube.Along(Round(x - b / 2, z - b / 2, High + 0.002f), _ => 0.0135f, 8), skin);
         }
         return all;
+    }
+
+    static float Width(float y) => Mathf.Lerp(1, Narrow, y / High);
+    static void Taper(Mesh mesh)
+    {
+        var at = mesh.vertices;
+        for (int i = 0; i < at.Length; i++) (at[i].x, at[i].z) = (at[i].x * Width(at[i].y), at[i].z * Width(at[i].y));
+        mesh.vertices = at; mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
     }
 
     /// Boxes in one mesh, each (middle, size); the grain runs along the longest side.
@@ -198,7 +208,7 @@ public class Peering : Chore
         if (!boat.water) return;
         (boat.water.underWater, boat.water.volumeDepth, boat.water.volumeHeight) = (under, 60, 2);
         // Bare wood throws light onto the glass and veils what lies deeper; blacked, it does not.
-        boat.water.absorptionDistanceMultiplier = under ? built > 1 ? 2.2f : 0.8f : 1;
+        boat.water.absorptionDistanceMultiplier = under ? built > 1 ? 5 : 0.8f : 1;
         if (!under) return;
         boat.Bump(0.25f); // wood on the rail
     }
@@ -219,7 +229,7 @@ public class Peering : Chore
         // It goes most of the way with the head in it, and hangs a little.
         var down = Vector3.Slerp(Vector3.down, turn * Vector3.forward, 0.75f);
         var level = Quaternion.LookRotation(-down, turn * Vector3.up) * Quaternion.Euler(90, 0, 0);
-        var there = Below ? eye.position + down * 0.17f : beside + Vector3.up * Mathf.Lerp(0.1f, -0.04f, Ease(0.7f, 0.85f, a));
+        var there = Below ? eye.position + down * 0.2f : beside + Vector3.up * Mathf.Lerp(0.1f, -0.04f, Ease(0.7f, 0.85f, a));
         var lap = hull.TransformPoint(new Vector3(side * Lap.x, Lap.y, Lap.z));
         var at = Vector3.Lerp(Vector3.Lerp(hull.TransformPoint(Aboard), lap, lifts), there, over) + Vector3.up * (0.2f * Mathf.Sin(Mathf.PI * Mathf.Min(1, over * 1.1f))); // clear of the rail
         box.SetPositionAndRotation(at, Quaternion.Slerp(Quaternion.Slerp(hull.rotation * Quaternion.Euler(0, 12, 0), Quaternion.Euler(0, transform.eulerAngles.y, 0), lifts), Below ? level : Quaternion.Euler(0, transform.eulerAngles.y, 0), over));

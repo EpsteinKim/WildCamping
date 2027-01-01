@@ -69,7 +69,7 @@ public static class Gear
         new(Thing.Bowlamp, "뱃머리에 세울 등불 장대 만들기", "등불 장대를 만들어 뱃머리에 세웠다. 등불을 들고 배에 타면 장대에 걸립니다", "배에서 낚아 보고 밤 물가에도 서 보면 뱃머리가 어두울 것이다", all => all.Exists(Afloat) && all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Cord),
         new(Thing.Bowlamp, "등불 장대에 놋쇠 갓 달기", "장대의 등불 뒤에 놋쇠 갓을 달았다. 뱃머리 앞이 더 멀리까지 밝다", "사흘쯤 지내 보면 상인에게서 구할 것이 보일 것이다", all => all.Exists(Afloat) && all.Exists(c => c.hours >= 72), Food.Brass, Food.Nails),
         // To look through, over the side of the boat (Peering): for the third week, when the rest is made.
-        new(Thing.Window, "바닥에 유리를 댄 나무 통, 창경 짜기", "남은 널빤지에 못을 치고 바닥에 유리를 대어 송진으로 메웠다. 배에서 옆의 물을 내려다보고 E를 누르면 물속이 보인다", "배에서 열 마리쯤 낚고 나면 배 밑에 무엇이 있는지 보고 싶을 것이다", all => all.Count(Afloat) >= 10, Food.Glass, Food.Nails, Food.Resin, Food.Resin, Food.Cord),
+        new(Thing.Window, "바닥에 유리를 댄 나무 통, 창경 짜기", "남은 널빤지에 못을 치고 바닥에 판유리를 대어 송진으로 메웠다. 배에서 옆의 물을 내려다보고 E를 누르면 물속이 보인다", "배에서 열 마리쯤 낚고 나면 배 밑에 무엇이 있는지 보고 싶을 것이다", all => all.Count(Afloat) >= 10, Food.Pane, Food.Nails, Food.Resin, Food.Resin, Food.Cord),
         new(Thing.Window, "창경 안을 검게 칠하고 가죽 두르기", "안을 숯으로 검게 칠하고 얼굴 닿는 데에 가죽을 둘렀다. 유리에 번지던 빛이 없어져 더 깊은 바닥이 보인다", "창경으로 바닥을 다섯 군데쯤 보고 나면 안에서 번지는 빛이 거슬릴 것이다", _ => Beds.All.Count >= 5, Food.Coal, Food.Coal, Food.Oil, Food.Leather),
         // Stands behind the fire (ReflectorWall).
         new(Thing.Wall, "불 뒤에 통나무 벽 세우기", "모닥불 뒤에 통나무 벽을 세웠다. 불가에 앉으면 몸이 두 배로 빨리 녹는다", "이틀을 지내거나 밤에 두어 마리 낚아 보면 등 뒤로 새는 불기운이 아까울 것이다", all => all.Exists(c => c.hours >= 48) || all.Count(c => Openings.Night(c.hours)) >= 2, Food.Twigs, Food.Twigs, Food.Twigs, Food.Cord),

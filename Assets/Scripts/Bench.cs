@@ -26,6 +26,9 @@ public static class Bench
             // Switches for finding what a slowdown comes from.
             bool Has(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
             Application.targetFrameRate = Has("-uncapped") ? -1 : 60;
+            // -vsync N: paced by the display (every Nth refresh) instead of Unity's frame limiter, to tell which of the two makes 58 of 60.
+            int at = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vsync");
+            if (at >= 0) (QualitySettings.vSyncCount, Application.targetFrameRate) = (int.Parse(System.Environment.GetCommandLineArgs()[at + 1]), -1);
             Spikes.Install();
             if (Has("-no-upscale")) GetComponent<HDAdditionalCameraData>().allowDynamicResolution = false;
             if (Has("-no-mirror")) foreach (var m in FindObjectsByType<Mirror>(FindObjectsSortMode.None)) m.gameObject.SetActive(false);
@@ -45,7 +48,7 @@ public static class Bench
             var home = transform.position;
             var report = new StringWriter();
             string After(string flag) { int i = System.Array.IndexOf(args, flag); return i < 0 ? null : args[i + 1]; }
-            report.WriteLine($"first frame after {Time.realtimeSinceStartup:0.0} s");
+            report.WriteLine($"first frame after {Time.realtimeSinceStartup:0.0} s, display {Screen.currentResolution.refreshRateRatio.value:0.#} Hz, vSyncCount {QualitySettings.vSyncCount}, target {Application.targetFrameRate}, window {Screen.width}x{Screen.height} {Screen.fullScreenMode}");
 
             if (Has("-lastpage"))
             {

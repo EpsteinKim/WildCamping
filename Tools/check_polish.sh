@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Plays single stages of PolishPlay.cs in the built game, hidden: trade print day day2 day3 old rings rings2 flybook flybook2 floatbook floatbook2 afloat aboard aboardfloat catch slack signs signs2 signs3 signs4 waters waters2 tabs favour favour2 glasses peer peer2 log weather weather2 weather3 steam stones lie eat pick fire fire2 minutes move catfish map map2 stone stone2 stoneeat. Pictures and report-<stage>.txt: Logs/polish/<name>.
+# Plays single stages of PolishPlay.cs in the built game, hidden: trade print day day2 day3 old rings rings2 flybook flybook2 floatbook floatbook2 afloat aboard aboardfloat catch slack signs signs2 signs3 signs4 splash splash2 waters waters2 tabs favour favour2 glasses peer peer2 log weather weather2 weather3 steam stones lie eat pick fire fire2 minutes move catfish map map2 stone stone2 stoneeat. Pictures and report-<stage>.txt: Logs/polish/<name>.
 # Tools/check_polish.sh <name> <stage...>, after Tools/unity.sh Builder.Mac 'PLAYER BUILT'. APP=Trial plays Builds/Trial.app instead. EXTRA="-linelook 1" adds arguments to the game.
 cd "${0:a:h}/.."; D=$PWD/Logs/polish/$1; source Tools/outside.sh; shift
 for stage in "$@"; do

@@ -54,6 +54,7 @@ public static class Crafts
         (Gear.Thing.Spoon, s => s.told("soup"), "국을 떠먹을 숟가락을 새로 깎을 수 있습니다"),
         (Gear.Thing.Sign, _ => true, "손잡이에 숯으로 물고기를 새겨 둘 수 있습니다"),
         (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
+        (Gear.Thing.Hoop, _ => true, "버들로 고리를 엮으면 물에 띄우고 던지기를 익힙니다"),
         (Gear.Thing.Window, _ => true, "바닥에 유리를 댄 창경을 짜면 배에서 물속이 보입니다"),
         (Gear.Thing.Disgorger, _ => true, "깊이 걸린 바늘을 빼 줄 바늘빼기를 깎을 수 있습니다"),
         (Gear.Thing.Plumb, _ => true, "수심추를 부으면 창경이 닿지 않는 데도 깊이를 잽니다"),

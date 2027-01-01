@@ -365,3 +365,8 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 등불 걸이는 다 되면 꺼진 등불이 8 m 안에 있을 때 그 등불을 걸어 보인다(`Making.HangLantern`). 물가 자리가 없으면 글이 통나무부터 옮기라고 한다. 방울은 받침에 달리는 바로 그 가지다(`Rests.Bell`).
 - 안내: 방금 만든 것(`Goals.Made`)이 먼저고, 그 사이 들은 곳은 `Guide.next`에 기다렸다가 가까이 가 보거나 25초가 지나면 나온다.
 - 그림: `WalkCheck.Stacked`, `Sticks`, `CrookAndBell`; 빌드는 `made`(밤의 통발)와 `sticks`(나머지 일곱, 그 사이 상인의 종).
+- 11일째, 버들 고리(`Fishing/Hoops.cs` 규칙, `Camp/HoopAfloat.cs` 물건, `Camp/Bankside.cs` 물가 자리): 9, 12, 15 m에 띄우고 다섯 번 던져 세 번이면 익힘, 천 조각과 수첩(`Places/CastPage.cs`)이 남는다. 처음의 15, 20, 25 m는 버렸다: 누르는 동안 조준 고리가 15 m에서 초속 40 m, 20 m부터 100 m 넘게 달려 고리 안에 든 시간이 15 ms뿐이다(FullLoad 1.6 s의 곡선. 셈: ~/Library/Caches/WildCampingWork/notebook/casts.py).
+- 조준 고리(`Angler.Lands`)는 9 m에서 실제로 떨어지는 자리보다 1.0~1.3 m 짧게 선다. 그래서 말이 "닿으면 놓으세요"이고, 한가운데에서 놓으면 길다. `Lands`를 고치면 이 말과 `HoopPlay`의 1.2 m도 고친다.
+- 13일째, 떠내려온 옛 찌(`Fishing/OldFloat.cs`, `Camp/Adrift.cs`): 너머로 던져 감거나 배에서 E. 작업대 곁에 서고, 새겨진 세 마리를 수첩에서 제 물고기와 견준다.
+- 그림 `WalkCheck.Hooped`, 빌드 단계 `hoop`(패드로 띄우고 네 번 던지고 옛 찌를 감아 온다)와 `hoop2`(저장).
+- 남은 것: `sticks`에서 갓(shade)을 만들기 시작하고 0.39초에 333 ms가 두 번 났다(m0109, m0112; m0107에는 없음). 그때 지어지는 것은 찾지 못했다. 다른 게임과 유니티가 함께 돌고 있었다.

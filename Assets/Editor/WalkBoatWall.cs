@@ -410,7 +410,7 @@ public static partial class WalkCheck
         }
         At(Notebook.PlacesAt + 2, "water"); At(Notebook.MapAt, "map"); At(Notebook.GearAt, "gear-pad", true);
         Object.FindAnyObjectByType<Day>().Show(20.2f);
-        At(Notebook.FloatAt + 1, "fish-dusk");
+        At(Notebook.CastAt + 1, "fish-dusk");
         Angler.Catches.Clear(); Close();
     }
 

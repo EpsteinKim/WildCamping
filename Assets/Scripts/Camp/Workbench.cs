@@ -11,6 +11,7 @@ public class Workbench : HeldPage
     const float Tall = 0.34f, Away = 1.75f; // of the round (Chopper); m from the fire
 
     Transform bench;
+    public Transform Top => bench;
     Pouch pouch;
     Angler angler;
     Guide guide;

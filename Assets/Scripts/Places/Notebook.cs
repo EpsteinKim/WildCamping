@@ -13,10 +13,10 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 14, MapAt = 1, PlacesAt = 2, GearAt = 6, SeatAt = 7, FliesAt = 8, FloatAt = 9; // the days, the map, the places on four, what can be made on two, the box of flies, the float, the fish
+    public const int Spreads = 15, MapAt = 1, PlacesAt = 2, GearAt = 6, SeatAt = 7, FliesAt = 8, FloatAt = 9, CastAt = 10; // the days, the map, the places on four, what can be made on two, the box of flies, the float, the casting hoop and the old float, the fish
 
     /// The parts of the book, each with a tab at its edge: what it is called and the spread it begins at.
-    public static readonly (string name, int from)[] Parts = { ("날들", 0), ("지도", MapAt), ("물가", PlacesAt), ("장비", GearAt), ("찌, 파리", FliesAt), ("물고기", FloatAt + 1) };
+    public static readonly (string name, int from)[] Parts = { ("날들", 0), ("지도", MapAt), ("물가", PlacesAt), ("장비", GearAt), ("찌, 파리", FliesAt), ("물고기", CastAt + 1) };
     public static readonly int[] Begins = System.Array.ConvertAll(Parts, p => p.from);
 
     /// In the order of Kinds.
@@ -263,6 +263,8 @@ public class Notebook : MonoBehaviour
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (Visits.Ahead(now, OfTomorrow(now)) is { } visit) ahead.Insert(0, visit); // first: fish should be ready for it
         if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}{(wish.EndsWith("하나") ? "를" : "을")} 찾는다. 값을 두 배로 쳐 준다.");
+        if (OldFloat.Drifts(now)) ahead.Insert(0, "야영지 앞 물에 옛 찌가 떠 있다. 그 너머로 던져 감으면 걸려 올 것이다.");
+        if (Gear.Level(Gear.Thing.Hoop) > 0 && Hoops.Ahead is { } hoop) ahead.Add(hoop);
         if (FlyBook.Ahead(Angler.Catches, now) is { } fly) ahead.Add(fly);
         if (DayCloth.Open is { } cloth) ahead.Add($"{cloth.reach}의 하루를 찍는 천에 {DayCloth.Words(DayCloth.Empty(cloth))}이 비어 있다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
@@ -402,7 +404,8 @@ public class Notebook : MonoBehaviour
         if (at == SeatAt) { DrawSeat(sheets); return; }
         if (at == FliesAt) { DrawFlies(sheets); return; }
         if (at == FloatAt) { FloatPage.Draw(paper, sheets, Angler.Catches, f => TryGetComponent<Pouch>(out var pouch) ? pouch.Count(f) : 0); return; }
-        at -= FloatAt + 1;
+        if (at == CastAt) { CastPage.Draw(paper, sheets, Angler.Catches, f => TryGetComponent<Pouch>(out var pouch) ? pouch.Count(f) : 0); return; }
+        at -= CastAt + 1;
         for (int side = 0; side < 2; side++)
         {
             int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();

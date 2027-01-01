@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "catch" => Catch(), "slack" => Slack(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "waters" => WatersOnPaper(), "waters2" => WatersAgain(), "tabs" => LeafThrough(), "favour" => Asked(), "favour2" => AskedAgain(), "glasses" => Polarised(), "catch" => Catch(), "slack" => Slack(), "afloat" => Afloat(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -201,14 +201,11 @@ public static partial class CampLifePlay
             yield return OnTheRods("rings2");
         }
 
-        /// A fly after the day's fish (FlyBook), on two evenings, tied at the bench with the keys: the second of the same insect takes the first one's place on the wheel, and the notebook keeps both.
-        /// The float on the water as one sees it, at noon, at dusk and by night, the eye on it: cast from the beach with the button.
-        IEnumerator Afloat()
+        /// The nearest beach with nothing between it and the water where the float is to fall, and that water; zero when there is none.
+        (Vector3 stand, Vector3 water) Beach()
         {
-            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
             var from = player.transform.position;
             var (stand, water) = (Vector3.zero, Vector3.zero);
-            // The nearest beach with nothing between it and the water where the float is to fall.
             for (int i = 0; i < 12000 && stand == Vector3.zero; i++)
             {
                 var way = Quaternion.Euler(0, i % 40 * 9, 0) * Vector3.forward;
@@ -218,6 +215,76 @@ public static partial class CampLifePlay
                 if (Clear(0) && Clear(-12) && Clear(12)) (stand, water) = (On(p), new Vector3(p.x, 0, p.z) + way * 14);
             }
             Expect(stand != Vector3.zero, "there is a beach before deep water");
+            return (stand, water);
+        }
+
+        /// The polarised glasses (Glasses) with the real key and the pad's button: on and off at a clear noon, the photographs on the same button left as they were; then worn by the lantern at night and in the boat by day.
+        IEnumerator Polarised()
+        {
+            var (day, lamp, boat, photos) = (FindAnyObjectByType<Day>(), On<Lantern>(), FindAnyObjectByType<Boat>(), Of<Prints>(On<PhotoCamera>(), "prints"));
+            var (stand, water) = Beach();
+            if (stand == Vector3.zero) yield break;
+            var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
+            int clear = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + 12) is var w && w.Rain <= 0 && w.Cloud < 0.15f);
+            Expect(clear > 0, $"a clear noon on day {clear}");
+            void Worn(bool on, string how) => Expect(Glasses.Worn == on && Trade.Worn == on && Glasses.On == (on ? 1 : 0), $"{how}: worn {Glasses.Worn}, kept {Trade.Worn}, seen {Glasses.On:0.00}");
+
+            var book = Trade.Kept(); book.have[(int)Ware.Glasses] = 1; Trade.Restore(book);
+            day.Show(clear * 24 + 12); yield return Go(stand, stand + way * 5);
+            for (float t = 0; On<Walker>().HandsFull && t < 15; t += Time.deltaTime) yield return null;
+            yield return Wait(4);
+            Worn(false, "before");
+            yield return Shot("glasses-off");
+            down.Add(Key.G); Send();
+            float begun = Time.time;
+            for (int i = 0; i < 7; i++)
+            {
+                while (Time.time - begun < i * 0.1f) yield return null;
+                yield return Shot($"glasses-{i}");
+                Log($"      picture {i}: {Time.time - begun:0.00} s, seen {Glasses.On:0.00}");
+            }
+            down.Remove(Key.G); Send(); yield return Wait(0.3f);
+            Worn(true, "G");
+            yield return Press(Key.G); yield return Wait(0.8f);
+            Worn(false, "G again");
+
+            Photos.Keep(Enumerable.Repeat(new Color32(90, 110, 120, 255), 300 * 200).ToArray(), 300, 200); yield return Wait(0.5f); // without one the button only says that there is none
+            var pad = InputSystem.AddDevice<Gamepad>();
+            void Right(bool on) => InputSystem.QueueStateEvent(pad, on ? new GamepadState(GamepadButton.DpadRight) : new GamepadState());
+            Right(true); yield return Wait(0.6f); Right(false); yield return Wait(0.8f);
+            Worn(true, "right on the cross held");
+            Expect(!photos.InHand && !On<Walker>().HandsFull, "held: no photographs");
+            Right(true); yield return Wait(0.1f); Right(false); yield return Wait(1);
+            Expect(photos.InHand, "a short press: the photographs");
+            Worn(true, "a short press leaves them on");
+            yield return Shot("glasses-photographs");
+            Right(true); yield return Wait(0.1f); Right(false); yield return Wait(1);
+            Expect(!photos.InHand && !On<Walker>().HandsFull, "and again: put away");
+            Worn(true, "still on");
+            InputSystem.RemoveDevice(pad);
+
+            lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); yield return Wait(0.3f);
+            typeof(Lantern).GetMethod("Drop", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { new Pose(On(stand + Vector3.Cross(way, Vector3.up) * 1.4f), Quaternion.identity) });
+            day.Show(clear * 24 + 22.5f); yield return Go(stand, stand + way * 5); yield return Wait(6); // the eye gets used to the leap
+            Expect(lamp.flame.enabled, "the lantern burns"); Worn(true, "by night");
+            yield return Shot("glasses-night");
+
+            float out_ = Enumerable.Range(8, 30).Select(i => i * 5f).FirstOrDefault(d => Ground(stand + way * d) < -2);
+            Expect(out_ > 0, $"open water {out_:0} m out");
+            day.Show((clear + 1) * 24 + 12);
+            for (int d = clear + 1; d < clear + 60; d++) if (Weather.At(d * 24 + 12) is var w && w.Rain <= 0 && w.Cloud < 0.15f) { day.Show(d * 24 + 12); break; }
+            boat.Crewed = true; boat.Lay(new Pose(new Vector3(stand.x, 0, stand.z) + way * out_, Quaternion.LookRotation(way))); yield return Wait(5);
+            Expect(On<Rower>().Aboard, "sits in the boat"); Worn(true, "in the boat");
+            Look(boat.transform.position + way * 8); yield return Wait(0.5f);
+            yield return Shot("glasses-boat");
+        }
+
+        /// A fly after the day's fish (FlyBook), on two evenings, tied at the bench with the keys: the second of the same insect takes the first one's place on the wheel, and the notebook keeps both.
+        /// The float on the water as one sees it, at noon, at dusk and by night, the eye on it: cast from the beach with the button.
+        IEnumerator Afloat()
+        {
+            var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
+            var (stand, water) = Beach();
             if (stand == Vector3.zero) yield break;
             angler.bot = true;
             foreach (float hour in new[] { 12.5f, 19.6f, 22.5f })
@@ -261,17 +328,7 @@ public static partial class CampLifePlay
         IEnumerator Catch()
         {
             var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
-            var from = player.transform.position;
-            var (stand, water) = (Vector3.zero, Vector3.zero);
-            for (int i = 0; i < 12000 && stand == Vector3.zero; i++)
-            {
-                var way = Quaternion.Euler(0, i % 40 * 9, 0) * Vector3.forward;
-                var p = from + way * (5 + i / 40 * 0.5f);
-                if (Ground(p) is < 0.1f or > 0.35f || Ground(p + way * 8) > -0.8f || Ground(p + way * 16) > -1.2f) continue;
-                bool Clear(float yaw) => !Physics.SphereCast(On(p) + Vector3.up * 1.6f, 0.4f, Quaternion.Euler(0, yaw, 0) * way * 18 + Vector3.down * 1.5f, out _, 18, ~0, QueryTriggerInteraction.Ignore);
-                if (Clear(0) && Clear(-12) && Clear(12)) (stand, water) = (On(p), new Vector3(p.x, 0, p.z) + way * 14);
-            }
-            Expect(stand != Vector3.zero, "there is a beach before deep water");
+            var (stand, water) = Beach();
             if (stand == Vector3.zero) yield break;
             angler.bot = true;
             // The first day whose 08:00 is clear: no rain, little low cloud.

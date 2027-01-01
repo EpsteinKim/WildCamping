@@ -456,6 +456,8 @@ public class GoalTests
     public void WordsThatNameAPlaceLeadThere()
     {
         Assert.That(Goals.Named(System.Array.Find(Gear.Steps, s => s.thing == Gear.Thing.Trap).done), Is.EqualTo(Goals.Trap)); // not the brook it is for
+        foreach (var (made, where) in new[] { (Gear.Thing.Smoker, Goals.Smoker), (Gear.Thing.Cradle, Goals.Cradle), (Gear.Thing.Bowlamp, Goals.Pole) })
+            foreach (var step in Gear.Steps) if (step.thing == made) Assert.That(Goals.Named(step.done), Is.EqualTo(where), step.done);
         Assert.That(Goals.Named("비로 개울이 불고 흐려졌다"), Is.EqualTo("개울"));
         Assert.That(Goals.Named("다른 낚싯대는 야영지의 낚싯대 받침에 있습니다"), Is.EqualTo("낚싯대 받침"));
         Assert.That(Goals.Named("섬에서 큰 곤들매기가 천천히 솟았다"), Is.EqualTo("섬"));

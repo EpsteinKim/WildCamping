@@ -78,14 +78,12 @@ public class Trap : Chore
 
     // --- the thing itself
 
-    void Show()
+    /// Its dry wood, for what is woven of it too (Weaving).
+    public Material Willow
     {
-        if (Gear.Level(Gear.Thing.Trap) <= 0) { if (look) look.gameObject.SetActive(false); return; }
-        if (!look)
+        get
         {
-            var shape = Resources.Load<GameObject>("trap");
-            look = (shape ? Instantiate(shape) : GameObject.CreatePrimitive(PrimitiveType.Cylinder)).transform;
-            look.name = "Willow trap";
+            if (dryWood) return dryWood;
             var wood = camper.stickShape ? camper.stickShape.GetComponentInChildren<Renderer>(true).sharedMaterial : null; // the willow of the peeled stick's picture
             if (wood)
             {
@@ -96,6 +94,19 @@ public class Trap : Chore
                 wetWood.SetColor("_BaseColor", new Color(0.5f, 0.46f, 0.42f, 1)); // soaked willow: darker and a little browner
                 wetWood.SetFloat("_SmoothnessRemapMin", 0.45f); wetWood.SetFloat("_SmoothnessRemapMax", 0.75f);
             }
+            return dryWood;
+        }
+    }
+
+    void Show()
+    {
+        if (Gear.Level(Gear.Thing.Trap) <= 0) { if (look) look.gameObject.SetActive(false); return; }
+        if (!look)
+        {
+            var shape = Resources.Load<GameObject>("trap");
+            look = (shape ? Instantiate(shape) : GameObject.CreatePrimitive(PrimitiveType.Cylinder)).transform;
+            look.name = "Willow trap";
+            _ = Willow;
             foreach (var r in look.GetComponentsInChildren<Renderer>()) { if (dryWood) r.sharedMaterial = dryWood; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             foreach (var c in look.GetComponentsInChildren<Collider>()) c.enabled = false;
             var lods = look.GetComponent<LODGroup>(); // the import makes one of the _LOD names
@@ -290,13 +301,18 @@ public class Trap : Chore
     public bool Present(float dt, float since)
     {
         if (!look || s.where != 0) return false;
-        if (since > Woven + 0.4f) { grip = null; Show(); Glow.Show(look, Glow.Warm, 12); return false; }
-        if (since <= dt) { look.position = eye.TransformPoint(-0.2f, -0.7f, 0.4f); grip = null; }
+        if (since > Woven + 0.4f) { InHand(false); grip = null; Show(); Glow.Show(look, Glow.Warm, 12); return false; }
+        if (since <= dt) { grip = null; InHand(true); }
         Arms();
-        (grip ??= new Grip(look, eye, 0.6f)).Hold(dt, new Vector3(-0.33f, -0.42f - 0.5f * Mathf.SmoothStep(0, 1, (since - Woven) / 0.4f), 0.66f), Quaternion.Euler(0, 90, 0), 0.5f);
+        (grip ??= new Grip(look, eye, 0.001f)).Hold(dt, Weaving.Before + Vector3.down * (0.5f * Mathf.SmoothStep(0, 1, (since - Woven) / 0.4f)), Weaving.Across, 0.5f); // where the last withy was laid
         return true;
     }
-    const float Woven = 2.8f; // s
+    /// In the light of what is held (Bounce), as it was while it was woven, or by night it went black at the last withy. Not the minnows: they have a paint of their own.
+    void InHand(bool held)
+    {
+        foreach (var r in look.GetComponentsInChildren<MeshRenderer>(true)) if (r.name.Contains("LOD")) if (held) Bounce.On(r); else Bounce.Off(r);
+    }
+    const float Woven = 2.2f; // s
     public Vector3 At => look ? look.position : camper.fire.transform.position;
 
     void Lift()

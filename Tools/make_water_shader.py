@@ -61,7 +61,7 @@ water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
-water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\nfloat4 _NetAt; // hoop of the sunk landing net, w its radius (Netting.cs)\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
+water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\n#include "Assets/Shaders/Polar.hlsl"\nstatic float polarHere = 1; // of this pixel\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\nfloat4 _NetAt; // hoop of the sunk landing net, w its radius (Netting.cs)\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 # Closed cloud spreads the sun over the whole sky. What light still comes from its side drew a white glitter on the lake that no sky above it had.
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
@@ -85,6 +85,7 @@ water = water.replace(old, old + '''    // The road of a low sun on the water: H
         directLighting.specular += sun * smoothstep(0.6, 0.3, -lightData.forward.y) * min(2, 0.08 * F_Schlick(bsdfData.fresnel0, dot(V, half_)) * exp(-dot(want, want) / lost) / (PI * lost * 4 * max(V.y, 0.12)));
     }
     directLighting.specular *= 1 - smoothstep(0.1, 0.4, _Overcast); // before Day.cs spreads it: half covered it lay over the lake as a brown film with a white rim
+    UNITY_BRANCH if (_Polar > 0) directLighting.specular *= Polarised(half_, V).x;
 ''')
 # The cloud that brings the rain is drawn over the finished picture (Veil.shader), so the lake mirrored the bright sky behind it, in white floes brighter than any sky above. What it mirrors from there is held to the cloud's own grey; hills are darker anyway.
 old = '    // Evaluate the total diffuse and specular terms\n'
@@ -97,6 +98,13 @@ water = water.replace(old, '''    UNITY_BRANCH if (_Spell.z > 0 && _Spell.x > -3
     }
     // Pocked by rain and seen aslant, water shows the near side of every ripple, which mirrors half of the sky at best: flat as HDRP draws it far off, it was brighter than the sky over it.
     lighting.indirect.specularReflected *= 1 - 0.4 * saturate(4 * _Rain.x) * smoothstep(0.25, 0.05, V.y);
+    UNITY_BRANCH if (_Polar > 0 && bsdfData.frontFace)
+    {
+        float2 polar = Polarised(bsdfData.normalWS, V);
+        polarHere = polar.x;
+        lighting.indirect.specularReflected *= polar.x;
+        lighting.indirect.specularTransmitted *= polar.y;
+    }
 
 ''' + old)
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
@@ -158,7 +166,7 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
     UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)
     {
         // The pale sky on the slopes that lean away, a little stronger than real: under closed cloud, without the net, water at one's knees has no other sign.
-        finalColor += 0.12 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.06, 0.3, dot(bsdfData.normalWS.xz, normalize(posInput.positionWS.xz)));
+        finalColor += 0.12 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.06, 0.3, dot(bsdfData.normalWS.xz, normalize(posInput.positionWS.xz))) * polarHere;
         int up = clamp((int)(3.5 / posInput.linearDepth), 1, 4);
         int2 above = int2(currentCoord) - int2(0, up), aside = int2(2 * up + 2, -up);
         float rim = LoadCameraDepth(above);

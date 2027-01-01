@@ -17,7 +17,7 @@ public static class Ink
 
     class Words { public readonly List<UIVertex> corners = new(); public float wide; }
 
-    static readonly Dictionary<(string, int), Words> known = new();
+    static readonly Dictionary<(string, int, bool), Words> known = new();
     static readonly Texture2D[] icons = new Texture2D[13];
     static readonly TextGenerator gen = new();
     static Font font;
@@ -47,19 +47,19 @@ public static class Ink
 
     public static void End() { GL.PopMatrix(); GL.sRGBWrite = srgb; }
 
-    static Words Of(string text, int size)
+    static Words Of(string text, int size, bool bold = false)
     {
-        if (known.TryGetValue((text, size), out var w)) return w;
+        if (known.TryGetValue((text, size, bold), out var w)) return w;
         if (known.Count > 600) known.Clear();
         gen.Populate(text, new TextGenerationSettings
         {
-            font = Hand, fontSize = size, lineSpacing = 1, scaleFactor = 1, color = Color.white, textAnchor = TextAnchor.MiddleLeft, generationExtents = new Vector2(4000, 200), pivot = new Vector2(0, 0.5f),
+            font = Hand, fontSize = size, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal, lineSpacing = 1, scaleFactor = 1, color = Color.white, textAnchor = TextAnchor.MiddleLeft, generationExtents = new Vector2(4000, 200), pivot = new Vector2(0, 0.5f),
             horizontalOverflow = HorizontalWrapMode.Overflow, verticalOverflow = VerticalWrapMode.Overflow,
         });
         w = new Words();
         gen.GetVertices(w.corners);
         foreach (var c in w.corners) w.wide = Mathf.Max(w.wide, c.position.x);
-        return known[(text, size)] = w;
+        return known[(text, size, bold)] = w;
     }
 
     public static float Wide(string text, float size) => Of(text, (int)size).wide;
@@ -76,12 +76,26 @@ public static class Ink
         Letters(new Color(Dark.r, Dark.g, Dark.b, colour.a * 0.5f), -edge * 0.7f, edge * 0.4f);
         Letters(colour, 0, 0);
         GL.End();
-        void Letters(Color c, float dx, float dy)
-        {
-            GL.Color(c);
-            foreach (var v in w.corners) { GL.TexCoord2(v.uv0.x, v.uv0.y); GL.Vertex3(x + v.position.x + dx, y - v.position.y + dy, 0); }
-        }
+        void Letters(Color c, float dx, float dy) => Ink.Letters(w, x + dx, y + dy, c);
     }
+
+    static void Letters(Words w, float x, float y, Color c)
+    {
+        GL.Color(c);
+        foreach (var v in w.corners) { GL.TexCoord2(v.uv0.x, v.uv0.y); GL.Vertex3(x + v.position.x, y - v.position.y, 0); }
+    }
+
+    /// A key's name on its light cap: bold, and without the dark rim of Text, which smeared dark letters to grey; twice, for strokes thinner than a pixel.
+    static void Name(string text, Vector2 middle, float size, float alpha)
+    {
+        var w = Of(text, (int)size, true);
+        float x = Mathf.Round(middle.x - w.wide / 2), y = Mathf.Round(middle.y);
+        Hand.material.SetPass(0);
+        GL.Begin(GL.QUADS);
+        for (int i = 0; i < 2; i++) Letters(w, x, y, new Color(Dark.r, Dark.g, Dark.b, alpha));
+        GL.End();
+    }
+    const float Named = 0.95f; // the letters on a cap to those beside it
 
     /// A piece of a line: words, a key's name, or the picture of a mouse; and the room before it.
     struct Run { public string words; public Icon icon; public float gap; }
@@ -112,7 +126,7 @@ public static class Ink
     }
     static readonly char[] Signs = { PadMap.Cap, PadMap.Mouse };
 
-    static float Wide(in Run r, float size) => r.icon switch { Icon.Back => Wide(r.words, size), Icon.Cap => Mathf.Max(size * 1.25f, Wide(r.words, size * 0.86f) + size * 0.6f), _ => size };
+    static float Wide(in Run r, float size) => r.icon switch { Icon.Back => Wide(r.words, size), Icon.Cap => Mathf.Max(size * 1.25f, Of(r.words, (int)(size * Named), true).wide + size * 0.6f), _ => size };
 
     /// How wide words from Controls.Signs come out.
     public static float LineWide(string signs, float size)
@@ -135,7 +149,7 @@ public static class Ink
             else if (r.icon == Icon.Cap)
             {
                 if (Ready(Icon.Cap)) Stretch(x, w, at.y, size * 1.25f, colour);
-                Text(r.words, new Vector2(x + w / 2, at.y), size * 0.86f, new Color(Dark.r, Dark.g, Dark.b, colour.a), 0.5f);
+                Name(r.words, new Vector2(x + w / 2, at.y), size * Named, colour.a);
             }
             else Mark(r.icon, new Vector2(x + w / 2, at.y), size * 1.35f, colour);
             x += w;

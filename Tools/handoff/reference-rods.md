@@ -83,6 +83,28 @@ First person, light spinning rod, right hand at the reel, TSUUmWgg2oA:
 Hook out, HXFCV0S2PVQ (chest camera, small trout), 43.4 to 50.3 s: both hands come together at the mouth, held 30 cm before the chest; the left fingertips work at the hook for some 5 s with small turns of the wrist, both forearms nearly still; then the left hand draws away sideways with the hook, 20 cm in 0.4 s, and the right hand opens under the fish.
 Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the chest one soft sweep forward in 0.8 s (290.0 to 290.8), the arm ends stretched out level with the shoulder and stays so for 0.6 s; then the elbow comes back to the side in 0.7 s. The trunk leans after the arm by a few centimetres.
 
+One cast every 0.12 s (watched 2026-12-31), for the arms:
+- TSUUmWgg2oA 42.05 to 43.98 s: up from the reel to the top right corner in 0.25 s, the hand out of the picture 0.4 s, the left on the butt before the hand is up; forward over the top, the hand at a fifth of the picture's height from the top at 42.69, both arms stretched, at two fifths by 43.08; it stays there 0.8 s; the left opens at 43.85 and goes to the crank with its palm to the eye.
+- xbeaWxipvXg 23.6 to 27.1 s, one hand: to the right edge in 0.5 s, only the butt in the picture from 24.4 to 25.2, back in at mid height at 25.4, sinks a little for 0.5 s; the left hand comes from the lower left at 26.7.
+
+The rod hand's middle in the picture, across/down as shares (0/0 upper left), read off the sheets by eye, 0.02 either way; the film's lenses are wider and the cameras sit on head or chest, so compare the way, not the place. Game: spinning rod, `Longest`, before round two; seconds from the press.
+| cast | s | across/down |
+|---|---|---|
+| TSUUmWgg2oA, back from 41.92 | 0, .13, .26, .39 to .52, .64 | .52/.83, .62/.73, .83/.50, out at the upper right, .97/.12 |
+| the same, forward | .77, .90, 1.03, 1.16, 1.41 | .59/.22, .59/.35, .64/.42, .66/.48, .66/.50 |
+| xbeaWxipvXg, back from 23.61 | 0, .27, .53, .65, .78 to 1.56 | .88/.65, .93/.54, .97/.46, 1/.39, out |
+| the same, forward | 1.69, 1.81, 1.94, 2.2, 2.46 | .99/.25, .96/.37, .95/.46, .96/.58, .97/.67 |
+| game, back | .1, .2, .3, .4, .5, .6, .7, .8 | .63/.76, .65/.73, .66/.70, .70/.67, .71/.64, .75/.58, .76/.56, .79/.47 |
+| game, let go at .8 | .9, 1, 1.1, 1.2 on | .76/.53, .66/.60, .60/.64, .58/.63 |
+
+| strike | s | across/down |
+|---|---|---|
+| xbeaWxipvXg from 46.08 | 0, .11, .22, .33, .45, .9 to 1.4 | .68/.49, .63/.53, .45/.32, .34/.09, .39/.05, out at the top |
+| the same, sinking | 1.58, 1.92, 2.26, 2.48 | .76/.09, .76/.12, .74/.21, .75/.30 |
+| TSUUmWgg2oA from 47.19 | 0, .4, .8, 1.2, 1.6, 2.4 | .63/.88, .61/.77, .37/.67, .29/.53, .32/.58, .53/.57 |
+| game | 0, .1, .2, .4, .6, .7, 1 | .58/.76, .54/.71, .54/.67, .57/.64, .63/.60, .64/.56, .66/.56 |
+Back in the cast the film's hand climbs a third of the picture or more and goes out, ours .29 and stays in; let go, the film's comes down from the top (.22 to .50), ours starts at .53 and only sinks. In the strike the film's climbs .35 to .48, ours .20, half of it after 0.4 s.
+
 ## Where the arms are in the picture (watched 2026-12-29: xbeaWxipvXg, HXFCV0S2PVQ, TSUUmWgg2oA; chest camera, wide lens)
 - Winding: left forearm in from the left edge at 5 to 20 degrees, right from the right edge at 25 to 35, wrists nearly straight.
 - Cast: the hand is out of the picture on the right for 1.1 s; the picture turns some 20 degrees left, starting 0.15 to 0.2 s before the hand comes.
@@ -109,3 +131,9 @@ Films, looked at with film.mjs: J6YRnmuFtE0 (small clear brook, high sun, 150 to
 ## Fly leader turning over (2026-12-30)
 - A trout leader is 9 ft (2.74 m) as bought, 7.5 ft for small water and wind; 9 to 10 ft and more tippet for shy fish (Orvis, MidCurrent). Ours is 11 pieces, 2.75 m.
 - hxMSwFg1cn0 16.2 to 19.0 s again: the forward loop unrolls to its very end and the line lies straight in the air before it falls; the leader itself is too thin to read at that size.
+
+## Landing a trout by hand with a fly rod, alone: hwX8vfjP_60 (watched 2027-01-01), from beside
+- 15 to 21 s: the rod hand goes up to the height of the head and a little back, the rod bent over the water; the free hand is held out low over the water, open, and waits while the fish still splashes a good arm's length off.
+- 22 to 26 s: he takes the line, crouches with one knee up, rod low again, and the hand goes into the water under the fish. The fish is never lifted by the rod.
+- 27 to 37 s: the fish stays in or just over the water in that hand, the rod lies level across beside it, the other hand works at the hook.
+First person, bRWc0SDZ6Ok, 43 to 51 s: the fish at the surface, head out, comes in so to the left lower edge; no hand in the picture before it is there.

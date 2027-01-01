@@ -422,3 +422,37 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - RENDERED at 19:00 was (-0.16, 0.38): no lilac, but the boat turned tan. The value in the code is reckoned from that pair of pictures (hull 1.07 : 1 : 0.95, rock 1.05 : 1 : 0.93) and has NOT been rendered; nor has the morning, which gets the same.
 - Left: far shingle stays violet blue (0.88 : 1 : 1.61), and wet pebbles 0.81 : 1 : 1.33: much of that is their mirror of the sky, seen with the sky's soft light off. The far slope over the lake 0.96 : 1 : 1.63 does not pass through OpenNight.
 - The tool: Logs/grey-1230.patch (not in git): probe by hour, zenith and ground apart, before and after. Eleven pictures of 960x540 and eleven soundings go over 12 GB; take half.
+
+## Foam, rope, sunken stones (2026-12-31, seen in Unity 2027-01-01)
+- Sheet: Logs/walk/shore-0101.jpg. The tool: Logs/edge-0101.cs (not in git), to Assets/Editor/WalkEdge.cs, `WalkCheck.EdgeTwo`.
+- Foam on the waves: tried and taken out again. At the camp's shore the waves are 3 cm from trough to crest; riding them or flat, from 1.7 m and from 0.5 m the pictures are alike, and it cost 0.36 to 0.44 ms of CPU a frame (editor). Not tried in a stronger wind than 4.6 m/s.
+- Rope (Anchoring.InWater, `_Thickness` 6.3 in Wet.hlsl): dark and wet from the water to 7 to 17 cm above it. Only the lake (height 0), not the single wave. One material more, 25 points instead of 9. `Twist`: its picture was drawn out once over the whole length and looked striped; now four strands to five thicknesses. The trap's cord gets both, NOT seen. The boat's coil in rain water is untouched.
+- Sunken stones: the net of light drew the bed 1.54 times as bright on the whole as no net at 30 cm; NetLight divides by that mean. Same place and hour as the old build: sunken 0.193 to 0.114, wet stones at the edge 0.148 and 0.135; with the net off 0.131. Hands and fish under water get it too, NOT looked at. The brook's own use of Netted is as it was.
+- Blue-violet by day: not found at the camp's shore, 13:00, clear and closed (built game, `-at 1022,60,-90` and `-20`, hours 13 and 1957). Shingle, red and blue to green: 1.16 to 1.24 and 0.76 to 0.88 clear, 0.95 to 0.96 and 1.00 to 1.06 closed; violet pixels 0 to 4 %, photographs 3 to 6 %. The slope across the lake 0.88 and 1.26 clear; hazy slopes on photographs 0.51 to 0.69 and 1.43 to 1.91, near granite 0.95 and 0.94. Nothing changed. The violet of the section above was measured at 19:00.
+- Still odd there: the pale trodden path over the shingle is nearly white under cloud (Path.hlsl, map's).
+
+## The grey lump before the reel at 08:00 (2026-12-31): not seen in Unity after the change
+- Picture: catch1231c/catch-063 (agent-a379's Logs/polish). It is no lake mist and nothing of the shore: a small cloud at the depth of the rod hand, there in one picture of 36 (0.25 s apart), some 0.04 of light added on the black reel, none on the shingle a hand further right.
+- Cause by reckoning: the player's own breath (Warmth.Update). One breath every 1 / 0.24 = 4.167 s from the start; the ninth falls at 37.50 s, the lump is missing at 37.49 and there at 37.74. Nothing else emits within an arm's length there. At 08:00 the cold is 0.51, so it showed at 0.46 of its full strength, seven puffs over each other, 0.3 m before the eye.
+- Why only now and then: Smoke.shader's noise for steam is wider than a breath, so it lets a whole breath through or hardly any.
+- Not explained: the lump stood some 165 pixels right of where the breath leaves (the middle of the picture). To be sure: one run with `vapour` off.
+- Changed: `seen` squared: 08:00 0.46 to 0.21, 03:30 0.91 to 0.82, 09:00 and 22:00 0.28 to 0.08; none from about 09:20.
+- For a picture to decide: whether the breath should start lower (it passes before the hand), and finer noise for it in Smoke.shader (cup and pot use the same lines).
+
+## Arms and trout under water by the lantern (2027-01-01, seen in Unity's editor, not in a built game)
+- Sheets: ~/Library/Caches/WildCampingWork/shore-sunk/ night-old-new.jpg (as `SleeveLate` showed it; old code, settled; new), control-old-new.jpg (dusk, noon), more-old-new.jpg (hand in the air by the lamp, fire and log wall).
+- Cause: no veil, no light layer (all 1), no shadow (the lantern's lights cast none). Bounce turned the arms' colour down to 0.14 for 35 lux, what was right at the lamp; under water they get 4.7 lux and bear 0.995. In the black pictures that was the check's doing: no time passes there, so nothing reckoned the light anew once the arms were down. Settled, the OLD code shows olive sleeves too.
+- In play `heat` followed by a fifth each 0.25 s: by reckoning some 3 s until the arms had half their colour, now 1 to 1.5 s (`heat > 2 * gives ? 0.6`). Not filmed in play. The same step serves a hand drawn back from the fire.
+- Settled, skin was then too bright (0.151 against 0.203 for the lit stones): under water 0.7 of it by the lamp's share (`lampUnder`), 0.062. The trout, turned down for a gleam it has only in the air, now keeps its colour: 0.014 to 0.024. Cloth unchanged, 0.014. Dusk and noon have no lamp's share: the same within 0.011.
+- HandsCheck.Shot now draws once and refreshes Bounce before each picture, so every hands sheet by lamp or fire may differ from older ones.
+- Unity stood still in 8 of 31 runs, old Bounce or new, in SkyWait's AsyncGPUReadback.WaitAllRequests (`sample` of the process): all eight with three scenes or six refreshes a picture. One scene a run and one refresh a picture: never in 12. The root is not found.
+
+## Polarised glasses (2027-01-01, seen in Unity's editor, not in a built game)
+- Switch: `Glasses.Worn = true / false` (Assets/Scripts/Day/Glasses.cs), eased over 0.5 s by Day.Update. Not saved and not sold yet: who sells it sets it again on load; it is off at every start of play.
+- How: our own copy of HDRP's water lighting (make_water_shader.py) multiplies what is mirrored, and what comes up through the water, by Fresnel's two halves (Polar.hlsl). No package change, nothing global. The sun's glitter by its own facets. Brook, spring and pool through StreamWater.hlsl.
+- Sheets, off left, on right: ~/Library/Caches/WildCampingWork/glasses/ (noon, near-4m, overcast, dusk, glitter, brook). `GlassesNoon` and the rest in GlassesCheck.cs. brook, overcast, dusk and near-4m were shot before the formula was shortened (same result by algebra; noon and glitter shot again).
+- Noon, water 5 m off: 0.110 to 0.045; far lake 0.143 to 0.106 and hills 0.181 to 0.143, both by the lens' tint.
+- With 0: every new line is skipped or multiplies by 1. Not shown by pixels: the waves differ from run to run (the same code twice: 6.7 of 255 apart).
+- Cost while worn: about 0.05 ms a reckoning over a whole 1440p picture (a compute test of Polarised alone), two a water pixel, more with sun and moon both up. Not measured in a built game.
+- Brook: hardly any change, its sky was already taken away (`hills`). The sun's own sparks there are not lessened: Lit has no handle for them.
+- A fish at 6 m stays faint with them on (74 degrees: nearly half of the mirror is left, and it has the bed's colours). At 4 m the trout is clearer.

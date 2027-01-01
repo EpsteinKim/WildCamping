@@ -441,3 +441,9 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - `Taper.end`, `FloatEnd` = 0.05: over the last 0.3 of the blank the stiffness falls by that much more. Other rods: 1, unchanged.
 - `TackleCheck.RodFloatBlank` (UNITY_LIMIT=570), before / after: last piece off the line 26 / 2 degrees (0.4 kg, 6 m), 31 / 5 (1 kg, 3.5 m), 13 / 2 (4 kg), 36 / 7 (0.3 kg hanging). 20 fights each: 0.4 kg 12.4 / 12.5 s, 3.76 / 3.73 N; 1 kg 17.8 / 17.5 s, 6.12 / 6.24 N; 3 kg 47.2 / 47.5 s, 7.29 / 7.28 N. Casts 7.65 / 7.67 m. Pictures arms/tip/.
 - On a slack line (the fish comes in, or frames after a hard pull) tip and line still meet at an angle, as they do on a real rod.
+- RodBeamTests (TestRun.Rods) pass unchanged, 23 of 23. In its rest with a ledger rig the tip lies 1.5 cm lower (1.280 to 1.265 m over the water), not the 4 to 6 reckoned for a float: arms/tip/rest-before-after.jpg, `RodLaidLook`.
+
+## High stands over the water in the small land, counted 2027-01-01 (editor, saved scene of 12-30, a 0.5 m grid within 900 m of the start)
+- Stands with water 0.3 m deep within 2.5 m: 16201 m2 up to 0.5 m over it, 822 m2 (5 %) higher, where Landing.cs brings a big fish up on the line. By the middle height most lie 0.5 to 1.3 m up.
+- Of the 822, 754 have a lower stand within 10 m on foot, mostly 1 to 3 m off; 33 farther, 30 are cut-off tops or smaller than 1 m2.
+- The only place whose middle height is over 2 m: beside the fall (1082, -52), 2.3 m, 7.6 at most, half of it without a way down in 10 m. Others near the camp: (994, 104) 1.3 m, the bay and the brook at (1005..1082, -31..-52) 0.6 to 0.7. By boat: rocks about (624..660, -98..-129) 0.8 to 1.2 m, 3.5 at most.

@@ -108,7 +108,7 @@ public static class Wishes
     }
 
     /// Only to be had once it is dark.
-    public static bool Late(Wish w, double clock) => !Able(w, clock, 21);
+    public static bool Late(Wish w, double clock) => !w.Old && !Able(w, clock, 21); // an old fish stands at a place of its own, none of Beats.All, and rises at dawn, noon or dusk
 
     const string Heavier = " kg 넘는 ";
     /// When there is none to look for: one day a larger one of a kind one knows, where and when such come, the next a kind in a way it was never caught in.

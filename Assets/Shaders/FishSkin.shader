@@ -341,7 +341,7 @@ Shader "WildCamping/FishSkin"
     //-------------------------------------------------------------------------------------
 
     // #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.cs.hlsl"
-    #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitProperties.hlsl"
+    #include "Assets/Shaders/FishSkinProperties.hlsl" // LitProperties with FishSkin's values in UnityPerMaterial, for the SRP Batcher
 
     // TODO:
     // Currently, Lit.hlsl and LitData.hlsl are included for every pass. Split Lit.hlsl in two:

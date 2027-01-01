@@ -298,3 +298,10 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 준 것: 노란 실과 옥빛 실은 `Deeds`의 "gift lenok", "gift risen", 황토는 `Mended.ShowBands`(찌 밑동에만, 찌톱과 흰 배는 그대로), 들깨는 `Favours.Season`(국의 말만 달라짐), 이야기는 `WaterPage`.
 - 왼쪽 쪽의 엄지: `LastPage.Write`가 ThumbFrom에서 ThumbTo 사이의 줄을 안으로 들인다. 쪽마다 따로 하지 않는다.
 - 사진 `WalkCheck.Favour`, 빌드 단계 `favour favour2`, 테스트 `FavourTests`.
+
+## 편광 안경 (2027-01-01, 편집기에서 봄)
+- 모습은 shore의 `Glasses`, 파는 것은 `Ware.Glasses`: 36푼(사나흘 치, 장비의 가장 비싼 걸음보다 조금 위), 늘 실려 있고 한 번만. 모자라도 무엇에 쓰는지 보임. 배의 짐은 한 덩어리 모형이라 안경 모형은 없음.
+- 쓰고 벗기 `Trader.Update`: G, 패드는 십자→ 꾹. 십자→ 짧게는 사진(P)이며 이제 뗄 때 들음(`Controls.Longs`). 커서가 잠겨 있으면 어느 때나.
+- 저장은 `Trade.Book.worn`, 가진 것은 `Trade.Have(Ware.Glasses)`. 옛 저장은 둘 다 없음.
+- `Polar.hlsl`: 눈에서 돌아선 물결에서 0/0이 되어 먼 물에 검은 조각이 났음. `c`를 0.001 아래로 내리지 않음.
+- 그림: `WalkCheck.GlassesSold`. 패드의 꾹 누르기는 게임 안에서 안 눌러 봄.

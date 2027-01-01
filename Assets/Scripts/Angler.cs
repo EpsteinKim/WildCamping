@@ -861,27 +861,16 @@ public partial class Angler : MonoBehaviour
         else if (Flying) Sim.Carry(cast.Fly, tip, waterAt);
         else
         {
-            // In the throw the tip sweeps an arc about the hand, 40 degrees in a 77 ms frame: given to the sim once a frame it went the chord,
-            // 0.2 m inside the arc, and the rig swung out under it otherwise than at 16 ms. From the release to 0.4 s after the launch the
-            // frame is given in 1/120 s parts along the arc, and the rig let go in the part where the butt reached the release point.
-            bool sweeps = load > 0 || throwIn > 0 || launchIn >= 0 || thrown && clock - launchedAt < 0.4f; // the draw back too: the rig swings under it
-            int parts = sweeps ? Mathf.Max(1, Mathf.CeilToInt(dt * 120 - 0.01f)) : 1;
-            Vector3 hand = rod.position, from = simTip - hand, to = tip - hand;
-            Vector3 At(float u) => parts == 1 ? Vector3.Lerp(simTip, tip, u) : hand + Vector3.Slerp(from, to, u);
-            bool let = false; // let go in this frame: from then on the line is no longer held short (reel 4)
-            for (int i = 0; i < parts; i++)
+            // The rig let go at the moment in the frame the butt reached the release point, the sim ticked up to it and on from it.
+            if (launchIn >= 0)
             {
-                float u0 = (float)i / parts, u1 = (i + 1f) / parts;
-                if (launchIn >= 0 && launchIn <= u1)
-                {
-                    float at = Mathf.Max(u0, launchIn);
-                    Sim.Tick(dt * (at - u0), At(at), waterAt, reel);
-                    LaunchNote = $"at {at:0.00} of a {dt * 1000:0} ms frame, rig from tip {Sim.FloatPosition - At(at)}"; // probes only (RodCastSteps)
-                    Launch(); (launchIn, launchedAt, let) = (-1, clock, thrown);
-                    Sim.Tick(dt * (u1 - at), At(u1), waterAt, let ? 0 : reel);
-                }
-                else Sim.Tick(dt * (u1 - u0), At(u1), waterAt, let ? 0 : reel);
+                Sim.Tick(dt * launchIn, Vector3.Lerp(simTip, tip, launchIn), waterAt, reel);
+                LaunchNote = $"at {launchIn:0.00} of a {dt * 1000:0} ms frame, rig from tip {Sim.FloatPosition - Vector3.Lerp(simTip, tip, launchIn)}"; // probes only (RodCastSteps)
+                Launch();
+                Sim.Tick(dt * (1 - launchIn), tip, waterAt, thrown ? 0 : reel); // thrown, the line is no longer held short (reel 4)
+                launchIn = -1;
             }
+            else Sim.Tick(dt, tip, waterAt, reel);
             Bump(dt);
         }
         simTip = tip;
@@ -1457,7 +1446,6 @@ public partial class Angler : MonoBehaviour
     Vector3 throwAt;           // the cast's speed, worked out as the button was let go
     float launchIn = -1, crossedAt; // share of this frame at which the rig is let go, -1 for none; seconds into the frame the butt reached the release point
     Vector3 simTip;            // the tip the sim was last given
-    float launchedAt = -9;     // clock at the last launch
     public static string LaunchNote; // probes only: how the last rig was let go
 
     void Launch()

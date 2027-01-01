@@ -2144,7 +2144,13 @@ public partial class Angler : MonoBehaviour
     WaterSearchResult floatFound;
     /// In a brook or the pool under the fall the stones one sees lie up to 0.3 m over the ground the sim keeps a fish off: how far to lift it so that it
     /// is drawn over them (as Holding.Floor). Only ever up: a leap stays a leap.
-    float Raised(Vector3 at) => Brook.Bed(new Vector2(at.x, at.z), out float bed) && bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + 0.08f, waterAt - 0.03f) - at.y) : 0;
+    // The lake's shore too: the sim's bottom lies under the stones that are drawn, and near the angler an 0.4 kg crucian 0.42 m down lay inside a bed at
+    // 0.3, in no picture from the bank or from a metre over it (HandsCheck.Flank, 2027-01-01). Drawn on the stones, never in them; the sim keeps its own depth.
+    float Raised(Vector3 at)
+    {
+        float bed = Brook.Bed(new Vector2(at.x, at.z), out float stones) ? stones : ground ? GroundAt(at) : float.NegativeInfinity;
+        return bed < waterAt - 0.1f ? Mathf.Max(0, Mathf.Min(bed + 0.08f, waterAt - 0.03f) - at.y) : Mathf.Max(0, waterAt - 0.03f - at.y);
+    }
 
     /// Where the line goes into the water during a fight; with Cutting, for the sound of it slicing through.
     public Vector3 CutAt => cutWas;

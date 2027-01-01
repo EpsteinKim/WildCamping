@@ -46,7 +46,7 @@ public static partial class HandsCheck
 
         // The probe: one frame, aimed.
         Sky(12, 0); Pose("붕어", 0.4f, 5, 3, 0.3f); Step(0.3f); Aim(); Seen(); Crop();
-        Debug.Log($"FLANK probe noon 3 m 0.3 m deep: {Told()}; sim {angler.Sim.FishPosition}, drawn {fish.transform.position}, bounds {Body(fish).bounds.center} size {Body(fish).bounds.size}, eye {cam.transform.position}, water {Of<float>(angler, "waterAt"):0.00}, active {fish.gameObject.activeInHierarchy}");
+        Debug.Log($"FLANK probe noon 3 m 0.3 m deep: {Told()}; sim {angler.Sim.FishPosition}, drawn {fish.transform.position}, bounds {Body(fish).bounds.center} size {Body(fish).bounds.size}, eye {cam.transform.position}, water {Of<float>(angler, "waterAt"):0.00}, bed {Ground(angler.Sim.FishPosition):0.00}, raised {Of<float>(angler, "raised"):0.00}, active {fish.gameObject.activeInHierarchy}");
         // And from a metre over it, looking down: is it drawn at all?
         Near(At(), null, 40); var look = cam.transform.rotation; var from = cam.transform.position;
         Shot(At() + Vector3.up * 1.2f + Vector3.back * 0.3f, At(), 40); Crop();

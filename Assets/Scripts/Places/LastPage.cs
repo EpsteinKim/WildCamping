@@ -150,15 +150,23 @@ public class LastPage : MonoBehaviour
         if (on != null && left < 170)
             for (int i = 0; i < lines.Count; i++)
                 if (down + (i + 1) * size * 1.2f > ThumbFrom && down + i * size * 1.2f < ThumbTo) lines[i] = new string('\u00a0', Mathf.RoundToInt(65 / (0.3f * size))) + lines[i];
-        var label = new Label(string.Join("\n", lines));
-        Box(parent, x, y, wide, high).Add(label);
-        label.style.unityFontDefinition = FontDefinition.FromFont(hand);
-        label.style.fontSize = size;
-        label.style.color = label.style.unityTextOutlineColor = new Color(0.04f, 0.04f, 0.08f);
-        label.style.unityTextOutlineWidth = 1.1f; // the pen of the font is a hair's breadth at arm's length
-        label.style.whiteSpace = WhiteSpace.NoWrap;
-        label.style.width = wide;
-        label.style.marginLeft = label.style.marginTop = label.style.paddingLeft = label.style.paddingTop = 0;
+        var box = Box(parent, x, y, wide, high);
+        // A label for each line, 1.2 apart as Height reckons: how far a font's own lines stand apart depends on the text generator (1.0 or 1.25).
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var label = new Label(lines[i]);
+            box.Add(label);
+            label.style.position = Position.Absolute;
+            label.style.left = 0;
+            label.style.top = i * size * 1.2f;
+            label.style.unityFontDefinition = FontDefinition.FromFont(hand);
+            label.style.fontSize = size;
+            label.style.color = label.style.unityTextOutlineColor = new Color(0.04f, 0.04f, 0.08f);
+            label.style.unityTextOutlineWidth = 1.1f; // the pen of the font is a hair's breadth at arm's length
+            label.style.whiteSpace = WhiteSpace.NoWrap;
+            label.style.width = wide;
+            label.style.marginLeft = label.style.marginTop = label.style.paddingLeft = label.style.paddingTop = 0;
+        }
         return high;
     }
 }

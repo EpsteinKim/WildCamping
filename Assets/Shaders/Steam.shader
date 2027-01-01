@@ -26,7 +26,9 @@ Shader "WildCamping/Steam"
             #include "Assets/Shaders/Rain.hlsl"
             #include "Assets/Shaders/Fire.hlsl"
 
+            CBUFFER_START(UnityPerMaterial) // the material's own values, where the SRP Batcher looks for them
             float _Kind;
+            CBUFFER_END
             float4 _SpringPools[3];  // xyz: middle of the water, w: how far it reaches
             float4 _Steam;           // x: how thick, y: seconds, z: 1 for whoever sits in it
             float4 _SteamWind;       // xy: m/s, zw: metres the air has moved

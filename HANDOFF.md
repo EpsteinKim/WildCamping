@@ -41,7 +41,16 @@
 - **01-01 합침 (arms bd30511fe):** 찌낚싯대의 마지막 30%를 끝으로 갈수록 무르게(RodBeam.FloatEnd 0.05). 2 N에서 줄과 61~90도로 꺾이던 것이 2~7도. 싸움 시간과 평균 당김은 2% 안에서 같음(20번씩). 줄이 풀린 순간에는 아직 각이 짐(실제도 그러함). RodBeamTests 등 대의 시험 23개 통과. 높은 바위에서 줄로 올리는 것은 그대로 두기로 함: 물가의 5%, 대개 1~3 m 옆에 낮은 자리가 있고, 폭포 옆은 내려갈 길이 없음(만들 때의 세 줄은 Tools/handoff/hands.md).
 - **01-01 합침, 빌드에서 볼 것 (arms 90ba9cbf3):** 배에서 제물낚시 0.5 kg, 다른 대 1.5 kg부터 뱃전 너머로 기울여 두 손으로 받음(Landing.cs aboard), 줄에 매달려 오는 것은 왼손이 먼저 펴고 기다림, 등불을 등진 소매에 땅의 되비침(Bounce.cs). 빌드(b0101)의 플라이대는 좋고 편집기의 회갈색 얼룩은 빌드에 없음. 물고기를 든 동안 닻 안내를 막음(Anchoring.Calm). 점검 `aboard`, `aboardfloat`. 높은 바위에서 1 kg이 줄에 매달려 오는 것은 실제와 다름.
 - **01-01 합침, 빌드에서 볼 것 (notebook 2eac8516b):** 창경(Boat/Peering.cs, Fishing/Beds.cs). 배에서 열 마리 뒤 만듦, 바닥 다섯 군데를 보면 안을 검게. 노를 거두고 옆의 물을 내려다보며 E. 본 바닥은 공책의 물 쪽에. 입질과 경계심은 그대로. 7d45a173b에서 실물 사진대로 사다리꼴, 재료는 상인의 판유리(11푼), 첫 걸음 4 m, 둘째 8 m(물의 absorptionDistanceMultiplier 0.8 / 1.7, 들여다보는 동안만). 빌드(p0102)에서 키와 패드, 저장 뒤 다시 열기, 공책이 됨, 들여다보는 동안 17.5 ms(전 17.6). 눈이 수면 아래로 내려가는 동안만 호수의 HDRP underWater를 켬. 첫 걸음을 3 m로 흐리게 한 e1ed61990은 첫 모습이 못나 일부러 안 넣음. 잠긴 밑동의 까만 덩어리는 Twigs.hlsl에서 고침. 통을 들 때 소매가 잠깐 화면을 채움.
-- **01-01 밤 플레이용 = 7397589ec, integrate와 main에 push함.** 옛것은 Builds/old/Play-34069414e.app. 34069414e 뒤로 든 것:
+- **01-02 새벽 플레이용 = 01ce0e877, integrate와 main에 push함.** 옛것은 Builds/old/Play-7397589ec.app. 7397589ec 뒤로 든 것:
+  - notebook 7e78feb6c: 통발이 제 모형에서 엮이며 자람(Weaving.cs), 훈연대/낚싯대 걸이/등불 장대/놋쇠 갓이 만들 때 제 모습(Lashing.cs), 만든 것으로 길을 알림. 점검 단계 `made`.
+  - arms a76692501: 저녁에 표시 없는 재질도 올린 하늘빛을 덜어 냄(Wet.hlsl, `_InHand`), 등불 곁 소매는 올리브.
+  - fish c57514d4c, 1ea63aa9a: 작은 물고기를 기다리는 왼손이 옆에서 손바닥을 위로, 저녁 물보라의 밝기. 물보라의 모양(둥근 왕관)은 빼고 돌려보냄.
+  - method 24d656c7c: 모든 셰이더의 재질 값을 UnityPerMaterial 안으로(LitPlusProperties.hlsl, 검사 BatcherCheck). 프레임에는 차이 없음.
+  - **시작할 때 한 번 비정상 종료(notebook의 m0101):** UI Toolkit 새 글자 방식의 작업(ATGTextJobSystem/ConvertToUIRVertexJobData). frame.tss에서 `-unity-text-generator: standard`로 바꿈. 드물어서 사라졌다고 확인은 못 함. 그 탓에 줄 사이가 달라져 LastPage.Write는 줄마다 자리를 정함.
+  - **프레임(method b44c20682, 제한을 풀고 1440p):** 물가 84, 숲 101, 야영지 112, 풀밭 117 fps. 58은 일이 아니라 targetFrameRate 제한기. 숨긴 창은 수직 동기로 첫 프레임을 못 냄.
+  - FrameCheck 1단계는 오래됨: 설정의 줄 차례와 save.json(지금 save-small.json)이 안 맞아 WRONG이 남. 게임 잘못이 아님(굽기 부분은 확인 안 함).
+  - 남은 것: 한낮 물보라가 흰 덩이(fish), 물가 거품이 저녁에 빛남(shore), 거치대의 코르크 손잡이와 바위 위 흰 종이가 저녁에 밝음(arms), 설정 "화면에 맞춤"과 야영지의 25 ms 끊김(method), 받침/등불 걸이/방울/통나무 벽 만들기(notebook).
+- **그 앞의 플레이용 7397589ec.** 옛것은 Builds/old/Play-34069414e.app(지금은 없음). 34069414e 뒤로 든 것:
   - notebook 98a4f898e, 0669aba46, 83db6dcc3: 고른 플라이는 테두리 대신 밤에 작은 빛(Pouch.Shine), 긴 안내는 두 줄(Hint), 만든 뒤의 글은 화면 맨 아래(Hint.Under), 다 엮은 통발을 들어 보임(Trap.Present), 작업대 갈래 이름 짧게, 패드에서도 키 줄이 지면에 맞음(WorkbenchPage.Keys), 맨손으로 깊은 바늘을 더듬는 시간이 프레임에 따라 1초쯤 짧아지던 것(Swallowed.Step).
   - shore f34acca7c: 해 질 녘의 찌가 주황(Day.cs `pure`), 흐린 날 얕은 물 아래 돌이 비침(make_water_shader.py).
   - arms 90d747b3c, 73403f272: 상인의 바지와 먼 모형, 저녁 밝기(_Thickness 0.45), 등불 곁 소매의 접힘, 천막과 방수포가 저녁에 뜨지 않음(Wet.hlsl).

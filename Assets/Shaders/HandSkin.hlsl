@@ -1,4 +1,4 @@
-float4 _Held;
+// _Held is in UnityPerMaterial (LitPlusProperties.hlsl)
 
 // The share of open light that a hold leaves each point (Tools/hands/shade.py), sun and fire as well as sky: the sun's shadow map is too coarse for the gap between two fingers.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)

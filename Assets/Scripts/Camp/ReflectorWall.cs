@@ -8,6 +8,7 @@ public class ReflectorWall : MonoBehaviour
     const float Half = 0.7f, Off = 1.25f; // metres; the ring of stones ends at 0.55
     Camper camper;
     GameObject wall;
+    public Vector3? At => wall && wall.activeSelf ? wall.transform.position : null;
 
     public void Begin(Camper owner) { camper = owner; Gear.Changed += Show; Show(); }
     void OnDestroy() => Gear.Changed -= Show;
@@ -24,6 +25,7 @@ public class ReflectorWall : MonoBehaviour
         // Smoke has darkened its bark: with that of the firewood it stood by night as a wall of new boards.
         var looks = StuffBox.Camp();
         if (looks.TryGetValue("log", out var bark)) { looks["log"] = new(bark) { name = "smoked bark" }; looks["log"].SetColor("_BaseColor", bark.GetColor("_BaseColor") * new Color(0.7f, 0.68f, 0.66f, 1)); }
+        if (looks.TryGetValue("cord", out var cord)) { looks["cord"] = new(cord) { name = "smoked cord" }; looks["cord"].SetColor("_BaseColor", cord.GetColor("_BaseColor") * new Color(0.5f, 0.42f, 0.34f, 1)); } // the brown hair cord it was tied with in the hands (Lashing)
         wall = StuffBox.Lay("reflector", null, looks, 0.3f, 0.07f, 0.012f);
         wall.name = "Wall behind the fire";
         foreach (var r in wall.GetComponentsInChildren<MeshRenderer>()) if (!r.name.EndsWith("LOD2")) r.shadowCastingMode = ShadowCastingMode.On;

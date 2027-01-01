@@ -23,8 +23,9 @@ Shader "WildCamping/Spray"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Assets/Shaders/SkyShare.hlsl"
 
-            float _Foam;
+            CBUFFER_START(UnityPerMaterial) float _Foam; CBUFFER_END // its one material value, where the SRP Batcher looks for it (BatcherCheck)
             float4 _SunLight;
             float4 _SunWay;
             float4 _Hearth, _HearthTint; // the fire's place and candela, its colour (Campfire)
@@ -89,8 +90,8 @@ Shader "WildCamping/Spray"
                 float3 toFire = i.world - GetCameraRelativePositionWS(_Hearth.xyz), toLamp = i.world - GetCameraRelativePositionWS(_Lantern.xyz), toFlame = i.world - GetCameraRelativePositionWS(_LanternFlame.xyz);
                 float3 near = _HearthTint.rgb * _Hearth.w / (dot(toFire, toFire) + 0.5) * 0.05
                     + float3(1, 0.62, 0.32) * (_Lantern.w > 0 ? (_Lantern.w / max(dot(toLamp, toLamp), 0.3) + 2.3 * _LanternFlame.w / max(dot(toFlame, toFlame), 0.3)) * 0.02 : 0);
-                // dim to the power 0.75, not the root: at dusk it was brighter than anything round it, pebbles included (m0101).
-                if (_Foam > 0) return float4((0.45 + 0.25 * grain) * (sky * _IndirectDiffuseLightingMultiplier * pow(dim, 0.75) + _SunLight.rgb * _SprayLit * (0.25 + 0.5 * saturate(_SunWay.y) + 0.3 * pow(ahead, 4)) + near) * GetCurrentExposureMultiplier() * (a + 0.4 * veil * (1 - a)), max(a, veil));
+                // Day's raise taken back as the wet stones take it (BlueHour, OpenNight: SkyShare.hlsl, as shore's FoamLane), a little whiter than they: with the root of it, at 19:30 it was 2.4 times as bright as the pebbles beside it (m0101).
+                if (_Foam > 0) return float4((0.45 + 0.25 * grain) * (sky * _IndirectDiffuseLightingMultiplier * BlueHour() * OpenNight(1.1) * 1.3 + _SunLight.rgb * _SprayLit * (0.25 + 0.5 * saturate(_SunWay.y) + 0.3 * pow(ahead, 4)) + near) * GetCurrentExposureMultiplier() * (a + 0.4 * veil * (1 - a)), max(a, veil));
                 // A clear drop lets most of the sun through and flashes when it lies between eye and sun.
                 float3 sun = _SunLight.rgb * _SprayLit * (0.12 + 1.4 * pow(ahead, 8));
                 float3 body = float3(0.75, 0.82, 0.85);

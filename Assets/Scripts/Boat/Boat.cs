@@ -81,12 +81,14 @@ public class Boat : MonoBehaviour
 
     /// In the boat's own space: where the rod lies in its fork over the starboard bow, its butt down on the boards, and the crotch of the pole over the other bow that the lantern hangs in.
     static readonly Vector3 Lies = new(0.335f, 0.49f, 1.5f), Top = new(-0.52f, 1.12f, 1.72f);
+    public static readonly Vector3 CradleSize = new(1, 0.52f, 1), PoleSize = new(1.15f, 1.65f, 1.15f); // of the forked twig that both are
     Transform cradle, pole, shade;
     readonly List<(Material own, Color bare)> planks = new();
     bool Long => Gear.Level(Gear.Thing.Oar) > 1;
     float Reach => Long ? 1.08f : 1;
     /// Null while there is none.
     public Transform Cradle => cradle && cradle.gameObject.activeSelf ? cradle : null;
+    public Transform Pole => pole && pole.gameObject.activeSelf ? pole : null;
     /// How the lantern hangs there, upright however the boat rolls: `high` is its handle's height over its foot.
     public Pose? Hook(float high) => pole && pole.gameObject.activeSelf ? new Pose(pole.position + Vector3.down * (high - 0.012f), Quaternion.LookRotation(Vector3.Cross(Vector3.ProjectOnPlane(pole.forward, Vector3.up).normalized, Vector3.up))) : null;
 
@@ -119,13 +121,12 @@ public class Boat : MonoBehaviour
             leather.localScale = Vector3.Scale(leather.localScale, new Vector3(1.12f, 1.12f, 1));
         }
         for (int i = 0; i < 2; i++) if (oars[i].Find("Leather") is { } worn) worn.gameObject.SetActive(Long);
-        Stick(ref cradle, Gear.Thing.Cradle, "Rod cradle", Lies, new Vector3(0.24f, 0.05f, 1.44f), new Vector3(0.39f, 0, 0.92f), new Vector3(1, 0.52f, 1), 0.418f);
-        Stick(ref pole, Gear.Thing.Bowlamp, "Lantern pole", Top, new Vector3(-0.2f, -0.03f, 1.22f), new Vector3(-0.84f, 0, -0.54f), new Vector3(1.15f, 1.65f, 1.15f), 0.415f);
+        Stick(ref cradle, Gear.Thing.Cradle, "Rod cradle", Lies, new Vector3(0.24f, 0.05f, 1.44f), new Vector3(0.39f, 0, 0.92f), CradleSize, 0.418f);
+        Stick(ref pole, Gear.Thing.Bowlamp, "Lantern pole", Top, new Vector3(-0.2f, -0.03f, 1.22f), new Vector3(-0.84f, 0, -0.54f), PoleSize, 0.415f);
         if (pole && Gear.Shade > 1 && !shade && player.TryGetComponent<Angler>(out var angler))
         {
             // A shallow brass dish on the pole behind the flame, its hollow to the bow.
-            var brass = angler.Stained(new Color(0.5f, 0.34f, 0.15f), 0.5f);
-            brass.SetFloat("_Metallic", 1);
+            var brass = Brass(angler);
             shade = Angler.Small("Brass shade", Dish(0.065f, 0.026f), brass, pole).transform;
             // Its middle at the height of the flame, the way the pole hangs the lantern (Hook); a bent wire holds it to the pole, a rolled rim keeps it stiff.
             var up = transform.up;
@@ -139,8 +140,15 @@ public class Boat : MonoBehaviour
         if (shade) shade.gameObject.SetActive(Gear.Shade > 1);
     }
 
+    public static Material Brass(Angler angler)
+    {
+        var brass = angler.Stained(new Color(0.5f, 0.34f, 0.15f), 0.5f);
+        brass.SetFloat("_Metallic", 1);
+        return brass;
+    }
+
     /// Hollow towards +z, `wide` its half width and `deep` its hollow; seen from both sides.
-    static Mesh Dish(float wide, float deep)
+    public static Mesh Dish(float wide, float deep)
     {
         const int rings = 6, round = 28;
         var (at, sides) = (new List<Vector3>(), new List<int>());

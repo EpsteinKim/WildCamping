@@ -51,7 +51,7 @@ public static class Goals
     /// How many kinds the notebook has a page for.
     public const int Kinds = 14;
     /// Names the guide finds a place for.
-    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대", Lamp = "등불", Fork = "꽂힌 받침", Rack = "말리는 장대", Pot = "냄비", Sunny = "볕 드는 웅덩이", Bench = "작업대", Trader = "상인의 배", Trap = "통발", Twigs = "잔가지", Feather = "깃털", Hair = "사슴 털";
+    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대", Lamp = "등불", Fork = "꽂힌 받침", Rack = "말리는 장대", Pot = "냄비", Sunny = "볕 드는 웅덩이", Bench = "작업대", Trader = "상인의 배", Trap = "통발", Smoker = "훈연대", Cradle = "낚싯대 걸이", Crook = "등불 걸이", LogWall = "통나무 벽", Bell = "받침의 방울", Pole = "등불 장대", Twigs = "잔가지", Feather = "깃털", Hair = "사슴 털";
 
     /// Whoever walks to the brook comes there at nightfall and stays for its first fish: the lantern stands at the camp, 180 m back.
     static bool Stays(Now s) => (s.brook || s.riffle) && s.rod && s.stream == 0;
@@ -208,9 +208,12 @@ public static class Goals
         : s.hearth && s.lit ? ("rain fire", "비에 불이 약해진다. 장작을 넉넉히 넣어 두면 빗속에서도 구울 수 있습니다")
         : ("rain", "비가 온다. 비 오는 동안과 막 갠 뒤에는 물고기가 더 잘 문다. 걷지 말고 계속 던져 보세요");
 
+    /// What has just been made and stands somewhere: shown first, whatever else is told of meanwhile.
+    public static bool Made(string place) => place is Trap or Smoker or Cradle or Pole or Crook or LogWall or Bell;
+
     static readonly (string word, string place)[] named =
     {
-        ("통발을 엮어", Trap), ("상인의 배", Trader), ("꽂힌 받침", Fork), ("작업대", Bench), ("모닥불 옆 장대", Rack), ("냄비에 물을 떠", Pot), ("썩은 나무토막", Bait), ("도끼", Block), // before the wood that is split with it
+        ("통발을 엮어", Trap), ("훈연대를 세웠다", Smoker), ("낚싯대 걸이를 만들어", Cradle), ("등불 장대를 만들어", Pole), ("놋쇠 갓을 달았다", Pole), ("등불 걸이를 만들었다. 도끼", Block), ("등불 걸이를 만들었다", Crook), ("통나무 벽을 세웠다", LogWall), ("받침마다 방울을", Bell), ("낚싯대 받침을 만들었다", Bank), ("상인의 배", Trader), ("꽂힌 받침", Fork), ("작업대", Bench), ("모닥불 옆 장대", Rack), ("냄비에 물을 떠", Pot), ("썩은 나무토막", Bait), ("도끼", Block), // before the wood that is split with it
         ("모여 먹는다", Ground), ("자리를 옮기거나", Ground), ("그쪽으로 옮겨", Ground), ("갈대", Reeds), ("쓰러진 전나무 끝", "쓰러진 전나무 끝"), // the ground's own name may hold another place
         ("개울 어귀", Stream), ("개울", Stream), ("폭포", "폭포"), ("거울 못", "거울 못"), ("연못", "거울 못"), ("산정 호수", "산정 호수"), ("섬", "섬"), ("북쪽 만", "잠긴 나무"), ("잠긴 나무", "잠긴 나무"), ("바람 고개", "바람 고개"), ("연습 절벽", "연습 절벽"), ("북벽", "북벽"),
         ("온천", "산속 온천"), ("대피소", "대피소"), ("낚싯대 받침", Rest), ("야영지 받침", Rest), ("야영지", "야영지"), ("모닥불", Fire), ("장작", Pile), ("침낭", Bed), ("배를", Boat), ("배에", Boat),

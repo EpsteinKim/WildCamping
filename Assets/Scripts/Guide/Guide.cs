@@ -201,11 +201,28 @@ public partial class Guide : MonoBehaviour
     Func<Food, int> have;
     Func<string, bool> toldOf;
 
+    string next;
+    Making making;
+    /// Just made, and not yet walked up to.
+    bool Fresh => calledAge < Shown && called != null && Goals.Made(called);
+    const float Shown = 25; // s that a place told of is marked
+
+    /// The one that had to wait, once what was made has been seen from two steps off or its time is over.
+    void Next()
+    {
+        if (next == null || Fresh && Where(called) is { } made && Flat(made - transform.position).sqrMagnitude > 2.5f * 2.5f) return;
+        string name = next;
+        (next, calledAge) = (null, 99);
+        if (Where(name) != null) Hear(name);
+    }
+
     /// Told of a place: marked for a while, and known from now on.
     public void Hear(string name)
     {
+        // What was just made goes before the trader's bell or any other word; that place is shown after it.
+        if (Fresh && !Goals.Made(name)) { next = name; return; }
         (called, calledAge) = (name, 0);
-        if (name is not (Goals.Reeds or Goals.Fork or Goals.Twigs or Goals.Feather or Goals.Hair) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
+        if ((!Goals.Made(name) || name == Goals.Trap) && name is not (Goals.Reeds or Goals.Fork or Goals.Twigs or Goals.Feather or Goals.Hair) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
     }
 
     // --- places
@@ -264,6 +281,8 @@ public partial class Guide : MonoBehaviour
 
     static bool Unseen(string name) => SketchMap.Where(name) != null && !SketchMap.Known.Exists(p => p.name == name && p.visited);
 
+    Boat Afloat => Thing(CampSpot.Kind.Boat) is { } spot ? spot.GetComponentInParent<Boat>() : null;
+
     /// Where a name leads now, or null.
     public Vector3? Where(string name) => name switch
     {
@@ -286,6 +305,12 @@ public partial class Guide : MonoBehaviour
         Goals.Bench => Thing(CampSpot.Kind.Bench)?.transform.position,
         Goals.Trader => Thing(CampSpot.Kind.Trade) is { isActiveAndEnabled: true } boat ? boat.transform.position : null,
         Goals.Trap => trap ? trap.Set ? trap.State.at : trap.Busy ? Where(Beats.Bend) : trap.At : null,
+        Goals.Smoker => Thing(CampSpot.Kind.Smoke)?.transform.position,
+        Goals.Cradle => Afloat?.Cradle?.position,
+        Goals.Pole => Afloat?.Pole?.position,
+        Goals.Crook => (stool ? stool.Crook : null) ?? (TryGetComponent<Shelf>(out var shelf) ? shelf.Crook : null),
+        Goals.LogWall => TryGetComponent<ReflectorWall>(out var logs) ? logs.At : null,
+        Goals.Bell => rests ? rests.Standing(transform.position) : null,
         Goals.Twigs => Nearest(Food.Twigs),
         Goals.Feather => Nearest(Food.Feather),
         Goals.Hair => Nearest(Food.Hair),
@@ -412,7 +437,7 @@ public partial class Guide : MonoBehaviour
         return new Goals.Now
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, match = match, soft = angler.SoftTake, took = angler.Way == Tackle.Lure && angler.Pursuit is { State: ChaseState.Taken } || angler.Sim?.Fish is FishState.Nibbling or FishState.Taking, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow || cast && angler.Thin, marked = Throwing, stuck = angler.Sim is { Stuck: true, LineBroken: false }, weed = angler.SnagInWeed, casts = midcast, post = Learning && !there && !midcast, /* thrown from elsewhere: "walk to your place" stood over "let go now" */ away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
-            trap = Trapping(), trader = !Hint.Told("trader") && !Hint.Told(global::Trader.Empty((int)(Save.Clock() / 24))) && Where(Goals.Trader) != null, falls = !kept.fall, wood = Day.Hour > 17 && Unseen("잠긴 나무"), bench = !Hint.Told("bench") && Thing(CampSpot.Kind.Bench), ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
+            trap = Trapping(), trader = !Fresh && !Hint.Told("trader") && !Hint.Told(global::Trader.Empty((int)(Save.Clock() / 24))) && Where(Goals.Trader) != null, falls = !kept.fall, wood = Day.Hour > 17 && Unseen("잠긴 나무"), bench = !Hint.Told("bench") && Thing(CampSpot.Kind.Bench), ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, old = old != null, care = care, wormless = wormless, noon = noon,
@@ -478,8 +503,8 @@ public partial class Guide : MonoBehaviour
         Crafting(now.away);
         Lost();
         // Near by a place has no mark: what was just spoken of is ringed and named there.
-        if (Level > 0 && calledAge < 15 && called is Goals.Fork or Goals.Rack or Goals.Pot or Goals.Bench or Goals.Twigs or Goals.Feather or Goals.Hair && Where(called) is { } said && (said - eye.position).sqrMagnitude < 12 * 12)
-            Glow.Note(called, said + Vector3.up * (called == Goals.Rack ? 1.1f : 0), called == Goals.Rack ? 0.5f : 0.25f, 0.6f, 0, Mathf.Clamp01(15 - calledAge));
+        if (Level > 0 && calledAge < 15 && !((making || TryGetComponent(out making)) && making.Busy) && called is Goals.Fork or Goals.Rack or Goals.Pot or Goals.Bench or Goals.Twigs or Goals.Feather or Goals.Hair or Goals.Smoker or Goals.Cradle or Goals.Pole or Goals.Crook or Goals.LogWall or Goals.Bell && Where(called) is { } said && (said - eye.position).sqrMagnitude < 12 * 12)
+            Glow.Note(called, said + Vector3.up * (called == Goals.Rack ? 1.1f : called == Goals.Smoker ? 0.7f : called == Goals.LogWall ? 0.4f : 0), called is Goals.Rack or Goals.Smoker or Goals.LogWall ? 0.5f : 0.25f, 0.6f, 0, Mathf.Clamp01(15 - calledAge));
         // Nobody looks for resin on a trunk by himself: from the path it is ringed and named, close by the bark's own outline is enough.
         if (Level > 0 && forage && !forage.Busy)
             foreach (var f in finds)
@@ -499,6 +524,7 @@ public partial class Guide : MonoBehaviour
         }
         void Add(string name, string as_ = null, bool goal = false)
         {
+            if (name == Goals.Trap && trap && trap.Busy && !goal) return; // in the arms it needs no mark
             if (Where(name) is { } at) New(as_ ?? name, at, goal, false);
         }
         angler.Brookward = goal.key == "stream" && Goals.ToBrook(now);
@@ -511,7 +537,7 @@ public partial class Guide : MonoBehaviour
         // Sent to the brook with the line still out, one who had never been there saw no way to it: the marks rest while a line is in the water.
         sent = now.afloat && (angler.Brookward || now.shallow && now.way == 1 && !now.brook);
         if (sent) Hear(Goals.Stream);
-        if (called != null && calledAge < 25) Add(called);
+        if (called != null && calledAge < Shown) Add(called);
         if (Level < 2) return;
         Add("야영지");
         foreach (var name in kept.heard) if (!InCamp(name)) Add(name);
@@ -559,7 +585,7 @@ public partial class Guide : MonoBehaviour
         Hint.Pass(dt);
         if (thrown && angler.LineOut) soaked += dt;
         Reckon();
-        if ((wait -= dt) < 0) { wait = 0.25f; Think(); Noon.Marked = noon == 3 && there; }
+        if ((wait -= dt) < 0) { wait = 0.25f; Next(); Think(); Noon.Marked = noon == 3 && there; }
         foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));
         Read(dt);
         Casts(dt);

@@ -10,18 +10,34 @@ public class ReflectorWall : MonoBehaviour
     GameObject wall;
     public Vector3? At => wall && wall.activeSelf ? wall.transform.position : null;
 
-    public void Begin(Camper owner) { camper = owner; Gear.Changed += Show; Show(); }
+    public void Begin(Camper owner)
+    {
+        camper = owner;
+        Gear.Changed += Show;
+        Lay(); // while the world comes up: read at the last stroke of the work, it held that frame for a fifth of a second
+        if (wall) { wall.SetActive(false); if (Gear.Level(Gear.Thing.Wall) == 0) Stacking.Cut(wall); }
+        Show();
+    }
+    bool stands;
+    /// Where it will stand, for those who build it (Stacking); null where it cannot be.
+    public Transform Site()
+    {
+        if (!wall || !camper.fire || !camper.ground) return null;
+        if (!stands) { PutUp(); wall.SetActive(false); }
+        return wall.transform;
+    }
     void OnDestroy() => Gear.Changed -= Show;
 
     void Show()
     {
         bool made = Gear.Level(Gear.Thing.Wall) > 0;
-        if (made && !wall && camper.fire && camper.ground && Resources.Load<GameObject>("reflector")) PutUp();
+        if (made && !stands && camper.fire && camper.ground && Resources.Load<GameObject>("reflector")) PutUp();
         if (wall) wall.SetActive(made);
     }
 
-    void PutUp()
+    void Lay()
     {
+        if (wall || !Resources.Load<GameObject>("reflector")) return;
         // Smoke has darkened its bark: with that of the firewood it stood by night as a wall of new boards.
         var looks = StuffBox.Camp();
         if (looks.TryGetValue("log", out var bark)) { looks["log"] = new(bark) { name = "smoked bark" }; looks["log"].SetColor("_BaseColor", bark.GetColor("_BaseColor") * new Color(0.7f, 0.68f, 0.66f, 1)); }
@@ -29,6 +45,14 @@ public class ReflectorWall : MonoBehaviour
         wall = StuffBox.Lay("reflector", null, looks, 0.3f, 0.07f, 0.012f);
         wall.name = "Wall behind the fire";
         foreach (var r in wall.GetComponentsInChildren<MeshRenderer>()) if (!r.name.EndsWith("LOD2")) r.shadowCastingMode = ShadowCastingMode.On;
+        var solid = wall.AddComponent<BoxCollider>();
+        (solid.center, solid.size) = (new(0, 0.34f, -0.045f), new(2 * Half - 0.1f, 0.68f, 0.16f));
+    }
+
+    void PutUp()
+    {
+        Lay();
+        wall.SetActive(false); // not in its own way
         var fire = camper.fire.transform.position;
         var spots = FindObjectsByType<CampSpot>(FindObjectsSortMode.None);
         var seat = spots.Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => s.name.StartsWith("camp_seat") ? 0 : 1).FirstOrDefault(); // the log, not the folding stool: across from that one lies the lake
@@ -52,7 +76,6 @@ public class ReflectorWall : MonoBehaviour
                 if (good > best.good) best = (at, turn, good);
             }
         wall.transform.SetPositionAndRotation(best.at, best.turn);
-        var solid = wall.AddComponent<BoxCollider>();
-        (solid.center, solid.size) = (new(0, 0.34f, -0.045f), new(2 * Half - 0.1f, 0.68f, 0.16f));
+        wall.SetActive(stands = true);
     }
 }

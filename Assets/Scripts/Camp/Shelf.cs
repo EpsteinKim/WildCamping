@@ -14,6 +14,7 @@ public class Shelf : MonoBehaviour
     GameObject shelf, pad, crook, fish;
     readonly List<GameObject> forks = new();
     int shown = -1;
+    bool placed;
 
     public Vector3? Crook => Stands && crook && crook.activeSelf ? crook.transform.position : null;
     public bool Stands => shelf && shelf.activeSelf;
@@ -23,6 +24,8 @@ public class Shelf : MonoBehaviour
     public void Begin(Camper owner)
     {
         (camper, stool, rests) = (owner, GetComponent<Stool>(), GetComponent<Rests>());
+        PutUp(); // while the world comes up, not in the frame in which the third thing is made
+        if (shelf) shelf.SetActive(false);
         Save.Part("shelf", () => stood, at => { stood = at; if (shelf && at != default) Place(); }, _ => default);
     }
 
@@ -35,8 +38,8 @@ public class Shelf : MonoBehaviour
         int now = made < From ? 0 : 1 + (Mathf.Min(rests.Carried, 3) + (stool.There ? 0 : 4)) * 2 + 16 * (Gear.Level(Gear.Thing.Seat) * 2 + Gear.Level(Gear.Thing.Crook) + 8 * Gear.Level(Gear.Thing.Woodfish));
         if (now == shown) return;
         shown = now;
-        if (now > 0 && !shelf) PutUp();
         if (!shelf) return;
+        if (now > 0 && !placed) { placed = true; Place(); }
         shelf.SetActive(now > 0);
         for (int i = 0; i < forks.Count; i++) forks[i].SetActive(i < rests.Carried);
         int soft = Gear.Level(Gear.Thing.Seat);
@@ -68,7 +71,6 @@ public class Shelf : MonoBehaviour
             crook = Add(Instantiate(rests.fork), new(0.335f, 0.78f, 0.1f), Quaternion.Euler(0, 0, 20)); // leans on the end of the upper row
             crook.transform.localScale = Vector3.Scale(crook.transform.localScale, new(1.1f, Stool.Long, 1.1f));
         }
-        Place();
         var solid = shelf.AddComponent<BoxCollider>();
         (solid.center, solid.size) = (new(0, 0.28f, 0), new(0.72f, 0.56f, 0.34f));
     }

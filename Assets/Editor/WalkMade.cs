@@ -19,6 +19,38 @@ public static partial class WalkCheck
         }
         Gear.Restore(null); Close();
     }
+    /// The wall of logs, a picture every half second. Tools/unity.sh WalkCheck.Stacked "WALKED"
+    public static void Stacked()
+    {
+        Ready(12, 2); (W, H) = (960, 540);
+        var making = Handy();
+        Begun(making, Gear.Thing.Wall, out _);
+        for (int i = 0; i < 40 && making.Busy; i++) { Play(0.5f); Shot($"stacked-{i:00}"); }
+        Play(1); Shot("stacked-after");
+        Gear.Restore(null); Close();
+    }
+
+    /// What one frame has to do when a thing is begun and when it is made, ms. Tools/unity.sh WalkCheck.Costs "WALKED"
+    public static void Costs()
+    {
+        Ready(12, 2);
+        var making = Handy();
+        foreach (var thing in new[] { Gear.Thing.Trap, Gear.Thing.Smoker, Gear.Thing.Wall, Gear.Thing.Rest, Gear.Thing.Crook, Gear.Thing.Bell, Gear.Thing.Cradle, Gear.Thing.Bowlamp, Gear.Thing.Bowlamp })
+        {
+            Hint.Over(); Play(1);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            making.Begin(Gear.Next(thing).Value);
+            double begun = clock.Elapsed.TotalMilliseconds, work = 0, last = 0;
+            for (int i = 0; i < 2000 && making.Busy; i++)
+            {
+                bool was = (bool)Of(making, "done");
+                clock.Restart(); making.Tick(0.03f, default); double ms = clock.Elapsed.TotalMilliseconds;
+                if (!was && (bool)Of(making, "done")) last = ms; else work = System.Math.Max(work, ms);
+            }
+            Debug.Log($"WALK ok cost {thing}: begun {begun:0.0}, at work {work:0.0}, made {last:0.0} ms");
+        }
+        Gear.Restore(null); Close();
+    }
     static void Results(float hour, params Gear.Thing[] things)
     {
         Ready(hour, 2); (W, H) = (1280, 720);

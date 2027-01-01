@@ -579,7 +579,8 @@ public partial class Angler : MonoBehaviour
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
-        if (flickFor > 0) { float part = Mathf.Min(dt, flickFor); swingSpeed += flick * part / flickOver; flickFor -= part; }
+        // The throw's push given in the arm's own small steps below: added for the whole frame at its start, a 77 ms frame threw the rod
+        // forward early and the rig hung 17 cm further out when let go than at 16 ms (TackleCheck.RodCastSteps).
         // The arm: draws the rod back while loading, whips it forward on release, and settles.
         // Drawn back past upright within 0.8 s, the float rod drifting on to 110 or 120 degrees, the spinning rod only just past it (reference-rods.md);
         // at -70 over the whole load it stood straight up when let go.
@@ -592,30 +593,10 @@ public partial class Angler : MonoBehaviour
         bool jerks = lifts && strikes > 0.9f && Sim.Fish == FishState.Hooked && Mathf.Sin((clock - struckAt) * 11 + 2 * Mathf.PerlinNoise(clock * 0.9f, 17)) > 0.3f;
         jerked = Mathf.MoveTowards(jerked, jerks ? 1 : 0, dt / (jerks ? 0.14f : 0.4f));
         yields = Mathf.SmoothStep(0, 1, jerked) * (0.5f + Mathf.PerlinNoise(clock * 0.8f, 23));
-        float rest = load > 0 ? (Way == Tackle.Lure ? -76 : -92) * Mathf.Sin(Mathf.Min(1, load / FullLoad) * Mathf.PI / 2)
-            : Mathf.Lerp(Sim.Fish == FishState.Hooked ? -6 : -34 * sunk, (Way == Tackle.Lure ? -17 : -2) + 6 * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) + 7 * yields, Mathf.SmoothStep(0, 1, strikes));
-        // The float rod, 3.6 m, struck 31 degrees up stood out of the top of the view with all its bend for the 1.2 s after (TackleCheck.RodStrikeView:
-        // the tip in 24 to 55 % of the frames): as filmed (TSUUmWgg2oA 47.7 s) the strike takes the hand up and across, the rod lies across the
-        // picture, hardly higher than it was. The spinning rod, 2.1 m, stays in view at 25.
-        // After the throw the rod stops some 45 degrees up, pointing after the lure, and sinks to the waiting pose as the line runs out
-        // (reference-rods.md). It went on down to near level at once.
-        bool reaching = load <= 0 && (throwIn > 0 || thrown) && Way != Tackle.Fly && Sim.Fish == FishState.None && sunk <= 0 && Followed < Reaches;
-        reached = Mathf.MoveTowards(reached, reaching ? 1 : 0, dt / (reaching ? 0.32f : 0.7f));
-        followRest = load <= 0 && (follow > 0 || reached > 0) && Way != Tackle.Fly && Sim.Fish == FishState.None ? (-13 + 7 * Mathf.InverseLerp(0.35f, 1.25f, Followed)) * (Followed < 0.35f ? 1 : Mathf.SmoothStep(0, 1, reached)) : 0;
-        if (followRest < 0) rest = followRest;
-        // The spinning rod's forward stroke is a snap, over in 0.2 to 0.3 s: a stiffer arm for it while the throw goes on; the float rod's a sweep.
-        float stiff = strikes > 0 ? 900 : Way == Tackle.Lure && follow > 0 ? 420 : 160, damp = 2 * Mathf.Sqrt(stiff) * (25 / (2 * Mathf.Sqrt(160)));
-        for (float left = dt; left > 0; left -= 0.004f)
-        {
-            float h = Mathf.Min(left, 0.004f);
-            swingSpeed += ((rest - swing) * stiff - swingSpeed * damp) * h; // critically damped: swung past and back, the butt turned against the blank still unloading after a throw and the tip hung low
-            swing += swingSpeed * h;
-        }
-        // The hand leads and the rod comes 30 to 45 ms after it, its tip last. Begun in the same frame, the rod seemed to move the arm.
-        trails = Way == Tackle.Fly ? 0 : (trails + swing - swung) * Mathf.Exp(-dt / 0.06f);
-        swung = swing;
-
-        if (released && load > 0 && ready)
+        // Let go at the start of the frame, before the arm is moved through it: checked after, the forward sweep began a frame late, 77 ms
+        // at 13 frames a second, while the rig swung on under the tip (TackleCheck.RodCastSteps).
+        bool letGoNow = released && load > 0 && ready;
+        if (letGoNow)
         {
             float power = load > 0.12f ? load / FullLoad : 0;
             // Let go not at the start of the forward stroke but at the release point, when the blank has loaded under the rig and begins to
@@ -629,9 +610,39 @@ public partial class Angler : MonoBehaviour
             (flick, flickFor, flickOver) = (Way == Tackle.Float ? 520 : 900) * Mathf.Max(power, 0.2f) is var push ? (push, Way == Tackle.Lure ? 0.07f : 0.2f, Way == Tackle.Lure ? 0.07f : 0.2f) : default;
             if (power > 0) castArm.Throw();
         }
+        float rest = load > 0 && !letGoNow ? (Way == Tackle.Lure ? -76 : -92) * Mathf.Sin(Mathf.Min(1, load / FullLoad) * Mathf.PI / 2)
+            : Mathf.Lerp(Sim.Fish == FishState.Hooked ? -6 : -34 * sunk, (Way == Tackle.Lure ? -17 : -2) + 6 * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) + 7 * yields, Mathf.SmoothStep(0, 1, strikes));
+        // The float rod, 3.6 m, struck 31 degrees up stood out of the top of the view with all its bend for the 1.2 s after (TackleCheck.RodStrikeView:
+        // the tip in 24 to 55 % of the frames): as filmed (TSUUmWgg2oA 47.7 s) the strike takes the hand up and across, the rod lies across the
+        // picture, hardly higher than it was. The spinning rod, 2.1 m, stays in view at 25.
+        // After the throw the rod stops some 45 degrees up, pointing after the lure, and sinks to the waiting pose as the line runs out
+        // (reference-rods.md). It went on down to near level at once.
+        bool reaching = load <= 0 && (throwIn > 0 || thrown) && Way != Tackle.Fly && Sim.Fish == FishState.None && sunk <= 0 && Followed < Reaches;
+        reached = Mathf.MoveTowards(reached, reaching ? 1 : 0, dt / (reaching ? 0.32f : 0.7f));
+        followRest = load <= 0 && (follow > 0 || reached > 0) && Way != Tackle.Fly && Sim.Fish == FishState.None ? (-13 + 7 * Mathf.InverseLerp(0.35f, 1.25f, Followed)) * (Followed < 0.35f ? 1 : Mathf.SmoothStep(0, 1, reached)) : 0;
+        if (followRest < 0) rest = followRest;
+        // The spinning rod's forward stroke is a snap, over in 0.2 to 0.3 s: a stiffer arm for it while the throw goes on; the float rod's a sweep.
+        float stiff = strikes > 0 ? 900 : Way == Tackle.Lure && follow > 0 ? 420 : 160, damp = 2 * Mathf.Sqrt(stiff) * (25 / (2 * Mathf.Sqrt(160)));
+        crossedAt = -1;
+        for (float left = dt; left > 0; left -= 0.004f)
+        {
+            float h = Mathf.Min(left, 0.004f);
+            if (flickFor > 0) { float part = Mathf.Min(h, flickFor); swingSpeed += flick * part / flickOver; flickFor -= part; }
+            swingSpeed += ((rest - swing) * stiff - swingSpeed * damp) * h; // critically damped: swung past and back, the butt turned against the blank still unloading after a throw and the tip hung low
+            swing += swingSpeed * h;
+            if (crossedAt < 0 && swing > -28) crossedAt = dt - left + h; // when in this frame the butt came up to the release point
+        }
+        // The hand leads and the rod comes 30 to 45 ms after it, its tip last. Begun in the same frame, the rod seemed to move the arm.
+        trails = Way == Tackle.Fly ? 0 : (trails + swing - swung) * Mathf.Exp(-dt / 0.06f);
+        swung = swing;
+
         // At the release point: the butt come forward to some 60 degrees up, 11 o'clock, or the time it takes at the latest. Let go by the clock
         // alone, a long draw had the rod still far behind the head and a 0.8 s float cast landed 22 m out instead of 26.
-        else if (throwIn > 0 && ((throwIn -= dt) <= 0 || swing > -28)) Launch();
+        // When within the frame, not at its end: let go once a frame, a cast at 77 ms frames flew from 0.11 s later in the sweep, the rig swung
+        // twice as far out under the tip, and it came down 0.5 m off the one at 16 ms, either way (TackleCheck.RodCastSteps). The sim is
+        // ticked up to that moment, given the throw, and ticked on (Tick, below).
+        if (throwIn > 0 && (throwIn - dt <= 0 || swing > -28)) { launchIn = Mathf.Clamp01(Mathf.Min(throwIn, crossedAt >= 0 ? crossedAt : dt) / dt); throwIn = 0; }
+        else if (throwIn > 0) throwIn -= dt;
         if (released) { if (load > 0 && ready) follow = FollowThrough; load = 0; }
         follow -= dt;
         clock += dt;
@@ -847,7 +858,33 @@ public partial class Angler : MonoBehaviour
         Hull(dt);
         Netting(dt);
         if (together) { Together(beam, dt, reel); bend = beam.Tip - straight; tip = BuildRod(); Bump(dt); }
-        else if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else { Sim.Tick(dt, tip, waterAt, reel); Bump(dt); }
+        else if (Flying) Sim.Carry(cast.Fly, tip, waterAt);
+        else
+        {
+            // In the throw the tip sweeps an arc about the hand, 40 degrees in a 77 ms frame: given to the sim once a frame it went the chord,
+            // 0.2 m inside the arc, and the rig swung out under it otherwise than at 16 ms. From the release to 0.4 s after the launch the
+            // frame is given in 1/120 s parts along the arc, and the rig let go in the part where the butt reached the release point.
+            bool sweeps = load > 0 || throwIn > 0 || launchIn >= 0 || thrown && clock - launchedAt < 0.4f; // the draw back too: the rig swings under it
+            int parts = sweeps ? Mathf.Max(1, Mathf.CeilToInt(dt * 120 - 0.01f)) : 1;
+            Vector3 hand = rod.position, from = simTip - hand, to = tip - hand;
+            Vector3 At(float u) => parts == 1 ? Vector3.Lerp(simTip, tip, u) : hand + Vector3.Slerp(from, to, u);
+            bool let = false; // let go in this frame: from then on the line is no longer held short (reel 4)
+            for (int i = 0; i < parts; i++)
+            {
+                float u0 = (float)i / parts, u1 = (i + 1f) / parts;
+                if (launchIn >= 0 && launchIn <= u1)
+                {
+                    float at = Mathf.Max(u0, launchIn);
+                    Sim.Tick(dt * (at - u0), At(at), waterAt, reel);
+                    LaunchNote = $"at {at:0.00} of a {dt * 1000:0} ms frame, rig from tip {Sim.FloatPosition - At(at)}"; // probes only (RodCastSteps)
+                    Launch(); (launchIn, launchedAt, let) = (-1, clock, thrown);
+                    Sim.Tick(dt * (u1 - at), At(u1), waterAt, let ? 0 : reel);
+                }
+                else Sim.Tick(dt * (u1 - u0), At(u1), waterAt, let ? 0 : reel);
+            }
+            Bump(dt);
+        }
+        simTip = tip;
         Turn(winds && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)
@@ -1418,6 +1455,10 @@ public partial class Angler : MonoBehaviour
     float flick, flickFor, flickOver; // the forward throw's push, still to give, over how long
     float throwIn, throwPower; // seconds to the release point, and the cast's strength
     Vector3 throwAt;           // the cast's speed, worked out as the button was let go
+    float launchIn = -1, crossedAt; // share of this frame at which the rig is let go, -1 for none; seconds into the frame the butt reached the release point
+    Vector3 simTip;            // the tip the sim was last given
+    float launchedAt = -9;     // clock at the last launch
+    public static string LaunchNote; // probes only: how the last rig was let go
 
     void Launch()
     {

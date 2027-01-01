@@ -192,8 +192,8 @@ public class Rings : Creature
         spray.transform.position = at;
         judged = 0; Light(at); // a new spot: asked once a second, it could still say shade from the last one
         // Far off, as Spray's sheets: larger and a little longer, or past 15 m a splash is finer than a pixel (10 m 1, 24 m 3 times).
-        float tall = Mathf.Clamp(1 + (Flat(at, w.Feet) - 10) / 7, 1, 3), more = Mathf.Sqrt(tall);
-        (wide, high) = (wide * more, high * more);
+        float tall = Mathf.Clamp(1 + (Flat(at, w.Feet) - 10) / 7, 1, 3);
+        (wide, high) = (wide * Mathf.Pow(tall, 0.75f), high * tall); // the height most: from low down a flat white 30 m off was a thread (r0101), and it is what tells where to cast
         var along = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
         var aside = Vector3.Cross(along, Vector3.up);
         // Under it from the first moment a churned patch lying on the water, breaking up over one and a half to two seconds: what the eye finds (as filmed,

@@ -11,7 +11,7 @@ def only(*obs):
     bpy.context.view_layer.objects.active = obs[0]
 def coords(o): a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
 rig = O['rig']; neck, crown = rig.pose.bones['neck'].head.copy(), rig.pose.bones['head'].tail.copy(); jaw = rig.pose.bones['head'].head.copy()
-names = {'poncho': 4350, 'scarf': 700, 'hat': 1700, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1000, 'coat': 500, 'face': 2900, 'eyes': 300, 'tally': 150, 'sheet': 40}
+names = {'poncho': 4000, 'scarf': 700, 'hat': 1700, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1350, 'coat': 500, 'face': 2900, 'eyes': 300, 'tally': 150, 'sheet': 40}
 O[next(o.name for o in O if 'hat' in o.name and o.type == 'MESH')].name = 'hat'
 body = next(o for o in O if o.name == 'GEO-body_male_realistic'); body.name = 'face'
 b = bmesh.new(); b.from_mesh(body.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < neck.z - .05], context='VERTS'); b.to_mesh(body.data); b.free()
@@ -48,7 +48,7 @@ material(high['poncho'], None, .93, (420, .16), .0016, painted(high['poncho'], m
 m = high['poncho'].data.materials[0].node_tree; bump = next(n for n in m.nodes if n.type == 'BUMP'); old = bump.inputs['Height'].links[0].from_socket; at = m.nodes.new('ShaderNodeUVMap'); at.uv_map = high['poncho'].data.uv_layers[0].name # the weave: coarse twill, 7 mm, no finer than the picture can hold
 tw = m.nodes.new('ShaderNodeTexWave'); tw.inputs['Scale'].default_value = 1 / .0062 / 3.18; tw.inputs['Distortion'].default_value = 2.6; tw.inputs['Detail Scale'].default_value = .35; tw.bands_direction = 'DIAGONAL'; add = m.nodes.new('ShaderNodeMath'); m.links.new(at.outputs[0], tw.inputs['Vector']); half = m.nodes.new('ShaderNodeMath'); half.operation = 'MULTIPLY'; half.inputs[1].default_value = .34; m.links.new(tw.outputs[1], half.inputs[0]); worn = m.nodes.new('ShaderNodeTexNoise'); worn.inputs['Scale'].default_value = 16; m.links.new(at.outputs[0], worn.inputs['Vector']); thin = m.nodes.new('ShaderNodeMath'); thin.operation = 'MULTIPLY'; m.links.new(half.outputs[0], thin.inputs[0]); m.links.new(worn.outputs[0], thin.inputs[1]); m.links.new(thin.outputs[0], add.inputs[0]); m.links.new(old, add.inputs[1]); m.links.new(add.outputs[0], bump.inputs['Height'])
 material(high['scarf'], (.125, .118, .082), .95, (300, .22), .0018)
-material(high['trousers'], (.075, .070, .064), .9, (500, .12), .0008); material(high['coat'], (.20, .175, .14), .92, (500, .12), .0008)
+material(high['coat'], (.20, .175, .14), .92, (500, .12), .0008)
 material(high['boots'], (.066, .040, .025), .55, (90, .12), .0008); material(high['soles'], (.028, .024, .021), .85, (80, .15), .0008)
 material(high['hat'], None, .9, (400, .06), 0, picture(work + '/hat/textures/fishermans_hat_diff_1k.jpg', (.62, .52, .42)))
 material(high['tally'], (.17, .105, .06), .75, (45, .2), .0004); material(high['sheet'], None, .85, (30, .05), 0, painted(high['sheet'], None))
@@ -122,6 +122,24 @@ for n, tris in names.items():
         g = o.vertex_groups.new(name=name)
         for i in np.nonzero(w > .003)[0]: g.add([int(i)], float(w[i]), 'REPLACE')
     k = bpy.data.materials.new('part_' + n); o.data.materials.clear(); o.data.materials.append(k); o.data.uv_layers.new(name='UVMap'); low.append(o)
+# --- the trousers, for the pictures only: small folds where they bag over the boots, and the felled seam down the outside and the inside of each leg
+o = high['trousers']; only(o); k = o.modifiers.new('s', 'SUBSURF'); k.levels = 3; bpy.ops.object.modifier_apply(modifier='s'); me = o.data; c = coords(o); nrm = np.empty(len(c) * 3, np.float32); me.vertices.foreach_get('normal', nrm); nrm = nrm.reshape(-1, 3); dent = np.zeros(len(c)); dark = np.zeros(len(c))
+for side, s_ in ((1, 'L'), (-1, 'R')):
+    mine = np.nonzero(c[:, 0] * side > 0)[0]; q = c[mine]; shin, thigh = rig.pose.bones['shin' + s_], rig.pose.bones['thigh' + s_]; A, K, H = (np.array(x) for x in (shin.tail, shin.head, thigh.head)); ax = (K - A) / np.linalg.norm(K - A); t = (q - A) @ ax; d = q - A - np.outer(t, ax); d /= np.linalg.norm(d, axis=1)[:, None]
+    calf = 1 - ramp(q[:, 2], .30, .40); calf *= 1 - ramp(q[:, 1], 1.20, 1.28); edge = np.exp(-((t - .175) / .022) ** 2)
+    a = np.arctan2(d[:, 0], -d[:, 1]); dice = np.random.default_rng(7 + side); v = np.zeros(len(q)) # round the leg, 0 in front
+    for _ in range(26): # short folds lying across the leg where the cloth sags on itself: sharp below, easy above, each running out at both ends
+        a0, long_, t0, slope, bow, deep = dice.uniform(-np.pi, np.pi), dice.uniform(.35, .95), .178 + .125 * dice.random() ** 1.5, dice.uniform(-.022, .022), dice.uniform(.004, .014), dice.uniform(.45, 1)
+        e = (a - a0 + np.pi) % (2 * np.pi) - np.pi; h = t - (t0 + slope * e - bow * (1 - (e / long_) ** 2)); v = np.maximum(v, .0024 * deep * np.clip(1 - (e / long_) ** 2, 0, 1) * np.where(h < 0, np.exp(-(h / .0028) ** 2), np.exp(-(h / .0075) ** 2)))
+    v *= calf
+    for _ in range(18): # and gathers standing on the edge where it turns in
+        a0, wide, tall = dice.uniform(-np.pi, np.pi), dice.uniform(.05, .10), dice.uniform(.016, .034); e = (a - a0 + np.pi) % (2 * np.pi) - np.pi; v = np.maximum(v, .0018 * np.exp(-(e / wide) ** 2) * np.clip(1 - (t - .165) / tall, 0, 1) * calf)
+    th = (K - H) / np.linalg.norm(K - H); off = np.where(q[:, 1] < K[1] + .05, d[:, 1] * .065, 9); u = (q - H) @ th; w = q - H - np.outer(u, th); off = np.where((q[:, 1] > K[1] + .05) | (q[:, 2] > K[2]), w[:, 2] + .01, off) # across the seam: fore and aft on the shin, up and down on the thigh
+    band = np.exp(-(off / .0055) ** 4); stitch = np.exp(-((np.abs(off) - .0062) / .0016) ** 2); v = v * (1 - .5 * band) - .0011 * band + .0011 * stitch * (.6 + .4 * np.sin(np.where(q[:, 1] < K[1] + .05, t, u) * 2 * np.pi / .012))
+    dent[mine] = v; dark[mine] = np.clip(v / .0026, 0, 1) * .18 + stitch * .22
+c = c - nrm * dent[:, None]; me.vertices.foreach_set('co', c.astype(np.float32).ravel()); me.update(); o.data.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+material(o, None, .9, (500, .12), .0008, painted(o, np.array((.075, .070, .064)) * (1 - dark)[:, None]))
+
 only(*low); bpy.ops.object.join(); man = low[0]; man.name = 'man'; bpy.ops.object.shade_smooth()
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 from mathutils.bvhtree import BVHTree
@@ -145,7 +163,7 @@ def unwrap(faces, angle):
     for p in man.data.polygons: p.select = faces is None or p.index in faces
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=angle, island_margin=.0025, area_weight=.3)
     bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
-    share = {'part_face': 1.75, 'part_eyes': 1.75, 'part_handL': 1.2, 'part_handR': 1.2, 'part_poncho': 1.15, 'part_coat': 1.1, 'part_trousers': .55, 'part_boots': .85, 'part_soles': .4}; uv = man.data.uv_layers[0].data # he is looked in the face, not under the cape
+    share = {'part_face': 1.75, 'part_eyes': 1.75, 'part_handL': 1.2, 'part_handR': 1.2, 'part_poncho': 1.15, 'part_coat': 1.1, 'part_trousers': .9, 'part_boots': .85, 'part_soles': .4}; uv = man.data.uv_layers[0].data # he is looked in the face, not under the cape
     for p in man.data.polygons:
         k = share.get(man.data.materials[p.material_index].name)
         for i in p.loop_indices if k else (): uv[i].uv = uv[i].uv * k
@@ -164,7 +182,8 @@ def aim(p):
     for i in target.values(): i.image = pics[p]
 aim('ao'); scene.cycles.samples = 48
 for o in high.values(): o.hide_render = True
-only(man); bpy.ops.object.bake(type='AO', use_selected_to_active=False)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 1.5, .161)); seat = bpy.context.object; seat.scale = (1.05, .4, .04) # the thwart he sits on shades the cloth that lies on it
+only(man); bpy.ops.object.bake(type='AO', use_selected_to_active=False); bpy.data.objects.remove(seat)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT'); parts = list(bpy.context.selected_objects); scene.cycles.samples = 6
 for o in parts: o.hide_render = True
 fuzz, skin_ = (next(o for o in parts if any(x and x.name == 'part_' + n and any(p.material_index == i for p in o.data.polygons[:1]) for i, x in enumerate(o.data.materials))) for n in ('tufts', 'face')) # too thin for texels of their own: they wear a spot painted for them on the crown, under the hat
@@ -192,12 +211,80 @@ save(colour[..., :3], 'trader_man_d.jpg', True); save(n[..., :3], 'trader_man_n.
 # --- one material, levels, bones
 m = bpy.data.materials.new('trader_man'); man.data.materials.clear(); man.data.materials.append(m); man.data.polygons.foreach_set('material_index', [0] * len(man.data.polygons)); man.data.update()
 levels = [man]
-for i, tris in ((1, 5000), (2, 1200)):
-    o = man.copy(); o.data = man.data.copy(); scene.collection.objects.link(o); o.name = o.data.name = f'trader_man_LOD{i}'; only(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = tris / sum(len(p.vertices) - 2 for p in o.data.polygons); bpy.ops.object.modifier_apply(modifier='d'); levels.append(o)
-for o in levels[1:]:
-    only(o)
-    if o.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
-    bpy.ops.object.shade_smooth_by_angle(angle=1.2)
+# Blender's decimation joins over the seams of the picture: stripes of the cape broke and black bits of empty picture stood in it from four metres off. Here a corner only ever moves onto its neighbour, with the place in the picture and
+# the normal that one has, and a corner on a seam only along the seam.
+import heapq
+only(man); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.delete_loose(); bpy.ops.object.mode_set(mode='OBJECT')
+me = man.data; P = coords(man).astype(float); loops = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', loops); tri = loops.reshape(-1, 3); uv = np.empty(len(loops) * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); way = np.array([tuple(c.vector) for c in me.corner_normals])
+_, first, wedge = np.unique(np.column_stack([loops, np.round(uv * N * 4).astype(int)]), axis=0, return_index=True, return_inverse=True); wedge = wedge.ravel().reshape(-1, 3); W = uv[first].astype(float) # a wedge: a corner with its place in the picture
+faces = {f: [(int(tri[f, k]), int(wedge[f, k])) for k in range(3)] for f in range(len(tri))}; at = [set() for _ in P]
+for f, t in faces.items():
+    for v, _ in t: at[v].add(f)
+Q = np.zeros((len(P), 4, 4)); size = np.sqrt(np.linalg.norm(np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]]), axis=1).sum() / np.abs(np.cross(W[wedge[:, 1]] - W[wedge[:, 0]], W[wedge[:, 2]] - W[wedge[:, 0]])).sum()) # metres to the width of the picture
+def plane(n, p, k): q = np.append(n, -n @ p); return np.outer(q, q) * k
+def sides(u, v): return [(f, dict(faces[f])) for f in at[u] & at[v]]
+def torn(u, v): s_ = sides(u, v); return len(s_) != 2 or s_[0][1][u] != s_[1][1][u] or s_[0][1][v] != s_[1][1][v]
+def near_(u): return {v for f in at[u] for v, _ in faces[f]} - {u}
+for f, t in faces.items():
+    a, b, c_ = (P[v] for v, _ in t); n = np.cross(b - a, c_ - a); area = np.linalg.norm(n)
+    if area < 1e-12: continue
+    n /= area
+    for v, _ in t: Q[v] += plane(n, a, area)
+    for (u, _), (v, _) in zip(t, t[1:] + t[:1]):
+        if torn(u, v): e = P[v] - P[u]; w = np.cross(e, n); k = plane(w / max(np.linalg.norm(w), 1e-9), P[u], 2 * (e @ e)); Q[u] += k; Q[v] += k
+def move(u, v): # what it costs to lay u on v, and the wedges that go with it; None if that would tear, fold or turn over anything
+    shared = sides(u, v); open_ = len(shared) == 1
+    if len(shared) not in (1, 2) or len(near_(u) & near_(v)) != len(shared): return
+    goes = {}
+    for _, t in shared:
+        if goes.setdefault(t[u], t[v]) != t[v]: return
+    left = [(f, dict(faces[f])[u]) for f in at[u] if dict(faces[f])[u] not in goes]
+    if left and not loose: return
+    seams = [w for w in near_(u) if torn(u, w)]
+    if not loose and (seams and v not in seams or open_ and len(seams) != 2): return
+    if not open_ and any(len(sides(u, w)) == 1 for w in seams): return
+    cost = 0
+    for f, w in left: goes[w] = w; a, b, c_ = (P[x] for x, _ in faces[f]); cost += .3 * np.linalg.norm(np.cross(b - a, c_ - a)) * np.sum((P[u] - P[v]) ** 2) # the last level: over a seam each piece keeps its own place in the picture, which slides a little
+    if len(seams) == 2 and v in seams: # how far the picture's edge moves
+        w = seams[0] if seams[1] == v else seams[1]
+        for _, t in sides(u, w):
+            a, b, p = W[t[w]], W[goes[t[u]]], W[t[u]]; e = b - a; d = p - a - e * np.clip((p - a) @ e / max(e @ e, 1e-12), 0, 1); cost += 3 * (d @ d) * size ** 2 * max(np.sum((P[v] - P[w]) ** 2), 1e-6)
+    elif seams and not loose: return
+    for f in at[u] - at[v]:
+        t = faces[f]; old = [P[x] for x, _ in t]; new = [P[v] if x == u else P[x] for x, _ in t]; a, b = np.cross(old[1] - old[0], old[2] - old[0]), np.cross(new[1] - new[0], new[2] - new[0])
+        if a @ b < .3 * np.linalg.norm(a) * np.linalg.norm(b) or np.linalg.norm(b) < 1e-9: return
+        x, y = [W[w] for _, w in t], [W[goes[w]] if q == u else W[w] for q, w in t]; was_, now = ((z[1][0] - z[0][0]) * (z[2][1] - z[0][1]) - (z[1][1] - z[0][1]) * (z[2][0] - z[0][0]) for z in (x, y))
+        if was_ * now <= 0: return
+    p = np.append(P[v], 1); return p @ (Q[u] + Q[v]) @ p + cost + 1e-9 * np.sum((P[u] - P[v]) ** 2), goes
+age = [0] * len(P); heap = []; loose = False
+def offer(u):
+    best = None
+    for v in near_(u):
+        k = move(u, v)
+        if k and (best is None or k[0] < best[0]): best = (k[0], v)
+    if best: heapq.heappush(heap, (best[0], u, best[1], age[u]))
+for i, tris in ((1, 5000), (2, 2000)):
+    loose = i == 2; heap.clear()
+    for u in range(len(P)):
+        if at[u]: offer(u)
+    while len(faces) > tris and heap:
+        _, u, v, then = heapq.heappop(heap)
+        if then != age[u] or not at[u]: continue
+        k = move(u, v)
+        if not k: age[u] += 1; offer(u); continue
+        for f in at[u] & at[v]:
+            for x, _ in faces.pop(f): at[x].discard(f)
+        for f in list(at[u]): faces[f] = [(v, k[1][w]) if x == u else (x, w) for x, w in faces[f]]; at[v].add(f)
+        at[u].clear(); Q[v] += Q[u]
+        for x in near_(v) | {v}: age[x] += 1; offer(x)
+    kept = sorted({v for t in faces.values() for v, _ in t}); new = {v: n_ for n_, v in enumerate(kept)}; T = list(faces.values()); flat = [w for t in T for _, w in t]
+    mesh = bpy.data.meshes.new(f'trader_man_LOD{i}'); mesh.from_pydata(P[kept].tolist(), [], [[new[v] for v, _ in t] for t in T]); mesh.uv_layers.new(name=me.uv_layers[0].name).data.foreach_set('uv', W[flat].astype(np.float32).ravel()); mesh.materials.append(m); mesh.polygons.foreach_set('use_smooth', [True] * len(T)); mesh.update(); mesh.normals_split_custom_set([tuple(way[first[w]]) for w in flat])
+    o = bpy.data.objects.new(mesh.name, mesh); scene.collection.objects.link(o); o.matrix_world = man.matrix_world.copy(); levels.append(o)
+    for g in man.vertex_groups:
+        own_ = o.vertex_groups.new(name=g.name)
+        for v in kept:
+            for e in me.vertices[v].groups:
+                if e.group == g.index: own_.add([new[v]], e.weight, 'REPLACE')
 for o in levels: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.object.mode_set(mode='OBJECT')
 bones = bpy.data.objects.new('trader_bones', bpy.data.armatures.new('trader_bones')); scene.collection.objects.link(bones); only(bones); bpy.ops.object.mode_set(mode='EDIT'); e = bones.data.edit_bones
 for name, a, b_, up in (('root', (0, 1.5, .2), (0, 1.5, .36), None), ('chest', (0, 1.5, .40), (0, 1.47, .70), 'root'), ('head', tuple(neck.lerp(jaw, .7)), tuple(crown), 'chest')): x = e.new(name); x.head, x.tail = a, b_; x.parent = e[up] if up else None

@@ -220,6 +220,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (abs(_Thickness - 0.25) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // stones at the edge of a scree (PlacesBuilder.Fringe): by the plain sky they were snow on the evening's meadow
     if (abs(_Thickness - 0.38) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(input.texCoord0.y > 0.36 ? 0.7 : 1); // the trail signs, as white as the tent after sunset: the post like all old wood, the boards (the picture's upper rows) a little paler, for one must read them
     if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // the tent, and the tarpaulin on the trader's chest: mint white by all the raised sky, and by half of it still three times the boat's planks. Pale cloth is found without more
+    // Canvas and bedding stay pale in the rain, while the ground round them turns dark: by night they lay there as if lit.
+    if (abs(_Thickness - 0.35) < 0.01 || bedding) builtinData.bakeDiffuseLighting *= lerp(1, 0.45, _Wetness * night);
 #endif
     // The bleached dead firs stood chalk white in the lake by night, brighter than the sky: by all its raised light under cloud, by the moon itself on clear nights. A quarter of the moon leaves them just under the moonlit rock; taken only from afar, they lit up as one came near.
 #ifdef _TWIGS
@@ -227,6 +229,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
     // All that carries no mark of its own: thermos, pegs, pots, stump, hut, animals. By the whole raised sky the thermos shone mint and the lantern salmon between dark stones.
     if (abs(_Thickness - 1) < 0.01 || abs(_Thickness - 3) < 0.1) builtinData.bakeDiffuseLighting *= lerp(OpenNight(1), 1, _InHand);
+    // And less where it is pale: the thermos' stopper was the one bright spot of a moonless camp.
+    if (abs(_Thickness - 1) < 0.01) builtinData.bakeDiffuseLighting *= lerp(1, 0.35, night * (1 - _InHand) * smoothstep(0.2, 0.45, Luminance(surfaceData.baseColor)));
     if (abs(_Thickness - 0.42) < 0.01) builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); // the trunks that came down (PlacesBuilder.Bay), brown enough for all of the moon
 #endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, 0.35, night)); // the cairns keep more than half of it: with none they were blacker than the path they mark, seen against the moon, with all of it lamps in the dusk

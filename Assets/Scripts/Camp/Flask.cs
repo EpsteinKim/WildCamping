@@ -102,13 +102,16 @@ public class Flask : Chore
         // Between sips it is held where one still sees it: out before a level look, down before the chest as one looks into the fire; kept out, it hung over the flames on a stretched arm.
         var chest = Vector3.Lerp(new Vector3(-0.1f, -0.21f, 0.38f), new Vector3(-0.12f, -0.35f, 0.3f), Mathf.InverseLerp(5, 40, Mathf.DeltaAngle(0, eye.eulerAngles.x)));
         var rest = Vector3.Lerp(chest, new Vector3(-0.14f, -0.27f, 0.4f), act == Act.Pour ? 1 - Ease(2.1f, 2.9f, t) : 0);
+        // It gives under what runs into it, and comes up again as the flask goes away.
+        float fills = act == Act.Pour ? Mathf.InverseLerp(1.12f, 1.9f, t) : 0;
+        rest.y -= 0.012f * Ease(1.15f, 1.5f, t) * fills * (1 - Ease(2.1f, 2.6f, t));
         cupHeld.Hold(dt, away ? new Vector3(-0.2f, -0.7f, 0.3f) : Vector3.Lerp(rest, new Vector3(0, -0.115f, 0.21f), drink), Quaternion.Euler(-48 * drink * (1.3f - 0.3f * left), 0, 0), 1 - drink * 0.9f);
         if (act == Act.Pour)
         {
             onFlask.Turns = 60 * pour; // tipped over, the arm would come straight from the eyes and its sleeve hide the cup
             bool leaves = t > 2.3f;
             if (leaves && t - dt <= 2.3f) flaskHeld.Again(); // before it is held: after, it had jumped down in one frame
-            flaskHeld.Hold(dt, leaves ? new Vector3(0.3f, -0.8f, 0.3f) : Vector3.Lerp(new Vector3(0.13f, -0.32f, 0.42f), new Vector3(0.155f, -0.085f, 0.4f), pour), Quaternion.Euler(0, 0, 105 * pour), 1);
+            flaskHeld.Hold(dt, leaves ? new Vector3(0.3f, -0.8f, 0.3f) : Vector3.Lerp(new Vector3(0.13f, -0.32f, 0.42f), new Vector3(0.155f, -0.085f, 0.4f), pour), Quaternion.Euler(0, 0, (94 + 11 * fills) * pour), 1); // tipped further as it runs
             bool runs = t is > 1.12f and < 1.9f;
             if (stream.gameObject.activeSelf != runs) stream.gameObject.SetActive(runs);
             if (runs)

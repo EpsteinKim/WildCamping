@@ -455,6 +455,47 @@ public static partial class TackleCheck
         System.IO.File.WriteAllBytes($"{folder}/strike-look.jpg", sheet.EncodeToJPG(90));
     });
 
+    /// The same cast at fixed frame times (16, 33, 60, 77 ms): held 1.0 s, let go, the float's flight followed to where it comes down.
+    /// Logged each: the load at release (as held, and again with the load set to exactly 1.0 s to part load from flight), where the ring said,
+    /// the frame it was launched, the rig at launch from the tip, and where it came down, all from the feet. Tools/unity.sh TackleCheck.RodCastSteps.
+    public static void RodCastSteps() => Run("rods-caststeps", 12, () => CastSteps(Tackle.Float));
+    public static void RodCastStepsLure() => Run("rods-caststeps", 12, () => CastSteps(Tackle.Lure));
+    static void CastSteps(Tackle way)
+    {
+        var shore = Shore();
+        var stand = shore + new Vector3(1.5f, 0, 0);
+        foreach (bool exact in new[] { false, true })
+        foreach (float step in new[] { 1 / 60f, 1 / 30f, 0.06f, 0.077f })
+        {
+            Stand(stand, shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(way, true);
+            for (float t = 0; t < 3; t += step) { angler.Tick(step); hands.Draw(step); }
+            var feet = angler.transform.position;
+            float Off(Vector3 p) => new Vector2(p.x - feet.x, p.z - feet.z).magnitude;
+            angler.Hold = true;
+            int frames = Mathf.RoundToInt(1.0f / step);
+            for (int i = 0; i < frames; i++) { angler.Tick(step); hands.Draw(step); }
+            if (exact) typeof(Angler).GetField("load", Inside).SetValue(angler, 1.0f);
+            float load = Of<float>(angler, "load");
+            var said = angler.Lands;
+            angler.Hold = false;
+            float gone = 0; Vector3 launchRig = default, launchAt = default; float launchSwing = 0, launchAfter = -1;
+            bool was = false;
+            for (int i = 0; i < 6 / step; i++)
+            {
+                angler.Tick(step); hands.Draw(step); gone += step;
+                bool thrown = Of<bool>(angler, "thrown");
+                if (thrown && !was) { launchAfter = gone; launchRig = angler.Sim.FloatPosition - angler.Tip; launchAt = Of<Vector3>(angler, "throwAt"); launchSwing = Of<float>(angler, "swing"); }
+                was = thrown;
+                if (Of<bool>(angler, "splashed")) break;
+            }
+            var down = angler.Sim.FloatPosition;
+            for (float t = 0; t < 2; t += step) { angler.Tick(step); hands.Draw(step); }
+            Debug.Log($"RODS caststeps {way} {(exact ? "load 1.0" : "as held")} {step * 1000:0} ms: load {load:0.000} s, ring said {(said is { } r ? Off(r).ToString("0.00") : "-")} m, launched {launchAfter:0.000} s after at swing {launchSwing:0}, speed {launchAt.magnitude:0.00}, rig from tip ({launchRig.x:+0.00;-0.00}, {launchRig.y:+0.00;-0.00}, {launchRig.z:+0.00;-0.00}), came down {gone:0.00} s after at {Off(down):0.00} m; 2 s later {Off(angler.Sim.FloatPosition):0.00} m, line {angler.Sim.LineLength:0.00} m; {Angler.LaunchNote}");
+            angler.Sim.Break(); for (int i = 0; i < 30; i++) Step();
+        }
+    }
+
     /// The strike on the float rod, every 0.1 s: the float out and settled, the tap at the third cell, a 1 kg trout on at the fifth.
     public static void RodStrike() => Run("rods-strike", 12, () =>
     {

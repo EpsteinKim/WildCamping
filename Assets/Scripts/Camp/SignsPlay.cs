@@ -1,0 +1,104 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+/// `signs` (clear noon), `signs2` (overcast noon), `signs3` (dusk), `signs4` (night by a lantern set down): what the surface shows of a hooked 0.4 kg crucian wound in,
+/// from the player's eye held on where it was hooked, 3.5, 6 and 10 m off; a picture every 0.1 s for 2 s, once with the signs of 2027-01-01 and once as before
+/// (Angler.Signs). signs-<light>-<m>m-<new|old>-<00..19>.jpg and signs.txt: per picture the time, rings and V alive, Flash, the fish's depth and the water over it.
+public static partial class CampLifePlay
+{
+    partial class Runner
+    {
+        IEnumerator Signs(string light, float hour, bool overcast, bool lantern)
+        {
+            var (day, angler, lamp) = (FindAnyObjectByType<Day>(), On<Angler>(), On<Lantern>());
+            day.Show(24 + 12); yield return Wait(0.5f); // the beach is found by day (at 20.2 it was not: s0101 signs3)
+            var (stand, water) = Beach();
+            if (stand == Vector3.zero) yield break;
+            angler.bot = true;
+            int pick = Enumerable.Range(1, 60).FirstOrDefault(d => Weather.At(d * 24 + hour) is var w && w.Rain <= 0 && (overcast ? w.Cloud > 0.8f : w.Cloud < 0.15f));
+            Expect(pick > 0, $"{(overcast ? "an overcast" : "a clear")} {hour:0.0} h on day {pick}");
+            day.Show(pick * 24 + hour);
+            var way = Vector3.ProjectOnPlane(water - stand, Vector3.up).normalized;
+            if (lantern)
+            {
+                lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); yield return Wait(0.3f);
+                typeof(Lantern).GetMethod("Drop", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { new Pose(On(stand + Vector3.Cross(way, Vector3.up) * 1.2f + way * 0.6f), Quaternion.identity) });
+            }
+            yield return Go(stand, stand + way * 5); yield return Wait(6); // the eye gets used to the light
+            if (angler.Way != Tackle.Float) { angler.Change(Tackle.Float); yield return Wait(1.6f); }
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.sharedMaterial && r.sharedMaterial.shader.name.Contains("Swarm")))
+                Log($"      a swarm (Midges, Swarm.shader): {r.name} at {r.bounds.center}, {r.bounds.size} across, {Vector3.Distance(r.bounds.center, stand):0} m from the stand"); // the black dots in the sky of HandsCheck.Signs
+            var notes = new System.Text.StringBuilder();
+            // The whole view, a crop round the place at full size, and how much that crop changed since the picture before, four times as bright: motion is what is found.
+            Color[] before = null;
+            IEnumerator Capture(string name, Vector3 place)
+            {
+                yield return new WaitForEndOfFrame();
+                var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); image.Apply();
+                File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(88));
+                var p = Camera.main.WorldToScreenPoint(place);
+                int w = 400, h = 225, x = Mathf.Clamp((int)p.x - w / 2, 0, Screen.width - w), y = Mathf.Clamp((int)p.y - h / 2, 0, Screen.height - h);
+                var crop = image.GetPixels(x, y, w, h);
+                var c = new Texture2D(w, h, TextureFormat.RGB24, false); c.SetPixels(crop); c.Apply();
+                File.WriteAllBytes(Path.Combine(folder, name + "-crop.jpg"), c.EncodeToJPG(92));
+                if (before != null && before.Length == crop.Length)
+                {
+                    var d = new Color[crop.Length];
+                    for (int i = 0; i < d.Length; i++) { float v = Mathf.Clamp01(4 * ((Vector4)crop[i] - (Vector4)before[i]).magnitude); d[i] = new Color(v, v, v); }
+                    c.SetPixels(d); c.Apply();
+                    File.WriteAllBytes(Path.Combine(folder, name + "-moved.jpg"), c.EncodeToJPG(92));
+                }
+                before = crop;
+                Destroy(image); Destroy(c);
+            }
+            // (Rings are drawn in the build: the wild fish's stood plain by the lantern, s0101 signs4. No proof ring any more.)
+            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (float far in new[] { 3.5f, 6f, 10f })
+                foreach (bool now in new[] { true, false })
+                {
+                    Angler.Signs = now;
+                    typeof(Angler).GetMethod("NewRig", flags)?.Invoke(angler, null); // a fresh line: the one before may have parted (s0101 signs4, 10 m)
+                    typeof(Angler).GetMethod("Be", flags).Invoke(angler, new object[] { Species.Of("붕어"), 0.4f });
+                    foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags).SetValue(angler, true);
+                    float level = Of<float>(angler, "waterAt");
+                    // Over water half a metre deep or more, along the shore if need be: at 3.5 m the float hung over dry stones (s0101 signs4).
+                    var side = Vector3.Cross(way, Vector3.up);
+                    var at = Enumerable.Range(0, 21).Select(i => stand + way * far + side * ((i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 0.8f + 0.8f)).Where(q => Ground(q) < level - 0.55f).DefaultIfEmpty(stand + way * far + side * 0.8f).First();
+                    at.y = Mathf.Max(level - 0.5f, Ground(at) + 0.1f);
+                    Expect(angler.Sim.Hook(at, 0.4f, 5), $"{far} m {(now ? "new" : "old")}: hooked");
+                    var spot = new Vector3(at.x, level, at.z);
+                    Look(spot);
+                    float begun = Time.time;
+                    for (int k = 0; k < 20; k++)
+                    {
+                        while (Time.time - begun < k * 0.1f)
+                        {
+                            angler.Reel = angler.Sim.Tension < 7 && Vector3.Distance(angler.Sim.FishPosition, stand) > 2.5f; // not so near that the sim lands it: set back to Hooked, a landed fish hung in the air (s0101, 6 m)
+                            // Neither landed nor lost while it is filmed: set back, the game's rules untouched.
+                            if (angler.Sim.Fish != FishState.Hooked) { typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Hooked); }
+                            Look(spot);
+                            yield return null;
+                        }
+                        if (k == 0) before = null;
+                        yield return Capture($"signs-{light}-{far:0.0}m-{(now ? "new" : "old")}-{k:00}", Of<Fish>(angler, "fish").transform.position);
+                        var fish = Of<Fish>(angler, "fish");
+                        int rings = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Count(d => d.isActiveAndEnabled && d.name != "Wake of a fish");
+                        bool vee = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Any(d => d.isActiveAndEnabled && d.name == "Wake of a fish");
+                        var p = angler.Sim.FishPosition;
+                        notes.AppendLine($"{light} {far:0.0} m {(now ? "new" : "old")} {k:00} {Time.time - begun:0.00} s: rings {rings}, V {vee}, flash {fish.Flash:0.00}, fish {level - p.y:0.00} m down, water over the bed {level - Ground(p):0.00} m, {Vector3.Distance(p, stand):0.0} m off, tension {angler.Sim.Tension:0.0} N, sun {Weather.Now.Sun:0.00}");
+                    }
+                    angler.Reel = false;
+                    typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.None);
+                    yield return Wait(2.5f); // the last rings die away
+                }
+            Angler.Signs = true;
+            File.AppendAllText(Path.Combine(folder, "signs.txt"), notes.ToString());
+            Log($"      {notes.ToString().Split('\n').Length - 1} pictures");
+        }
+    }
+}

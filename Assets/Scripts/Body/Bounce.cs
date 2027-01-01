@@ -33,7 +33,7 @@ public class Bounce : MonoBehaviour
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
-    float shared = 1, shaded, burnt = 1, heat, warmed, taken;
+    float shared = 1, shaded, burnt = 1, heat, warmed, taken, dipped;
     float beside; // the same, with the fire to the side or behind: then a hand has a lit side and a dark one
     /// The same for the moon, which Day makes a wide patch meanwhile: under the coat below, a mirror, it stood on every pore of the hands as a white speck.
     public static float AtHearth { get; private set; }
@@ -123,7 +123,8 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         // But hands that have just come up have it at once: they stood black before the flames for two seconds.
         float gives = Firelight(out var from, out float kelvin);
-        heat = Mathf.Lerp(heat, gives, !Application.isPlaying || heat < 0.4f * gives ? 1 : 0.2f);
+        // And those that go down from a near lantern into the water must not keep for three seconds what was right beside it: they were black there.
+        heat = Mathf.Lerp(heat, gives, !Application.isPlaying || heat < 0.4f * gives ? 1 : heat > 2 * gives ? 0.6f : 0.2f);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
         // Once the dusk is gone nothing on the open water keeps the raise (Wet.hlsl takes it from boat and shingle): with it hand, sleeve and cork were cut out white before them.
         // Not beside a fire or with the lantern in the hand, which are measured against it; one that stands lights the arms itself. In eighths, for the flames flicker.
@@ -167,7 +168,12 @@ public class Bounce : MonoBehaviour
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
         float was = taken;
         taken = Mathf.MoveTowards(taken, (angler.Holding || angler.Kneeling || angler.Keeping) && angler.Opened < 0.5f ? 1 : 0, Application.isPlaying ? 0.25f : 1);
-        fresh |= taken != was;
+        // A hand in the lake by the lantern was brighter than any stone beside it, and glowed: under water skin is taken down by the lamp's share of the light. Not the cloth, which is dark enough.
+        bool dips = false;
+        foreach (var r in held) if (r.name == "skin" && Seen(r) && r.GetComponentInParent<Arm>() is { Dived: true }) dips = true;
+        float dry = dipped;
+        dipped = Mathf.MoveTowards(dipped, dips ? 1 : 0, Application.isPlaying ? 0.25f : 1);
+        fresh |= taken != was || dipped != dry;
         var middle = Hands();
         bool Within(Renderer r) => (r.bounds.center - middle).sqrMagnitude < 1.5f;
         int nearby = 0;
@@ -214,6 +220,7 @@ public class Bounce : MonoBehaviour
             firelit.AddAmbientLight(red * 0.05f);
             firelit.AddDirectionalLight((fire.glow.transform.position - middle).normalized, red, 1);
         }
+        float lampUnder = dipped * glow.g / Mathf.Max(day + glow.g, 1e-6f) * Mathf.InverseLerp(0.3f, 2, heat), sunken = Mathf.Lerp(1, 0.7f, lampUnder); // none by day and at dusk
         foreach (var r in held)
         {
             var own = cloth.Contains(r) ? sleeve : dusk;
@@ -224,13 +231,14 @@ public class Bounce : MonoBehaviour
             if (fishes.TryGetValue(r, out var fish))
             {
                 here = fish.transform == caught ? taken : 0;
-                own = Paler(light, 1) * Mathf.Lerp(plain, share, here);
+                float shown = here * (1 - lampUnder); // what it bears less is for its gleam in the air; held under water it has none, and was lost against the bed
+                own = Paler(light, 1) * Mathf.Lerp(plain, share, shown);
                 fish.Firelit = (beside + reds) * here;
-                fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, here); // it paints itself; dark as it is, it may have all of the moon
+                fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, shown); // it paints itself; dark as it is, it may have all of the moon
             }
             else if (!arm && !Within(r)) own = Paler(light, 1) * afar;
             own += moonback * (here * (r.name == "skin" ? 0.5f : 1));
-            if (r.name == "skin") { keeps *= wan; own *= wan; }
+            if (r.name == "skin") { keeps *= wan; own *= wan; keeps *= sunken; }
             if (arm || Within(r)) own = Hearthlit(own, hearthside * here) + firelit * here; // not the fish and flies far off
             own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;

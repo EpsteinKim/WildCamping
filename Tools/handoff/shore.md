@@ -438,3 +438,11 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Not explained: the lump stood some 165 pixels right of where the breath leaves (the middle of the picture). To be sure: one run with `vapour` off.
 - Changed: `seen` squared: 08:00 0.46 to 0.21, 03:30 0.91 to 0.82, 09:00 and 22:00 0.28 to 0.08; none from about 09:20.
 - For a picture to decide: whether the breath should start lower (it passes before the hand), and finer noise for it in Smoke.shader (cup and pot use the same lines).
+
+## Arms and trout under water by the lantern (2027-01-01, seen in Unity's editor, not in a built game)
+- Sheets: ~/Library/Caches/WildCampingWork/shore-sunk/ night-old-new.jpg (as `SleeveLate` showed it; old code, settled; new), control-old-new.jpg (dusk, noon), more-old-new.jpg (hand in the air by the lamp, fire and log wall).
+- Cause: no veil, no light layer (all 1), no shadow (the lantern's lights cast none). Bounce turned the arms' colour down to 0.14 for 35 lux, what was right at the lamp; under water they get 4.7 lux and bear 0.995. In the black pictures that was the check's doing: no time passes there, so nothing reckoned the light anew once the arms were down. Settled, the OLD code shows olive sleeves too.
+- In play `heat` followed by a fifth each 0.25 s: by reckoning some 3 s until the arms had half their colour, now 1 to 1.5 s (`heat > 2 * gives ? 0.6`). Not filmed in play. The same step serves a hand drawn back from the fire.
+- Settled, skin was then too bright (0.151 against 0.203 for the lit stones): under water 0.7 of it by the lamp's share (`lampUnder`), 0.062. The trout, turned down for a gleam it has only in the air, now keeps its colour: 0.014 to 0.024. Cloth unchanged, 0.014. Dusk and noon have no lamp's share: the same within 0.011.
+- HandsCheck.Shot now draws once and refreshes Bounce before each picture, so every hands sheet by lamp or fire may differ from older ones.
+- Unity stood still in 8 of 31 runs, old Bounce or new, in SkyWait's AsyncGPUReadback.WaitAllRequests (`sample` of the process): all eight with three scenes or six refreshes a picture. One scene a run and one refresh a picture: never in 12. The root is not found.

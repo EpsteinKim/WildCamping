@@ -127,6 +127,10 @@ public static partial class HandsCheck
     {
         var t = cam.transform;
         var (p, r) = (t.position, t.rotation);
+        // No time passes here: the arms kept the light of where they were when the hour was set, and by the lantern they were black in the water.
+        cam.targetTexture = rt;
+        BodyCheck.Render(cam, 1); // the arms' bounds, by which their light is reckoned, are new only once drawn
+        player.GetComponent<Bounce>().Refresh(); // once: each asks the GPU for the exposure, and with many in a run Unity stood still in SkyWait's wait. One scene a run
         var held = t.Cast<Transform>().ToArray();
         foreach (var child in held) child.SetParent(null, true); // the rod stays where it is
         if (from != null) t.SetPositionAndRotation(from.Value, Quaternion.LookRotation(to.Value - from.Value));

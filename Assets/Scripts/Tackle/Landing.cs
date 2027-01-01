@@ -30,7 +30,8 @@ public partial class Angler
     void Brought()
     {
         (InHand, Grasped, toKeep, reaching, StillToCome) = (false, false, false, 0, Vector3.zero);
-        ashore = Big && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
+        // A fly rod lifts no fish for two hands: it stays in the water, led to the hand that goes down to it (hwX8vfjP_60, 15 to 38 s). Up on the line, the hand went past before it and came back from the side.
+        ashore = (Big || Way == Tackle.Fly && InArms) && !Eel && !Sim.NetOnly && !Rower.Under && eye.position.y - waterAt < 2.1f; // from a high rock no hand reaches the water: up on the line
         fromNet = Sim.NetOnly;
         tailFirst = !Eel && InArms && (fromNet || ashore);
         if (fromNet) Netted();

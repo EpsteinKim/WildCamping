@@ -131,3 +131,9 @@ Films, looked at with film.mjs: J6YRnmuFtE0 (small clear brook, high sun, 150 to
 ## Fly leader turning over (2026-12-30)
 - A trout leader is 9 ft (2.74 m) as bought, 7.5 ft for small water and wind; 9 to 10 ft and more tippet for shy fish (Orvis, MidCurrent). Ours is 11 pieces, 2.75 m.
 - hxMSwFg1cn0 16.2 to 19.0 s again: the forward loop unrolls to its very end and the line lies straight in the air before it falls; the leader itself is too thin to read at that size.
+
+## Landing a trout by hand with a fly rod, alone: hwX8vfjP_60 (watched 2027-01-01), from beside
+- 15 to 21 s: the rod hand goes up to the height of the head and a little back, the rod bent over the water; the free hand is held out low over the water, open, and waits while the fish still splashes a good arm's length off.
+- 22 to 26 s: he takes the line, crouches with one knee up, rod low again, and the hand goes into the water under the fish. The fish is never lifted by the rod.
+- 27 to 37 s: the fish stays in or just over the water in that hand, the rod lies level across beside it, the other hand works at the hook.
+First person, bRWc0SDZ6Ok, 43 to 51 s: the fish at the surface, head out, comes in so to the left lower edge; no hand in the picture before it is there.

@@ -1747,8 +1747,18 @@ public partial class Angler : MonoBehaviour
                 // not a lamp: by day, little under cloud, none by night but by a lamp; less through the water above it, none through murk or where it is hidden.
                 float light = Mathf.Max(Mathf.Clamp01(life.Sunward.y * 4) * Mathf.Lerp(0.25f, 1, Weather.Now.Sun), 0.5f * lamped);
                 float flank = Flashes ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.75f, fish.Flash)) * FlankGleam * light * (1 - hidden) * Mathf.Exp(-Mathf.Max(0, under) / 1.2f) * (1 - murk) : 0;
-                Veiled = (hidden, murk, Sim.Bottom, top, flank);
-                fish.Veil(hidden, murk, Sim.Bottom, Mathf.Max(top, flank));
+                // A hooked one is looked for: as anglers find fish, a dark moving back over the paler stones, not stones' colour. Its veil (a fish lost in the
+                // water's colours, Wary.Sight) is kept for the wild ones; this one is veiled a third as much and its back drawn darker, while under the water
+                // and not turning its flank to the light or lying at the top. (A 0.4 kg crucian 3.5 m off at noon was as good as invisible: Logs/hands/17.)
+                float rawHidden = hidden, rawTop = top;
+                if (Sim.Fish == FishState.Hooked && Looked)
+                {
+                    hidden *= 0.35f;
+                    float down = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.02f, 0.15f, under)) * (1 - AtTop);
+                    top = Mathf.Lerp(top, -DarkBack * (1 - murk), down); // at the top it keeps the sky on its wet flank
+                }
+                Veiled = (hidden, murk, Sim.Bottom, top, flank, rawHidden, rawTop);
+                fish.Veil(hidden, murk, Sim.Bottom, flank > 0.02f ? flank : top);
             }
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
@@ -2072,9 +2082,12 @@ public partial class Angler : MonoBehaviour
     /// For the checks: the flank's glint under water on (the game) or off (a picture of before).
     public static bool Flashes = true;
     /// How bright the flank's glint under water is at its most, over its paint (Fish.Veil's gleam): chosen by the picture (HandsCheck.Flank).
+    /// How much darker than its paint a hooked fish's back is drawn under the water; and whether a hooked one is drawn so (off for a picture of before).
+    public static float DarkBack = 0.5f;
+    public static bool Looked = true;
     public static float FlankGleam = 0.7f; // at 0.5 the turn of a 0.4 kg crucian 6 m off at noon did not read at all; at 0.7 it is a paler speck for a tenth of a second (Logs/hands/17)
     /// What the drawn fish was last veiled with: how hidden, the murk, the bottom, the gleam at the top and the flank's glint.
-    public (float hidden, float murk, float bottom, float top, float flank) Veiled { get; private set; }
+    public (float hidden, float murk, float bottom, float top, float flank, float rawHidden, float rawTop) Veiled { get; private set; }
     /// 1 for a fish of 100 g and less, 0 from 300 g: how much it is a small one, for how it is drawn.
     float Little => Mathf.Clamp01((0.3f - kg) / 0.2f);
     Fish swimsOff; // let go, swimming off by itself

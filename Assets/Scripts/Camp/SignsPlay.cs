@@ -33,7 +33,10 @@ public static partial class CampLifePlay
             typeof(Angler).GetMethod("Be", flags).Invoke(angler, new object[] { Species.Of("붕어"), 0.15f });
             foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags).SetValue(angler, true);
             float level = Of<float>(angler, "waterAt");
-            var at = stand + way * 4.5f; at.y = Mathf.Max(level - 0.4f, Ground(at) + 0.1f);
+            // Hooked out in the water, 2.5 m past the edge, not on the beach: at 4.5 m from the stand it lay on gravel and came in under the view.
+            float edge = 0; while (edge < 30 && Ground(stand + way * edge) > level - 0.05f) edge += 0.25f;
+            var at = stand + way * (edge + 2.5f); at.y = Mathf.Max(level - 0.4f, Ground(at) + 0.1f);
+            Log($"      the water's edge {edge:0.0} m off, the fish {edge + 2.5f:0.0} m");
             Expect(angler.Sim.Hook(at, 0.15f, 11 * 0.15f), "a 0.15 kg crucian on");
             float began = Time.time;
             while (angler.Sim.Fish == FishState.Hooked && Time.time - began < 40) { angler.Reel = angler.Sim.Tension < 7; Look(angler.Sim.FishPosition); yield return null; }
@@ -46,6 +49,7 @@ public static partial class CampLifePlay
             {
                 while (Time.time - landed < k * 0.1f) yield return null;
                 var fish = Of<Fish>(angler, "fish");
+                Look(Vector3.Lerp(fish.transform.position, Eye.position + Vector3.ProjectOnPlane(fish.transform.position - Eye.position, Vector3.up), 0.3f)); // on the fish, a little over it: the water behind
                 yield return Capture($"landsmall-{k:00}", fish.transform.position);
                 notes.AppendLine($"{k:00} {Time.time - landed:0.00} s: lift {angler.Lifted:0.00}, fish {fish.transform.position.y - level:+0.00;-0.00} m over the water, {Vector3.Distance(fish.transform.position, Eye.position):0.00} m from the eye, in hand {angler.InHand}");
             }

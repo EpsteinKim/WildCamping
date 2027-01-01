@@ -2096,21 +2096,37 @@ public partial class Angler : MonoBehaviour
         // What the surface shows of a hooked fish, where the sky's mirror helps instead of hiding it (from the bank a fish 6 m off is seen by these alone):
         // a little larger than life, and larger further off, where rings of their true size are finer than a pixel. Only the existing rings and V, no new draw.
         float farther = Signs ? Mathf.Clamp01((Flat(Sim.FishPosition - eye.position).magnitude - 3) / 7) : 0;
-        // A turn near the top stirs it: a swirl of rings over it.
-        if (under is > 0.02f and < 0.8f && fish.Flash > (Signs ? 0.35f : 0.55f) && (swirlIn -= dt) < 0) // before 2027-01-01: 0.55, every 0.5 to 1.1 s
+        // A turn near the top stirs it. As filmed (CF79Frposak 142 to 150 s): not many small rings but one at each turn, 2 to 3 m across, for 3 to 4 s;
+        // before 2027-01-01 every half second one of 0.5 m and force 0.3, some 3 cm high among the lake's own ripples, and none was seen in the build.
+        bool turning = fish.Flash > (Signs ? 0.5f : 0.55f);
+        if (Signs)
         {
-            swirlIn = Signs ? Random.Range(0.45f, 0.9f) : Random.Range(0.5f, 1.1f);
-            rings.Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), (0.45f + fish.Length) * (1 + 0.8f * farther), Mathf.Lerp(0.7f, 0.3f, under / 0.8f));
+            if (under is > 0.02f and < 0.6f && turning && !wasTurning && (swirlIn -= dt) < 0)
+            {
+                swirlIn = 1.2f;
+                var over = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
+                rings.Drop(over, Mathf.Lerp(1.5f, 1.0f, under / 0.6f) * (1 + 0.3f * farther), Mathf.Lerp(1, 0.6f, under / 0.6f));
+                // Turning hard just under the top it throws water: white is what is found in dull light and by the lantern.
+                if (under < 0.15f && fish.Flash > 0.8f && (splashIn -= 1) < 0) { splashIn = 2; rings.Spray(over, 3, 0.8f); }
+            }
+            else if (swirlIn > 0) swirlIn -= dt;
         }
-        // The float drawn along and under: rings where it goes, one each time it dips under or bobs back.
-        var drawn = Sim.FloatPosition; var dragged = drawn - floatWas; dragged.y = 0;
+        else if (under is > 0.02f and < 0.8f && turning && (swirlIn -= dt) < 0)
+        {
+            swirlIn = Random.Range(0.5f, 1.1f);
+            rings.Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 0.35f + fish.Length, Mathf.Lerp(0.6f, 0.25f, under / 0.7f));
+        }
+        wasTurning = turning;
+        // The float drawn under and bobbing back: one ring each time, a metre across.
+        var drawn = Sim.FloatPosition;
         bool dipped = drawn.y < waterAt - 0.03f;
-        if (Signs && Way == Tackle.Float && (dragged.magnitude / dt > 0.15f || dipped != floatDipped) && (floatIn -= dt) < 0)
+        if (Signs && Way == Tackle.Float && dipped != floatDipped && (floatIn -= dt) < 0)
         {
-            floatIn = Random.Range(0.25f, 0.45f);
-            rings.Drop(new Vector3(drawn.x, waterAt, drawn.z), (0.3f + (dipped != floatDipped ? 0.3f : 0)) * (1 + 0.8f * farther), dipped != floatDipped ? 0.6f : 0.3f);
+            floatIn = 0.8f;
+            rings.Drop(new Vector3(drawn.x, waterAt, drawn.z), 1.0f * (1 + 0.3f * farther), 0.7f);
         }
-        (floatWas, floatDipped) = (drawn, dipped);
+        else if (floatIn > 0) floatIn -= dt;
+        floatDipped = dipped;
         // Running shallow it pushes up a bulge and a V behind it, as a wild one passing does (Signs).
         if (Signs && under < 0.35f && fast > 0.3f)
         {
@@ -2273,9 +2289,8 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn;
-    Vector3 floatWas;
-    bool floatDipped, waking;
+    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn, splashIn;
+    bool floatDipped, waking, wasTurning;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

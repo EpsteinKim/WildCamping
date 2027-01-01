@@ -32,6 +32,38 @@ public static partial class CampLifePlay
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.sharedMaterial && r.sharedMaterial.shader.name.Contains("Swarm")))
                 Log($"      a swarm (Midges, Swarm.shader): {r.name} at {r.bounds.center}, {r.bounds.size} across, {Vector3.Distance(r.bounds.center, stand):0} m from the stand"); // the black dots in the sky of HandsCheck.Signs
             var notes = new System.Text.StringBuilder();
+            // The whole view, a crop round the place at full size, and how much that crop changed since the picture before, four times as bright: motion is what is found.
+            Color[] before = null;
+            IEnumerator Capture(string name, Vector3 place)
+            {
+                yield return new WaitForEndOfFrame();
+                var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); image.Apply();
+                File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), image.EncodeToJPG(88));
+                var p = Camera.main.WorldToScreenPoint(place);
+                int w = 400, h = 225, x = Mathf.Clamp((int)p.x - w / 2, 0, Screen.width - w), y = Mathf.Clamp((int)p.y - h / 2, 0, Screen.height - h);
+                var crop = image.GetPixels(x, y, w, h);
+                var c = new Texture2D(w, h, TextureFormat.RGB24, false); c.SetPixels(crop); c.Apply();
+                File.WriteAllBytes(Path.Combine(folder, name + "-crop.jpg"), c.EncodeToJPG(92));
+                if (before != null && before.Length == crop.Length)
+                {
+                    var d = new Color[crop.Length];
+                    for (int i = 0; i < d.Length; i++) { float v = Mathf.Clamp01(4 * ((Vector4)crop[i] - (Vector4)before[i]).magnitude); d[i] = new Color(v, v, v); }
+                    c.SetPixels(d); c.Apply();
+                    File.WriteAllBytes(Path.Combine(folder, name + "-moved.jpg"), c.EncodeToJPG(92));
+                }
+                before = crop;
+                Destroy(image); Destroy(c);
+            }
+            // First: does one ring of force 1 and 1.5 m show on this water at all, 6 m off?
+            {
+                var ringAt = stand + way * 6; ringAt.y = Of<float>(angler, "waterAt");
+                Look(ringAt); yield return Wait(0.5f); before = null;
+                FindAnyObjectByType<Wildlife>().Get<global::Rings>().Drop(ringAt, 1.5f, 1);
+                for (int k = 0; k < 8; k++) { yield return Capture($"signs-{light}-ring-{k:00}", ringAt); yield return Wait(0.4f); }
+                Log("      one ring of force 1, 1.5 m, 6 m off: signs-" + light + "-ring-00 to 07, 0.4 s apart");
+                yield return Wait(2);
+            }
             var flags = BindingFlags.NonPublic | BindingFlags.Instance;
             foreach (float far in new[] { 3.5f, 6f, 10f })
                 foreach (bool now in new[] { true, false })
@@ -49,13 +81,14 @@ public static partial class CampLifePlay
                     {
                         while (Time.time - begun < k * 0.1f)
                         {
-                            angler.Reel = angler.Sim.Tension < 7;
+                            angler.Reel = angler.Sim.Tension < 7 && Vector3.Distance(angler.Sim.FishPosition, stand) > 2.5f; // not so near that the sim lands it: set back to Hooked, a landed fish hung in the air (s0101, 6 m)
                             // Neither landed nor lost while it is filmed: set back, the game's rules untouched.
                             if (angler.Sim.Fish != FishState.Hooked) { typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Hooked); }
                             Look(spot);
                             yield return null;
                         }
-                        yield return Shot($"signs-{light}-{far:0.0}m-{(now ? "new" : "old")}-{k:00}");
+                        if (k == 0) before = null;
+                        yield return Capture($"signs-{light}-{far:0.0}m-{(now ? "new" : "old")}-{k:00}", Of<Fish>(angler, "fish").transform.position);
                         var fish = Of<Fish>(angler, "fish");
                         int rings = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Count(d => d.isActiveAndEnabled && d.name != "Wake of a fish");
                         bool vee = FindObjectsByType<WaterDecal>(FindObjectsSortMode.None).Any(d => d.isActiveAndEnabled && d.name == "Wake of a fish");

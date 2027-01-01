@@ -1461,6 +1461,25 @@ public static partial class HandsCheck
         for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; film(stroke % 2 == 0 ? "back" : "forward", 8); }
         angler.Hold = false; film("down", 10);
     });
+    /// `FlySeen`: the fly line as large as on the screen (2560 x 1440), in the back cast and on the water at 19:30; a third picture goes over the 12 GB. In the strips it is as wide again as in play.
+    static void FlySeen() => Run(() =>
+    {
+        LongSize(2560, 1);
+        Take(Tackle.Fly); Step(1.5f);
+        for (int stroke = 0; stroke < 2; stroke++) { angler.Hold = stroke == 0; Step(0.8f); }
+        angler.Hold = true; Step(0.5f); Seen(Eyes); Step(0.3f);
+        angler.Hold = false; Step(3.5f);
+        foreach (float hour in new[] { 19.5f }) { Object.FindAnyObjectByType<Day>().Show(hour); Step(0.5f); Seen(Eyes); var m = Of<Material>(angler, "flyLineStill"); Debug.Log($"FLYLIT {hour}: lit {Of<float>(angler, "flyLit"):0.00}, own light {m.GetColor("_EmissiveColor")}, colour {m.GetColor("_BaseColor")}"); }
+        Sheet("fly-seen");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+    /// `FlyStrikes`: the strike with the fly rod, line on the water, the fish hooked as the key goes down.
+    static void FlyStrikes() => FlyFilm("strike", true, film =>
+    {
+        angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt);
+        angler.Hold = false; Step(5);
+        film("rest", 3); Hooked(0.4f, 7, 0, 5); angler.Hold = true; Step(Dt); angler.Hold = false; film("struck", 21);
+    });
     static void FlyPulls() => FlyFilm("pull", true, film =>
     {
         angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt);

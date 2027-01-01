@@ -1016,7 +1016,7 @@ public partial class Angler : MonoBehaviour
             // A WF5 line is a millimetre thick: so near by, and further off never under a pixel and a half of the screen, the leader a pixel, so that
             // it stays seen and does not fall into dashes on the 67 % picture. At three pixels at the least it was a yellow rope with knots before
             // the eye (Logs/tackle-edit/05-rods-brooktake).
-            float width = fly ? Mathf.Max(0.0018f, away * pixel * 2.25f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * MonoPixels); // the fly line half again as wide for its soft edges
+            float width = fly ? Mathf.Max(0.0018f, away * FlyWide(pixel)) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * MonoPixels); // the fly line half again as wide for its soft edges
             // A weight-forward line thins over its last 2.5 m to the leader (the front taper): drawn even to its end it was a rope.
             if (fly && leaderLine && leaderLine.enabled) width *= Mathf.Lerp(1, 0.6f, Mathf.InverseLerp(all - 2.5f, all, along));
             // The float's line, taken up, thins out over its last two metres to the water: at 12 m real nylon is not seen there, and drawn on at
@@ -1032,6 +1032,8 @@ public partial class Angler : MonoBehaviour
         line.widthCurve = lineCurve;
         line.widthMultiplier = fly ? line.widthMultiplier : 1;
     }
+    /// The fly line's least width at a metre: two pixels and a quarter, and on a large picture a 340th of its height, as it is seen on film (jhRT61Ulz78, 97 to 103 s).
+    float FlyWide(float pixel) => Mathf.Max(2.25f * pixel, 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / 340);
     public static float MonoPixels = 1.6f, MonoDay = 0.12f; // the mono line at least so many pixels wide; its own light by day (was 1.25 and 0.25: hardly seen from tip to water in any cell, rods-round)
     LineRenderer leaderLine, sunkLine;
     Vector3[] linePoints = new Vector3[64];
@@ -2438,7 +2440,7 @@ public partial class Angler : MonoBehaviour
         // The loose line to the hand and reel as wide as the rest where it is furthest, at the first ring: at its 1.3 mm it was some two pixels
         // there and fell into dashes as the line outside did.
         // Reckoned at the forefinger, the middle of this short line: at the first ring, twice as far as the reel, it came out as thick as a pencil beside the reel.
-        if (fly) loose.widthMultiplier = Mathf.Max(0.0015f, Vector3.Distance(eye.position, Forefinger()) * pixel * 2.25f); // half again for the soft edges (AnglerTackle, the edge)
+        if (fly) loose.widthMultiplier = Mathf.Max(0.0015f, Vector3.Distance(eye.position, Forefinger()) * FlyWide(pixel)); // half again for the soft edges (AnglerTackle, the edge)
         const int Between = 3; // points in each stretch between two rings, for the slack
         int rings = Made.guides.Length + 2, most = (rings - 1) * Between + 1;
         if (threadPath.Length != rings) (threadPath, ringPath, widthKeys, innerWidths) = (new Vector3[rings], new Vector3[most], new Keyframe[0], new AnimationCurve());

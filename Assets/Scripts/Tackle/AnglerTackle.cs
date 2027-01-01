@@ -1660,7 +1660,7 @@ public partial class Angler
             // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside). A little by a full moon, against which it was a dark hair on dark water.
             foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.05f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
-            foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
+            foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.55f, 1, Mathf.Sqrt(sunUp))); // the sky alone made a wire of it at 19:30 with 0.75; still found at 22:00 (HandsReview.FlySeen)
         }
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
@@ -1705,7 +1705,7 @@ public partial class Angler
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     float flyLit = -9; // the light the fly line was last given
-    static readonly Color lineYellow = new(0.68f, 0.66f, 0.48f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) a yellow rope, at (0.84, 0.84, 0.62) a white one brighter than the foam beside it (leader-0900)
+    static readonly Color lineYellow = new(0.86f, 0.84f, 0.34f); // the dyed yellow of the films (jhRT61Ulz78), a little dull; at (0.95, 0.95, 0.3) a yellow rope, pale cream-olive (0.68, 0.66, 0.48) a grey hair on the lake at full size (HandsReview.FlySeen)
 
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where

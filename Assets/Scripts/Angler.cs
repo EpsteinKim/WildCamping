@@ -533,7 +533,7 @@ public partial class Angler : MonoBehaviour
     public void Tick(float dt)
     {
         if (Sim != null && Sim.Fish == FishState.Landed && !Kneeling) air += dt;
-        if (Sim != null && (Fighting || Sim.Fish == FishState.Nibbling || Sim.Fish == FishState.Landed && lift < 1)) Hint.Hold(); // the hands are full: nothing new to read now
+        if (Sim != null && (Fighting || Sim.Fish == FishState.Nibbling || Sim.Fish == FishState.Landed && lift < 1 || Kneeling)) Hint.Hold(); // the hands are full: nothing new to read now
         if (!bot)
         {
             Hold = Controls.LeftHeld && Cursor.lockState == CursorLockMode.Locked;
@@ -558,13 +558,13 @@ public partial class Angler : MonoBehaviour
         Stooping(dt);
         if (Sim.Fish == FishState.Landed && !Kneeling)
         {
-            bool near = lift > 0.7f && Bank(out bank);
+            bool near = lift > 0.7f && !(aboard && lift < 1) && Bank(out bank);
             bool spared = Who.spared;
             if (lift > 0.5f) Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 오른쪽 버튼으로 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && (letGo || spared && pressed)) Kneel();
             if (spared) pressed = false;
             // Kept before the hands have it, it waits for them: taken at once it came by itself, out of the net through the mesh.
-            if (toKeep |= pressed) pressed = lift >= Clear;
+            if (toKeep |= pressed) pressed = lift >= (aboard ? 1 : Clear); // from over the side the body comes back first
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && CameDown && Sim.Fish == FishState.None) thrown = splashed = deep = cameDown = false;
@@ -2093,12 +2093,47 @@ public partial class Angler : MonoBehaviour
             shakeIn = 0.22f;
             rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
         }
-        // Under the sky's mirror a turn near the top stirs the surface: a swirl of rings over it, a little larger than life.
-        if (under is > 0.02f and < 0.7f && fish.Flash > 0.55f && (swirlIn -= dt) < 0)
+        // What the surface shows of a hooked fish, where the sky's mirror helps instead of hiding it (from the bank a fish 6 m off is seen by these alone):
+        // a little larger than life, and larger further off, where rings of their true size are finer than a pixel. Only the existing rings and V, no new draw.
+        float farther = Signs ? Mathf.Clamp01((Flat(Sim.FishPosition - eye.position).magnitude - 3) / 7) : 0;
+        // A turn near the top stirs it. As filmed (CF79Frposak 142 to 150 s): not many small rings but one at each turn, 2 to 3 m across, for 3 to 4 s;
+        // before 2027-01-01 every half second one of 0.5 m and force 0.3, some 3 cm high among the lake's own ripples, and none was seen in the build.
+        bool turning = fish.Flash > (Signs ? 0.5f : 0.55f);
+        if (Signs)
+        {
+            if (under is > 0.02f and < 0.6f && turning && !wasTurning && (swirlIn -= dt) < 0)
+            {
+                swirlIn = 1.2f;
+                var over = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
+                rings.Drop(over, Mathf.Lerp(1.5f, 1.0f, under / 0.6f) * (1 + 0.3f * farther), Mathf.Lerp(1, 0.6f, under / 0.6f));
+                // Turning hard just under the top it throws water: white is what is found in dull light and by the lantern.
+                if (under < 0.15f && fish.Flash > 0.8f && (splashIn -= 1) < 0) { splashIn = 2; rings.Spray(over, 3, 0.8f); }
+            }
+            else if (swirlIn > 0) swirlIn -= dt;
+        }
+        else if (under is > 0.02f and < 0.8f && turning && (swirlIn -= dt) < 0)
         {
             swirlIn = Random.Range(0.5f, 1.1f);
             rings.Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 0.35f + fish.Length, Mathf.Lerp(0.6f, 0.25f, under / 0.7f));
         }
+        wasTurning = turning;
+        // The float drawn under and bobbing back: one ring each time, a metre across.
+        var drawn = Sim.FloatPosition;
+        bool dipped = drawn.y < waterAt - 0.03f;
+        if (Signs && Way == Tackle.Float && dipped != floatDipped && (floatIn -= dt) < 0)
+        {
+            floatIn = 0.8f;
+            rings.Drop(new Vector3(drawn.x, waterAt, drawn.z), 1.0f * (1 + 0.3f * farther), 0.7f);
+        }
+        else if (floatIn > 0) floatIn -= dt;
+        floatDipped = dipped;
+        // Running shallow it pushes up a bulge and a V behind it, as a wild one passing does (Signs).
+        if (Signs && under < 0.35f && fast > 0.3f)
+        {
+            rings.Wake(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), swim / fast, (0.5f + fish.Length) * (1 + 0.5f * farther), 0.025f * Mathf.Clamp01(fast) * (1 - Mathf.Max(0, under) / 0.35f));
+            waking = true;
+        }
+        else if (waking) { rings.Wake(default, Vector3.forward, 1, 0); waking = false; }
         bool top = AtTop > 0.9f;
         if (top && (slapIn -= dt) < 0)
         {
@@ -2141,7 +2176,11 @@ public partial class Angler : MonoBehaviour
         Shader.SetGlobalVector(ShadeWayId, new Vector4(way.x, way.y, 0.35f * fish.Length + 0.03f, 0));
         shading = true;
     }
-    void Unshade() { if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false; }
+    void Unshade()
+    {
+        if (waking && life) { life.Get<global::Rings>().Wake(default, Vector3.forward, 1, 0); waking = false; }
+        if (!shading) return; Shader.SetGlobalVector(ShadeId, Vector4.zero); shading = false;
+    }
     /// How dark the shadow is at most (a clear noon, just under the surface).
     public static float ShadeStrength = 0.7f; // with 0.6 and the fish's own size it was found in a crop, not in the whole view (Logs/hands/20)
 
@@ -2161,6 +2200,8 @@ public partial class Angler : MonoBehaviour
     /// How much darker than its paint a hooked fish's back is drawn under the water; and whether a hooked one is drawn so (off for a picture of before).
     public static float DarkBack = 0.85f;
     public static bool Looked = true;
+    /// The signs a hooked fish leaves on the surface as of 2027-01-01 (the float's rings, the V, rings further off drawn larger); false: as before, for the checks.
+    public static bool Signs = true;
     public static float FlankGleam = 0.7f; // at 0.5 the turn of a 0.4 kg crucian 6 m off at noon did not read at all; at 0.7 it is a paler speck for a tenth of a second (Logs/hands/17)
     /// What the drawn fish was last veiled with: how hidden, the murk, the bottom, the gleam at the top and the flank's glint.
     public (float hidden, float murk, float bottom, float top, float flank, float rawHidden, float rawTop) Veiled { get; private set; }
@@ -2248,7 +2289,8 @@ public partial class Angler : MonoBehaviour
     /// How fast the line's way into the water moves, m/s; for the checks.
     public float Cutting { get; private set; }
     Vector3 cutWas;
-    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn;
+    float cutIn, wakeIn, bulgeIn, shakeIn, swirlIn, floatIn, splashIn;
+    bool floatDipped, waking, wasTurning;
 
     /// Where a fish goes through the surface.
     void Burst(float reach, int drops, float heft)

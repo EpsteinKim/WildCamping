@@ -15,11 +15,12 @@ public class RodBeam
     [Serializable]
     public struct Taper
     {
-        public float length, free, hz, action, soft, mass, damping, through;
+        public float length, free, hz, action, soft, mass, damping, through, end;
         /// `through`: the share of the fall in stiffness spread evenly from the grip, the rest as `action` gives it; with a soft tip on top a
         /// light pull bends only the tip, which then lies along the line, and a heavy one carries the bend on down into the butt.
-        public Taper(float length, float free, float hz, float action, float soft, float mass, float damping = 0.25f, float through = 0)
-            => (this.length, this.free, this.hz, this.action, this.soft, this.mass, this.damping, this.through) = (length, free, hz, action, soft, mass, damping, through);
+        /// `end`: a tip piece let into the blank, softer still: over the last 0.3 the stiffness falls by this much more.
+        public Taper(float length, float free, float hz, float action, float soft, float mass, float damping = 0.25f, float through = 0, float end = 1)
+            => (this.length, this.free, this.hz, this.action, this.soft, this.mass, this.damping, this.through, this.end) = (length, free, hz, action, soft, mass, damping, through, end);
 
         /// Under a fish held up at 65 degrees (offline, line 25 degrees down), where half the bend is made, from the grip: the float rod at 0.65 of
         /// its blank under 1 N and at 0.45 under 13 N, its lower third then turned 34 degrees (with action 0.9 alone 0.70 to 0.55 and 23, a little
@@ -39,7 +40,9 @@ public class RodBeam
         // the line steep from the tip its last fifth turned over like a question mark, 70 degrees there and 53 in the fifth below (walk/474);
         // filmed (sZcpmW12_cg 386 to 406 s, HbT00BLsKFk 128 to 146 s) the bend runs over the upper half and more.
         public static float FloatSoft = 0.03f, FloatThrough = 0.85f;
-        public static Taper Float(float length) => new(length, 0.33f, 2.0f * Mathf.Pow(3.7f / length, 1.5f), 1.6f, FloatSoft * SoftBy, 0.03f * length, 0.55f, Mathf.Min(1, FloatThrough + ThroughBy)); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
+        // At 0.03 the tip had 1.6 N m2, a solid carbon tip of 2 mm has 0.08: under 2 N it stood 61 to 90 degrees off the line, a hard corner.
+        public static float FloatEnd = 0.05f;
+        public static Taper Float(float length) => new(length, 0.33f, 2.0f * Mathf.Pow(3.7f / length, 1.5f), 1.6f, FloatSoft * SoftBy, 0.03f * length, 0.55f, Mathf.Min(1, FloatThrough + ThroughBy), FloatEnd); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
         /// The spinning rod softer above its middle (first swing 4.5 Hz, action 2, was 5.5 and 3): a trout of a kilo drew only its last third over,
         /// 6/9/31 degrees, a broomstick from the eye; light trout spinning rods bend their upper half 60 degrees and more under such a fish.
         /// And through as well: 3.3 Hz, action 1.6, tip 0.006 (team-lead): under 5 N 12/30/58/80 against 7/19/43/72, droop 5 cm.
@@ -97,7 +100,7 @@ public class RodBeam
     public static float Stiffness(Taper t, float arc)
     {
         float u = Mathf.Clamp01((arc - t.free) / (t.length - t.free));
-        return Mathf.Exp(Mathf.Log(t.soft) * (t.through * u + (1 - t.through) * Mathf.Pow(u, t.action)));
+        return Mathf.Exp(Mathf.Log(t.soft) * (t.through * u + (1 - t.through) * Mathf.Pow(u, t.action)) + Mathf.Log(t.end) * Mathf.Max(0, (u - 0.7f) / 0.3f));
     }
 
     /// Mass a metre at a place, against the butt's: a tenth of it at the tip, as a blank's wall and width both thin out (a quarter left the tip

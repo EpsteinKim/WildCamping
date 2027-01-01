@@ -422,3 +422,19 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - RENDERED at 19:00 was (-0.16, 0.38): no lilac, but the boat turned tan. The value in the code is reckoned from that pair of pictures (hull 1.07 : 1 : 0.95, rock 1.05 : 1 : 0.93) and has NOT been rendered; nor has the morning, which gets the same.
 - Left: far shingle stays violet blue (0.88 : 1 : 1.61), and wet pebbles 0.81 : 1 : 1.33: much of that is their mirror of the sky, seen with the sky's soft light off. The far slope over the lake 0.96 : 1 : 1.63 does not pass through OpenNight.
 - The tool: Logs/grey-1230.patch (not in git): probe by hour, zenith and ground apart, before and after. Eleven pictures of 960x540 and eleven soundings go over 12 GB; take half.
+
+## Foam, rope, sunken stones (2026-12-31, seen in Unity 2027-01-01)
+- Sheet: Logs/walk/shore-0101.jpg. The tool: Logs/edge-0101.cs (not in git), to Assets/Editor/WalkEdge.cs, `WalkCheck.EdgeTwo`.
+- Foam on the waves: tried and taken out again. At the camp's shore the waves are 3 cm from trough to crest; riding them or flat, from 1.7 m and from 0.5 m the pictures are alike, and it cost 0.36 to 0.44 ms of CPU a frame (editor). Not tried in a stronger wind than 4.6 m/s.
+- Rope (Anchoring.InWater, `_Thickness` 6.3 in Wet.hlsl): dark and wet from the water to 7 to 17 cm above it. Only the lake (height 0), not the single wave. One material more, 25 points instead of 9. `Twist`: its picture was drawn out once over the whole length and looked striped; now four strands to five thicknesses. The trap's cord gets both, NOT seen. The boat's coil in rain water is untouched.
+- Sunken stones: the net of light drew the bed 1.54 times as bright on the whole as no net at 30 cm; NetLight divides by that mean. Same place and hour as the old build: sunken 0.193 to 0.114, wet stones at the edge 0.148 and 0.135; with the net off 0.131. Hands and fish under water get it too, NOT looked at. The brook's own use of Netted is as it was.
+- Blue-violet by day: not found at the camp's shore, 13:00, clear and closed (built game, `-at 1022,60,-90` and `-20`, hours 13 and 1957). Shingle, red and blue to green: 1.16 to 1.24 and 0.76 to 0.88 clear, 0.95 to 0.96 and 1.00 to 1.06 closed; violet pixels 0 to 4 %, photographs 3 to 6 %. The slope across the lake 0.88 and 1.26 clear; hazy slopes on photographs 0.51 to 0.69 and 1.43 to 1.91, near granite 0.95 and 0.94. Nothing changed. The violet of the section above was measured at 19:00.
+- Still odd there: the pale trodden path over the shingle is nearly white under cloud (Path.hlsl, map's).
+
+## The grey lump before the reel at 08:00 (2026-12-31): not seen in Unity after the change
+- Picture: catch1231c/catch-063 (agent-a379's Logs/polish). It is no lake mist and nothing of the shore: a small cloud at the depth of the rod hand, there in one picture of 36 (0.25 s apart), some 0.04 of light added on the black reel, none on the shingle a hand further right.
+- Cause by reckoning: the player's own breath (Warmth.Update). One breath every 1 / 0.24 = 4.167 s from the start; the ninth falls at 37.50 s, the lump is missing at 37.49 and there at 37.74. Nothing else emits within an arm's length there. At 08:00 the cold is 0.51, so it showed at 0.46 of its full strength, seven puffs over each other, 0.3 m before the eye.
+- Why only now and then: Smoke.shader's noise for steam is wider than a breath, so it lets a whole breath through or hardly any.
+- Not explained: the lump stood some 165 pixels right of where the breath leaves (the middle of the picture). To be sure: one run with `vapour` off.
+- Changed: `seen` squared: 08:00 0.46 to 0.21, 03:30 0.91 to 0.82, 09:00 and 22:00 0.28 to 0.08; none from about 09:20.
+- For a picture to decide: whether the breath should start lower (it passes before the hand), and finer noise for it in Smoke.shader (cup and pot use the same lines).

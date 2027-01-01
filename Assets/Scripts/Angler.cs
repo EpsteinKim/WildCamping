@@ -575,7 +575,7 @@ public partial class Angler : MonoBehaviour
         if (idle > 3 && Way != Tackle.Fly && Hint.Clear) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리" : "왼쪽 버튼: 짧게 눌렀다 놓으면 웅덩이 안에 던집니다"); // the fly rod has its own
         pressed |= TapStrikes; // a twitch begun just before the take and still held is the strike, as with a real rod
         if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Showed(); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
-        else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); if (twitch && Sim.Fish == FishState.None) (flick, flickFor, flickOver, tappedAt) = (-420, 0.08f, 0.08f, clock); else { struckAt = clock; var hookAt = eye.InverseTransformPoint(Sim.HookPosition); strikeSide = hookAt.x < -0.25f * Mathf.Abs(hookAt.z) ? 1 : -1; } } // a twitch of the lure rod only a short flick of the tip, some 12 degrees
+        else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); if (twitch && Sim.Fish == FishState.None) (flick, flickFor, flickOver, tappedAt) = (-420, 0.08f, 0.08f, clock); else struckAt = clock; } // a twitch of the lure rod only a short flick of the tip, some 12 degrees
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
 
@@ -645,6 +645,8 @@ public partial class Angler : MonoBehaviour
         // The side the rod leans to: away from the fish when it is off to a side, as side strain, so that the line stays in view; with the fish
         // ahead from side to side, some five seconds a side (reference-rods.md), from where the strike took it.
         var fishAt = eye.InverseTransformPoint(Sim.HookPosition);
+        // The strike goes up on the side where the fight will hold it (below): led across to the left first, the rod swept over and stood up again on the right within half a second.
+        if (Sim.Fish != FishState.Hooked && strikes <= 0) strikeSide = fishAt.z > 0.5f && fishAt.x > 0.2126f * fishAt.z ? -1 : 1; // 12 degrees
         float ahead = strikeSide * Mathf.Sin((fought + 1) * Mathf.PI / 5), offTo = 0.25f * Mathf.Abs(fishAt.z);
         float leanTo = fishAt.x < -offTo ? 1 : fishAt.x > offTo ? -1 : ahead / Mathf.Sqrt(ahead * ahead + 0.08f) * Mathf.Sqrt(1.08f);
         // The float rod comes to its best pose, upright on the far side of the fish, as the fight goes on with the fish ahead as well: on the side
@@ -1232,12 +1234,13 @@ public partial class Angler : MonoBehaviour
         float back = Mathf.Clamp01(-(angle - followRest * through) / 70) * (1 - Mathf.Clamp01(3 * strikes)), out_ = Mathf.Clamp(angle / 40, -0.1f, 1);
         var at = new Vector3(0.18f, -0.27f, 0.4f) + (Way == Tackle.Fly || sunk > 0 ? new Vector3(0.02f, 0.02f, -0.02f) * back : castArm.At(back)) + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         // After the throw both arms stay stretched out after the lure at the height of the chest, the elbow low, and sink a little; they came down in 0.15 s.
-        at = Vector3.Lerp(at, new Vector3(0.15f, -0.21f - 0.03f * Mathf.InverseLerp(0.3f, 1.25f, Followed), 0.5f), Mathf.SmoothStep(0, 1, reached));
+        at = Vector3.Lerp(at, new Vector3(0.15f, -0.21f + 0.15f * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.1f, 0.6f, Followed))) - 0.03f * Mathf.InverseLerp(0.3f, 1.25f, Followed), 0.5f), Mathf.SmoothStep(0, 1, reached));
         if (Way != Tackle.Fly) at = castArm.Heavy(at);
         // The hand low, to the other side of the lean, and the rod carried well over to its side: the butt some 55 degrees off the line to the fish,
         // so that the last third turns back across the picture to it, the arc of the films. Led across at 38 degrees with the hand high and
         // over to the side of the lean, the rod bent away along the view and read as a stick with a hook at its end (strike3-float-eye).
-        at = Vector3.Lerp(at, new Vector3(Way == Tackle.Fly ? Mathf.Lerp(0.06f, 0.2f, (leanSide + 1) / 2) : Mathf.Lerp(0.16f, 0.09f, (leanSide + 1) / 2), (Way == Tackle.Fly ? -0.14f : -0.2f) - 0.03f * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) - 0.03f * yields, 0.34f + 0.025f * yields), struck); // drawn down by the fish
+        float flung = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt)); // up before the eyes, then down to where it holds (xbeaWxipvXg 46.2 to 48.6 s)
+        at = Vector3.Lerp(at, new Vector3(Way == Tackle.Fly ? Mathf.Lerp(0.06f, 0.2f, (leanSide + 1) / 2) : Mathf.Lerp(0.09f, 0.2f, (leanSide + 1) / 2), (Way == Tackle.Fly ? -0.14f - 0.03f * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) : -0.23f + 0.23f * flung) - 0.03f * yields, 0.34f - (Way == Tackle.Fly ? 0 : 0.06f * flung) + 0.025f * yields), struck); // drawn down by the fish
         // The fly caster's hand goes 30 to 40 cm with the stroke, up beside the ear and back, and forward again (reference-rods.md).
         // Elbow out and the hand beside and behind the eye: a caster looking ahead does not see hand or reel on the back cast.
         // Back to about 1 o'clock, the hand by the ear and ahead of it: the butt and reel stay at the right edge of the view all through the back
@@ -1462,8 +1465,8 @@ public partial class Angler : MonoBehaviour
         if (Mathf.Abs(behind) > furthest) heldYaw = want - Mathf.Sign(behind) * furthest;
     }
     float struckAt = -9; // clock of the last strike (not a twitch): the low pose gives way to it
-    float strikeSide = -1; // the strike goes across to the left (-1), or to the right with the fish off to the left: away from it, as side strain
-    float leanSide = -1; // -1 left to 1 right: where the rod leans after the strike and in the fight
+    float strikeSide = 1; // the strike goes up on the right (1), or on the left (-1) with the fish more than 12 degrees off to the right
+    float leanSide = 1; // -1 left to 1 right: where the rod leans after the strike and in the fight
     float closing; // 0 to 1: how far the rod is lowered to the side for a fish close under it
     /// The float and spinning rods' fight pose beyond the strike's: degrees more up, the share of the 55 degrees across, the hand out and down (m).
     /// With the fish ahead the bend lay in a plane through the eye and the rod read as a straight stick (22 and 10 % bowed in the picture,

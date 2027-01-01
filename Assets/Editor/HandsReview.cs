@@ -949,11 +949,50 @@ public static partial class HandsCheck
             } Sheet($"longest-{what}"); }
         Take(Tackle.Lure); Step(2);
         Strip("rest", 1);
-        Strip("cast", 20, i => angler.Hold = i < 8);
+        Strip("cast", 25, i => angler.Hold = i < 13);
         Step(2); angler.Reel = true; Step(1.5f); Strip("wind", 10); angler.Reel = false; Step(1);
         Strip("strike", 20, i => { if (i == 1) Hooked(1.2f, 9); angler.Hold = i == 1; angler.Reel = i > 14; });
         (Wide, High, Columns) = (800, 600, 4);
     });
+
+    /// `StruckSides`: strike and hold with the fish to the left, ahead and to the right, a row each, every 0.2 s from the moment before; then the same wound. NEAREST: the winding hand from the eye.
+    static void StruckSides() { StruckSides(Tackle.Float); StruckSides(Tackle.Lure); }
+    static void StruckSides(Tackle way) => Run(() =>
+    {
+        FilmSize(); Columns = 10;
+        foreach (float side in new[] { -5f, 0, 5 })
+        {
+            UnityEngine.Random.InitState(1); Call(angler, "NewRig"); Step(1); Thrown(way); Step(0.5f);
+            float near = 9; Transform knuckle = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1");
+            for (int i = 0; i < 20; i++)
+            {
+                if (i == 1) { Hooked(1.2f, 9, side); angler.Hold = true; Step(Dt); angler.Hold = false; }
+                angler.Reel = i > 9;
+                for (int k = 0; k < 12; k++) { Step(Dt); near = Mathf.Min(near, Vector3.Distance(cam.transform.position, knuckle.position)); }
+                if (i < 10 || i % 2 == 1 && i > 9) Seen(Eyes);
+            }
+            while (panels.Count % Columns != 0) Seen(Eyes);
+            angler.Reel = false; Debug.Log($"NEAREST {way} {side}: {near * 100:0} cm");
+        }
+        Sheet($"struck-{way}".ToLower()); Columns = 5;
+    });
+
+    /// `Strikes`: float and spinning rod, five seeds, no pictures: the line's pull every 0.1 s for 2 s after a strike with a fish on. STRIKE lines, to set two versions of the pose against each other.
+    static void Strikes()
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure }) for (int seed = 1; seed <= 5; seed++)
+        {
+            int k = seed;
+            Run(() =>
+            {
+                UnityEngine.Random.InitState(k); Call(angler, "NewRig"); Step(1); Thrown(way);
+                Hooked(0.4f * k, 9); angler.Hold = true; Step(Dt); angler.Hold = false;
+                var line = new System.Text.StringBuilder($"STRIKE {way} {k}:"); float most = 0, sum = 0;
+                for (int i = 0; i < 120; i++) { Step(Dt); float pull = angler.Sim.Tension; most = Mathf.Max(most, pull); sum += pull; if (i % 6 == 5) line.Append($" {pull:0.0}"); }
+                Debug.Log(line.Append($" N, most {most:0.0}, mean {sum / 120:0.00}, {angler.Sim.Fish}"));
+            });
+        }
+    }
 
     /// `ArmsBig`: the sleeves large, from the eye: at rest, winding, with a fish on, a trout in both arms; then the same looking 30 degrees down.
     static void ArmsBig() => Run(() =>

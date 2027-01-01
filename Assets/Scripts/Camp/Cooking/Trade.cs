@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// What the trader's boat has aboard. Saves hold the numbers: new ones only at the end.
-public enum Ware { Yarn, Tea, Salt, Flies, Rumour, Cloth, Floats, Leather, Blanket, Mantle, Handle, Tar, Brass, Nails, Cord, Sheet, Wick, Glass, Keel, Cradle, Bowlamp } // Tar to Glass are parts: kept until something is made of them (Trade.Have, Spend)
+public enum Ware { Yarn, Tea, Salt, Flies, Rumour, Cloth, Floats, Leather, Blanket, Mantle, Handle, Tar, Brass, Nails, Cord, Sheet, Wick, Glass, Keel, Cradle, Bowlamp, Glasses } // Tar to Glass are parts: kept until something is made of them (Trade.Have, Spend)
 /// What the traveller can hand over. Saves hold the numbers.
 public enum Barter { Fish, Dried, Lure, Fly, Feather, Hair, Smoked }
 
@@ -38,6 +38,8 @@ public static class Trade
         new(Ware.Sheet, "돛천 한 폭", 11, 1, "질긴 천이 드는 데 쓴다", 1),
         new(Ware.Brass, "놋쇠 붙이", 12, 1, "릴과 낚싯대를 손볼 때 쓴다", 1),
         new(Ware.Tar, "타르 한 통", 12, 1, "배 바닥을 손볼 때 쓴다", 1),
+        // What three to four days bring, a little above the dearest step of the gear: nobody can make them, and they are always aboard, to be saved up for.
+        new(Ware.Glasses, "편광 안경", 36, 1, "낮에 4~5 m 앞 물속이 더 또렷하다", 1),
         new(Ware.Flies, "플라이", 8, 1, "상자에 아직 없는 것 하나", comes: Comes.Now),
         new(Ware.Yarn, "털실", 12, 1, "사슴 털 두 줌을 대신한다", comes: Comes.Now),
         new(Ware.Cloth, null, 24, 1, null, step: Gear.Thing.Cloth, comes: Comes.Now),
@@ -72,23 +74,26 @@ public static class Trade
     }
     public static string Name(Barter sort) => sort switch { Barter.Dried => "말린 생선", Barter.Lure => "깎은 루어", Barter.Fly => "손수 맨 플라이", Barter.Feather => "새 깃털", Barter.Hair => "사슴 털", Barter.Smoked => "훈제 생선", _ => "물고기" };
 
-    [Serializable] public class Book { public int tally, day = -1; public List<int> sold = new(), taken = new(), have = new(), stock = new(); public Wish asks = new(), next = new(); public bool told, warned; }
+    [Serializable] public class Book { public int tally, day = -1; public List<int> sold = new(), taken = new(), have = new(), stock = new(); public Wish asks = new(), next = new(); public bool told, warned, worn; }
     static Book book = new();
 
     [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Restore(null);
 
-    public static Book Kept() => new() { tally = book.tally, day = book.day, told = book.told, warned = book.warned, asks = book.asks.Copy(), next = book.next.Copy(), stock = new(book.stock), sold = new(book.sold), taken = new(book.taken), have = new(book.have) };
+    public static Book Kept() => new() { tally = book.tally, day = book.day, told = book.told, warned = book.warned, worn = book.worn, asks = book.asks.Copy(), next = book.next.Copy(), stock = new(book.stock), sold = new(book.sold), taken = new(book.taken), have = new(book.have) };
     /// Also a save from before the trader (null) or from before the last goods (shorter lists).
     public static void Restore(Book kept)
     {
         static List<int> Fit(List<int> of, int many) => Enumerable.Range(0, many).Select(i => of != null && i < of.Count ? Math.Max(0, of[i]) : 0).ToList();
         kept ??= new();
         book = new() { tally = Math.Max(0, kept.tally), day = kept.day, told = kept.told, warned = kept.warned, asks = kept.asks?.Copy() ?? new(), next = kept.next?.Copy() ?? new(), stock = kept.stock ?? new(), sold = Fit(kept.sold, Goods.Length), taken = Fit(kept.taken, most.Length), have = Fit(kept.have, Goods.Length) };
+        Worn = kept.worn;
     }
 
     public static int Tally => book.tally;
     public static int Have(Ware ware) => book.have[(int)ware];
+    /// The polarised glasses are on; only whoever has them can wear them.
+    public static bool Worn { get => book.worn; set => book.worn = value && Have(Ware.Glasses) > 0; }
     /// Uses up one. False when there is none.
     public static bool Spend(Ware ware) { if (Have(ware) == 0) return false; book.have[(int)ware]--; return true; }
 
@@ -122,8 +127,8 @@ public static class Trade
     /// True once in a visit: for the word that it has come, and the one that it goes.
     public static bool Tell(bool going) { bool was = going ? book.warned : book.told; if (going) book.warned = true; book.told = true; return !was; }
 
-    /// Whether the traveller could use it: a step left to make that takes none of the trader's parts, a part one of the steps to come asks for; one blanket is enough.
-    static bool Fits(in Good good) => (Stuff.Of(good.ware) is not { } part || Gear.Wants(part)) && (good.ware != Ware.Blanket || Have(Ware.Blanket) == 0) && (good.step is not { } thing || Gear.Next(thing) is { } next && !next.needs.Any(Stuff.Bought));
+    /// Whether the traveller could use it: a step left to make that takes none of the trader's parts, a part one of the steps to come asks for; one blanket and one pair of glasses are enough.
+    static bool Fits(in Good good) => (Stuff.Of(good.ware) is not { } part || Gear.Wants(part)) && (good.ware is not (Ware.Blanket or Ware.Glasses) || Have(good.ware) == 0) && (good.step is not { } thing || Gear.Next(thing) is { } next && !next.needs.Any(Stuff.Bought));
     /// Whether it is aboard on this visit.
     public static bool Aboard(in Good good) => Fits(good) && book.sold[(int)good.ware] < good.most && (good.comes == Comes.Always || book.stock.Contains((int)good.ware));
 

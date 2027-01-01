@@ -120,6 +120,7 @@ public class Day : MonoBehaviour
             now = skipFrom + (skipTo - skipFrom) * Mathf.SmoothStep(1, 0, skipLeft / skipSeconds);
         }
         bool night = IsNight;
+        Glasses.Tick(Time.deltaTime);
         Show(now);
         if (IsNight != night) (IsNight ? Sunset : Sunrise)?.Invoke();
     }
@@ -243,7 +244,7 @@ public class Day : MonoBehaviour
 
         // The grey of closed cloud by day (Overcast) gives way to the night's over an hour, with all that keeps the night from being brown: with the sun 4 degrees down half of it was the night's, and the land went from grey to ink blue in half an hour and back again.
         float late = Ease(-4, -17, height), shut = weather.Cloud * (1 - late);
-        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
+        colours.colorFilter.value = Glasses.Tint * Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
             * Color.Lerp(Color.white, new Color(0.94f, 0.985f, 1.05f), gloom)
             * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey * late) // HDRP's closed cloud lights the ground brown
             * Color.Lerp(Color.white, new Color(1.07f, 1, 0.95f), Ease(0.5f, -3, height) * Ease(-6.2f, -4, height) * (1 - weather.Cloud)) // the first quarter of an hour after sunset is its bluest: grass and paths were turquoise; (1.2, 0.97, 0.88) made them pink

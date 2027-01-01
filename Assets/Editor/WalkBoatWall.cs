@@ -470,6 +470,57 @@ public static partial class WalkCheck
         Favours.Restore(null); Angler.Catches.Clear(); Diary.Seen.Clear(); Save.Clock = was; Close();
     }
 
+    /// The polarised glasses: the trader's page before, with enough and after; the word on the key with keys and pad; the shore without and with them; bought and worn through a save file of its own. Tools/unity.sh WalkCheck.GlassesSold "WALKED"
+    public static void GlassesSold()
+    {
+        Ready(12, 2);
+        (W, H) = (1920, 1080);
+        var (paper, day) = (player.GetComponent<LastPage>(), Object.FindAnyObjectByType<Day>());
+        double clock = Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => Visits.Here(c) && Weather.At(c, 0) is var s && s.Rain <= 0 && s.Wet <= 0 && s.Cloud < 0.1f);
+        var was = Save.Clock; Save.Clock = () => clock; day.Show(clock);
+        if (!player.GetComponent<Trader>()) TraderBuilder.Add(player, ground); // the saved scene may be from before the trader
+        var trader = player.GetComponent<Trader>(); trader.Begin(camper); trader.boat.gameObject.SetActive(true);
+        var at = trader.boat.position + trader.boat.forward * 2.9f + Vector3.up * 1.6f;
+        var head = cam.transform.localPosition;
+        cam.transform.rotation = Quaternion.LookRotation(Quaternion.Euler(0, -30, 0) * (trader.boat.position + Vector3.up * 0.4f - at)); cam.transform.position = at;
+        Shot("boat");
+        var behind = new Texture2D(2, 2); behind.LoadImage(File.ReadAllBytes($"{folder}/boat.jpg"));
+        var hand = paper.panel;
+        void Page(string name, string news = null)
+        {
+            paper.panel = FrameBuilder.Panel();
+            NotebookCheck.Picture(paper, root => { var all = LastPage.Box(root, 0, 0, 1920, 1080); all.style.backgroundImage = behind; trader.Draw(global::Page.Add(all, "all"), false, news); }, $"{folder}/{name}.jpg", LastPage.Blank(1920));
+            paper.panel = hand;
+        }
+        void Tally(int much) { var book = Trade.Kept(); book.tally = much; Trade.Restore(book); }
+        string home = Save.Folder; Save.Folder = Path.Combine(Path.GetTempPath(), "wildcamping-glasses-" + System.Guid.NewGuid());
+        Save.Close(); Trade.Restore(null);
+        typeof(Trader).GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(trader, null);
+        Save.Restart();
+        Trade.Moor((int)(clock / 24)); Tally(11); Page("short");
+        Tally(40); Page("enough");
+        var news = (string)typeof(Trader).GetMethod("Take", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(trader, new object[] { Trade.Goods.First(g => g.ware == Ware.Glasses) });
+        Page("bought", news);
+        Glasses.Worn = Trade.Worn = true;
+        bool wrote = Save.Write(); Save.Close(); Trade.Restore(null); Glasses.Worn = false;
+        bool read = Save.Continue();
+        Debug.Log($"WALK {(wrote && read && Trade.Have(Ware.Glasses) == 1 && Trade.Worn && Glasses.Worn ? "ok" : "WRONG")} bought and worn come back from the file");
+        Save.Restart(); Debug.Log($"WALK {(Trade.Have(Ware.Glasses) == 0 && !Glasses.Worn ? "ok" : "WRONG")} a new journey has none");
+        Save.Close(); Save.Folder = home; Save.Clock = () => clock; day.Show(clock);
+        var low = cam.transform.localPosition; cam.transform.localPosition = head;
+        angler.TakeUp(Tackle.Float, true); Shore(); Play(2); walker.Pitch = 20; Play(0.5f);
+        foreach (float on in new[] { 0f, 1f }) { Glasses.On = on; day.Show(clock); Shot(on == 0 ? "off" : "on"); }
+        // The eye low over the water, as the trader's page leaves it: the backs of far waves went black (Polar.hlsl).
+        cam.transform.localPosition = low; Shot("on-low"); cam.transform.localPosition = head;
+        Glasses.On = 0;
+        foreach (bool pad in new[] { false, true })
+        {
+            ByPad(pad); Hint.Forgo(); Hint.Explain("G  편광 안경 쓰고 벗기.  낮에 가까운 물속이 더 또렷합니다"); for (int k = 0; k < 20; k++) Words.Tick(0.1f);
+            Shot(pad ? "hint-pad" : "hint-keys");
+        }
+        ByPad(false); Hint.Over(); Glasses.Worn = false; Trade.Restore(null); Save.Clock = was; Close();
+    }
+
     /// The first hour's words as they stand at 1280 x 720, with keys and pad, one under the other; when the trader, the fall and the drowned wood are asked for; the bench's page. Tools/unity.sh WalkCheck.FirstHour "WALKED"
     public static void FirstHour()
     {

@@ -53,10 +53,10 @@ public static class Controls
         _ => null,
     };
 
-    // Two buttons of the pad do two things each: the right stick pressed is J and held is V, Select is N and held is M; Select while the stick is held is H.
+    // Three buttons of the pad do two things each: the right stick pressed is J and held is V, Select is N and held is M, right on the cross is P and held is G; Select while the stick is held is H.
     const float Long = 0.3f;
-    static readonly float[] since = new float[2];
-    static readonly bool[] tapped = new bool[2], lasts = new bool[2], began = new bool[2];
+    static readonly float[] since = new float[3];
+    static readonly bool[] tapped = new bool[3], lasts = new bool[3], began = new bool[3];
     static bool both;
     static int longFrame = -1;
 
@@ -64,10 +64,10 @@ public static class Controls
     {
         if (longFrame == Time.frameCount) return;
         longFrame = Time.frameCount;
-        var (stick, select) = (Button(PadInput.RightStickPress), Button(PadInput.Select));
-        for (int i = 0; i < 2; i++)
+        var (stick, select, right) = (Button(PadInput.RightStickPress), Button(PadInput.Select), Button(PadInput.DpadRight));
+        for (int i = 0; i < 3; i++)
         {
-            var b = i == 0 ? stick : select;
+            var b = i == 0 ? stick : i == 1 ? select : right;
             if (b == null) { tapped[i] = lasts[i] = began[i] = false; continue; }
             if (b.wasPressedThisFrame) since[i] = Time.unscaledTime;
             bool was = lasts[i];
@@ -83,7 +83,7 @@ public static class Controls
     static bool PadPressed(Key k)
     {
         Longs();
-        return k switch { Key.J => tapped[0], Key.N => tapped[1], Key.M => began[1], Key.V => began[0], Key.H => both, _ => Button(PadMap.For(k)) is { wasPressedThisFrame: true } };
+        return k switch { Key.J => tapped[0], Key.N => tapped[1], Key.M => began[1], Key.V => began[0], Key.H => both, Key.P => tapped[2], Key.G => began[2], _ => Button(PadMap.For(k)) is { wasPressedThisFrame: true } };
     }
 
     static bool PadHeld(Key k) { Longs(); return k == Key.V ? lasts[0] : Button(PadMap.For(k)) is { isPressed: true }; }

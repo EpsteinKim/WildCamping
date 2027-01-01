@@ -446,3 +446,13 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Settled, skin was then too bright (0.151 against 0.203 for the lit stones): under water 0.7 of it by the lamp's share (`lampUnder`), 0.062. The trout, turned down for a gleam it has only in the air, now keeps its colour: 0.014 to 0.024. Cloth unchanged, 0.014. Dusk and noon have no lamp's share: the same within 0.011.
 - HandsCheck.Shot now draws once and refreshes Bounce before each picture, so every hands sheet by lamp or fire may differ from older ones.
 - Unity stood still in 8 of 31 runs, old Bounce or new, in SkyWait's AsyncGPUReadback.WaitAllRequests (`sample` of the process): all eight with three scenes or six refreshes a picture. One scene a run and one refresh a picture: never in 12. The root is not found.
+
+## Polarised glasses (2027-01-01, seen in Unity's editor, not in a built game)
+- Switch: `Glasses.Worn = true / false` (Assets/Scripts/Day/Glasses.cs), eased over 0.5 s by Day.Update. Not saved and not sold yet: who sells it sets it again on load; it is off at every start of play.
+- How: our own copy of HDRP's water lighting (make_water_shader.py) multiplies what is mirrored, and what comes up through the water, by Fresnel's two halves (Polar.hlsl). No package change, nothing global. The sun's glitter by its own facets. Brook, spring and pool through StreamWater.hlsl.
+- Sheets, off left, on right: ~/Library/Caches/WildCampingWork/glasses/ (noon, near-4m, overcast, dusk, glitter, brook). `GlassesNoon` and the rest in GlassesCheck.cs. brook, overcast, dusk and near-4m were shot before the formula was shortened (same result by algebra; noon and glitter shot again).
+- Noon, water 5 m off: 0.110 to 0.045; far lake 0.143 to 0.106 and hills 0.181 to 0.143, both by the lens' tint.
+- With 0: every new line is skipped or multiplies by 1. Not shown by pixels: the waves differ from run to run (the same code twice: 6.7 of 255 apart).
+- Cost while worn: about 0.05 ms a reckoning over a whole 1440p picture (a compute test of Polarised alone), two a water pixel, more with sun and moon both up. Not measured in a built game.
+- Brook: hardly any change, its sky was already taken away (`hills`). The sun's own sparks there are not lessened: Lit has no handle for them.
+- A fish at 6 m stays faint with them on (74 degrees: nearly half of the mirror is left, and it has the bed's colours). At 4 m the trout is clearer.

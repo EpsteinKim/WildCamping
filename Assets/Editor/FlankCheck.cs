@@ -5,25 +5,36 @@ using UnityEngine;
 
 public static partial class HandsCheck
 {
-    static bool ProbeOnly = true; // the probe alone while it is not yet known why the fish is not seen from the bank
+    static bool ProbeOnly = false; // the probe alone while it is not yet known why the fish is not seen from the bank
     /// `Flank`: a hooked fish under the water turning, from the player's eye, aimed at its drawn body. First one probe frame at clear noon, 3 m off and 0.3 m down.
     /// Then strips of 0.1 s round one turn, each frame drawn three ways: without the flank's glint, at 0.5 and at 0.7 (Angler.FlankGleam): the player's full view,
     /// and a crop round the fish. Clear noon at 3 m and 6 m, overcast, dusk, night by the lantern; a 0.4 kg crucian and a 2 kg trout. -> Logs/hands/<n>/flank-*.jpg.
     static void Flank() => Run(() =>
     {
         var was = (Wide, High, Columns);
-        (Wide, High, Columns) = (480, 300, 4);
+        (Wide, High, Columns) = (480, 300, 3);
         var lantern = player.GetComponent<Lantern>();
         Renderer Body(Fish f) => f.GetComponentsInChildren<Renderer>(true).Where(r => r is SkinnedMeshRenderer or MeshRenderer).OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
         Fish fish = null;
-        Vector3 At() => angler.Sim.FishPosition + Vector3.up * Of<float>(angler, "raised"); // where Angler draws it (fish.Swim); a skinned body's bounds lag behind
+        // Where the body is drawn: its bones as BodyCheck.Render bakes them (the skinned bounds and the fish's root both lay off it, and the picture looked too low).
+        var baked = new Mesh();
+        Vector3 At()
+        {
+            var near = fish.GetComponentsInChildren<SkinnedMeshRenderer>().FirstOrDefault(r => r.name.EndsWith("LOD0"));
+            if (!near) return angler.Sim.FishPosition + Vector3.up * Of<float>(angler, "raised");
+            near.BakeMesh(baked, true);
+            return near.transform.TransformPoint(baked.bounds.center);
+        }
         void Aim() => cam.transform.rotation = Quaternion.LookRotation(At() - cam.transform.position);
+        // Aimed last, right before the picture; where it came out in the view, 0.5 0.5 the middle.
+        string InView() { var v = cam.WorldToViewportPoint(At()); return $"view {v.x:0.00} {v.y:0.00}"; }
+        bool Centred() { var v = cam.WorldToViewportPoint(At()); return v.z > 0 && v.x is > 0.45f and < 0.55f && v.y is > 0.45f and < 0.55f; }
         void Sky(double hour, float cloud)
         {
             Object.FindAnyObjectByType<Day>().Show(hour);
             Weather.Now = new Weather.Sky { Cloud = cloud, Wind = 1 }; // after Day.Show, which sets the weather of the hour
         }
-        string Told() { var r = Body(fish); var v = angler.Veiled; return $"sun {Weather.Now.Sun:0.00}, sun up {Object.FindAnyObjectByType<Wildlife>().Sunward.y:0.00}, body {(r ? r.name : "none")} on {(r && r.enabled && r.gameObject.activeInHierarchy)} {(r ? (r.bounds.center - cam.transform.position).magnitude : 0):0.0} m, flash {fish.Flash:0.00}, hidden {v.hidden:0.00}, glint {v.flank:0.00}"; }
+        string Told() { var r = Body(fish); var v = angler.Veiled; return $"sun {Weather.Now.Sun:0.00}, sun up {Object.FindAnyObjectByType<Wildlife>().Sunward.y:0.00}, body {(r ? r.name : "none")} on {(r && r.enabled && r.gameObject.activeInHierarchy)} {(r ? (r.bounds.center - cam.transform.position).magnitude : 0):0.0} m, flash {fish.Flash:0.00}, hidden {v.hidden:0.00}, glint {v.flank:0.00}, {InView()}, line end {(Of<Vector3>(angler, "lipAt") - At()).magnitude:0.00} m from the body"; }
         // A crop round the fish, twice as large, out of the last panel.
         var crops = new List<Texture2D>();
         void Crop()
@@ -58,7 +69,7 @@ public static partial class HandsCheck
         foreach (var r in lakes) r.enabled = false;
         Aim(); Seen(); Crop();
         foreach (var r in lakes) r.enabled = true;
-        panels.AddRange(crops); crops.Clear(); Columns = 5; Sheet("flank-probe"); Columns = 4;
+        panels.AddRange(crops); crops.Clear(); Columns = 5; Sheet("flank-probe"); Columns = 3;
         if (ProbeOnly) { (Wide, High, Columns) = was; return; }
         Free();
 
@@ -77,7 +88,7 @@ public static partial class HandsCheck
                 var rows = new List<Texture2D>[3] { new(), new(), new() };
                 var cropRows = new List<Texture2D>[3] { new(), new(), new() };
                 string row = "";
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 3; i++)
                 {
                     Aim();
                     var v = angler.Veiled;

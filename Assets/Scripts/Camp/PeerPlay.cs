@@ -54,7 +54,7 @@ public static partial class CampLifePlay
 
             yield return Over(weed);
             yield return Shot("peer-offer");
-            yield return Frames("over the side, not looking", 3);
+            yield return Frames("over weed, before", 3);
             yield return Press(Key.E);
             for (int i = 0; i < 8; i++) { yield return Shot($"peer-up-{i}"); yield return Wait(0.25f); }
             yield return Until(true); yield return Wait(3);
@@ -67,17 +67,20 @@ public static partial class CampLifePlay
             Expect(!boat.water.underWater && boat.water.absorptionDistanceMultiplier == 1, "the lake is as it was");
 
             yield return Over(lip);
+            yield return Frames("over the lip, before", 3);
             var pad = InputSystem.AddDevice<Gamepad>();
             IEnumerator South() { InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.South)); yield return Wait(0.1f); InputSystem.QueueStateEvent(pad, new GamepadState()); yield return Wait(0.2f); }
             yield return South(); yield return Until(true); yield return Wait(3);
             yield return Shot("peer-lip");
             Expect(Beds.All.Count == 2, $"noted by the pad: {Beds.All.Count}, {Beds.All.Last().bed} {Beds.All.Last().deep:0.0} m");
+            yield return Frames("looking, over the lip", 3);
             yield return South(); yield return Until(false);
             yield return Press(Key.LeftShift); // back to the keys first: a pad gone while in use makes the game wait (Frame, lost)
             InputSystem.RemoveDevice(pad);
 
             Gear.Made(Gear.Thing.Window);
             yield return Over(deep);
+            yield return Frames("over 8 m, before", 3);
             yield return Press(Key.E); yield return Until(true); walker.Pitch = 82; yield return Wait(3.5f); // straight down: aslant the eye meets a deeper bed
             yield return Shot("peer-deep");
             Expect(Beds.All.Count == 3, $"noted with the second step: {Beds.All.Count}, {Beds.All.Last().bed} {Beds.All.Last().deep:0.0} m");

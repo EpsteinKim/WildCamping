@@ -15,6 +15,7 @@ public static partial class CampLifePlay
         IEnumerator Signs(string light, float hour, bool overcast, bool lantern)
         {
             var (day, angler, lamp) = (FindAnyObjectByType<Day>(), On<Angler>(), On<Lantern>());
+            day.Show(24 + 12); yield return Wait(0.5f); // the beach is found by day (at 20.2 it was not: s0101 signs3)
             var (stand, water) = Beach();
             if (stand == Vector3.zero) yield break;
             angler.bot = true;
@@ -55,24 +56,19 @@ public static partial class CampLifePlay
                 before = crop;
                 Destroy(image); Destroy(c);
             }
-            // First: does one ring of force 1 and 1.5 m show on this water at all, 6 m off?
-            {
-                var ringAt = stand + way * 6; ringAt.y = Of<float>(angler, "waterAt");
-                Look(ringAt); yield return Wait(0.5f); before = null;
-                FindAnyObjectByType<Wildlife>().Get<global::Rings>().Drop(ringAt, 1.5f, 1);
-                for (int k = 0; k < 8; k++) { yield return Capture($"signs-{light}-ring-{k:00}", ringAt); yield return Wait(0.4f); }
-                Log("      one ring of force 1, 1.5 m, 6 m off: signs-" + light + "-ring-00 to 07, 0.4 s apart");
-                yield return Wait(2);
-            }
-            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            // (Rings are drawn in the build: the wild fish's stood plain by the lantern, s0101 signs4. No proof ring any more.)
             foreach (float far in new[] { 3.5f, 6f, 10f })
                 foreach (bool now in new[] { true, false })
                 {
                     Angler.Signs = now;
+                    typeof(Angler).GetMethod("NewRig", flags)?.Invoke(angler, null); // a fresh line: the one before may have parted (s0101 signs4, 10 m)
                     typeof(Angler).GetMethod("Be", flags).Invoke(angler, new object[] { Species.Of("붕어"), 0.4f });
                     foreach (string yes in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(yes, flags).SetValue(angler, true);
                     float level = Of<float>(angler, "waterAt");
-                    var at = stand + way * far + Vector3.Cross(way, Vector3.up) * 0.8f; at.y = Mathf.Max(level - 0.5f, Ground(at) + 0.1f);
+                    // Over water half a metre deep or more, along the shore if need be: at 3.5 m the float hung over dry stones (s0101 signs4).
+                    var side = Vector3.Cross(way, Vector3.up);
+                    var at = Enumerable.Range(0, 21).Select(i => stand + way * far + side * ((i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 0.8f + 0.8f)).Where(q => Ground(q) < level - 0.55f).DefaultIfEmpty(stand + way * far + side * 0.8f).First();
+                    at.y = Mathf.Max(level - 0.5f, Ground(at) + 0.1f);
                     Expect(angler.Sim.Hook(at, 0.4f, 5), $"{far} m {(now ? "new" : "old")}: hooked");
                     var spot = new Vector3(at.x, level, at.z);
                     Look(spot);

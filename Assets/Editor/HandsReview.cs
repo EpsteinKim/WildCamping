@@ -1252,6 +1252,38 @@ public static partial class HandsCheck
         });
     }
 
+    /// `TraderNoon`, `TraderGrey`: the trader from the bow as the player stands there, then nearer on the left cuff and on the boots from both sides. `TraderNod`: the bargain's nod, every 0.1 s, near.
+    static void TraderNoon() => TraderSeen("noon", d => d.Cloud < 0.1f);
+    static void TraderGrey() => TraderSeen("grey", d => d.Cloud > 0.8f);
+    static void TraderNod() => TraderSeen("nod", d => d.Cloud < 0.1f);
+    static void TraderSeen(string name, Func<Weather.Sky, bool> sky) => Run(() =>
+    {
+        bool nods = name == "nod";
+        (Wide, High, Columns) = nods ? (640, 480, 6) : (1280, 960, 3);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        if (!player.TryGetComponent(out Trader trader)) { TraderBuilder.Add(player, ground); trader = player.GetComponent<Trader>(); } // the saved scene may be from before the trader
+        camper.Begin();
+        trader.Begin(camper);
+        trader.boat.gameObject.SetActive(true);
+        Object.FindAnyObjectByType<Day>().Show(Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => Weather.At(c) is var w && sky(w) && w.Wet == 0));
+        var boat = trader.boat;
+        Vector3 In(float x, float y, float z) => boat.TransformPoint(new Vector3(x, y, z));
+        var eye = In(0.3f, 1.6f, 2.4f); // on the stones at the bow
+        cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(In(0, 0.6f, -1.3f) - eye));
+        player.GetComponent<Hands>().enabled = false;
+        foreach (Transform t in cam.transform) t.gameObject.SetActive(false); // nothing in the hands before the lens
+        for (int i = 0; i < 90; i++) Call(trader, "Look", i / 30f, 1 / 30f);
+        Vector3 cuff = In(-0.28f, 0.5f, -1.2f), boots = In(0, 0.24f, -1.06f);
+        if (nods) Set(trader, "nod", 0f);
+        for (int i = 0; nods && i < 12; i++)
+        {
+            Shot(eye, In(0, 0.62f, -1.3f), 17);
+            for (int k = 0; k < 3; k++) Call(trader, "Look", 3 + i * 0.1f + k / 30f, 1 / 30f);
+        }
+        if (!nods) foreach (var (from, at, lens) in new[] { (eye, In(0, 0.5f, -1.3f), 60f), (eye, cuff, 12f), (eye, boots, 16f), (In(-0.9f, 0.9f, -0.5f), cuff, 24f), (In(0.5f, 0.9f, -0.2f), boots, 30f), (In(-0.5f, 0.9f, -0.2f), boots, 30f) }) Shot(from, at, lens);
+        Sheet("trader-" + name);
+    });
+
     /// `LetGoBoat`, `LetGoBoatHeavy`, `LetGoBoatLamp`: a trout let go over the side of the boat, to port and to starboard, the first 1.8 s every 0.1 s. OVER: where hands and snout are in the view (0 to 1, left to right and from below).
     static void LetGoBoat() { LetGoBoat("", 12, 1, -15); LetGoBoat("", 12, 1, 15); }
     static void LetGoBoatHeavy() { LetGoBoat("-heavy", 12, 4, -15); LetGoBoat("-small", 12, 0.3f, 15); }

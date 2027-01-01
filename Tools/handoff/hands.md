@@ -451,3 +451,8 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 ## Sleeves like balloons over the gunwale, mended 2027-01-01 (editor)
 - Seen in the build while letting go in the boat. Not the elbow: the cut shoulder ends of the sleeves. `Bowed` lowers the shoulders so that the hands reach the water, and the eye looks straight down on them. `Hands.Reach` now puts them out of the view over its lower edge while `angler.Overboard`, as near as the arm still reaches the hand; the hands stay where they were.
 - `ReceivesBoatFloat` (1.6 kg), `ReceivesBoat`: arms/landing-lamp/overboard-sleeves-before-after.jpg. The forearms come from below, not from the sides.
+
+## The thumb on a fish that still hangs, mended 2027-01-01 (editor)
+- For 0.3 to 0.5 s after the grip the left hand seemed laid behind the fish: the thumb was hidden. Until the fish tips over, the hand now stands nearer to the eye by 0.55 of half the fish's height and the fingers open by 15 degrees; the thumb keeps the direction of `Grips.Under` and lies across the flank one sees. Turning the hand round the fish instead only brought the sleeve before the view.
+- `ReceivesKinds` (float rod, 0.55, 1.2 and 1.4 kg): arms/landing-lamp/thumb-before-after.jpg, first row before, the others after.
+- Left: as it closes the fingers behind the fish are 8 to 19 mm inside it at 1.2 kg (5 to 15 before) and 13 to 24 mm in the carp; not seen from the eye. Once it lies all is as before.

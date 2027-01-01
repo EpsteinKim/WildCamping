@@ -359,7 +359,9 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 안내가 훈연대, 낚싯대 걸이, 등불 장대로 이끌고 가까이서는 고리와 이름을 붙인다(`Goals.Smoker`, `Cradle`, `Pole`).
 - 그림: `WalkCheck.Woven`, `WovenAtNight`, `ResultsOfWood`, 빌드는 `made`(밤에 패드로 엮어 들고 가 담그기).
 - 2027-01-02: 엮는 동안 왼손은 테를 쥐고, 어두운 안감은 손에 든 통발에서 뺐다(살 사이로 불이 보인다). 다 엮은 뒤에도 엮던 것을 그대로 들어 보이고(`Weaving.After`), 그동안 바닥의 진짜 통발은 숨긴다(`Trap.Aside`).
-- 끈은 두 가닥으로 꼰 갈색 털끈이고, 감는 손은 눈앞을 낮고 빠르게 지나 뒤로 천천히 돈다. 통나무 벽은 같은 손일로 말뚝 둘을 묶는다(`new Lashing(.., 2)`).
+- 끈은 두 가닥으로 꼰 갈색 털끈이고, 감는 손은 눈앞을 낮고 빠르게 지나 뒤로 천천히 돈다.
+- 통나무 벽(`Camp/Stacking.cs`): 눈을 잠깐 감은 사이 말뚝과 아래 통나무가 서고, 위의 둘은 두 손으로 말뚝 사이에 내려놓은 뒤 양쪽을 끈으로 묶는다. 벽의 그물(`reflector.fbx`, isReadable)을 조각내어 쓴다. 벽 바깥쪽에 설 자리가 없으면 예전처럼 가지를 깎는다.
+- 벽, 선반, 통발 엮는 차례는 세상이 뜰 때 미리 만든다(`ReflectorWall.Lay`, `Shelf.PutUp`, `Weaving.Ready`, `Stacking.Cut`): 벽이 서던 프레임 227 ms가 33 ms로 줄었다. 편집기에서 `WalkCheck.Costs`로 한 프레임 비용을 잰다.
 - 등불 걸이는 다 되면 꺼진 등불이 8 m 안에 있을 때 그 등불을 걸어 보인다(`Making.HangLantern`). 물가 자리가 없으면 글이 통나무부터 옮기라고 한다. 방울은 받침에 달리는 바로 그 가지다(`Rests.Bell`).
 - 안내: 방금 만든 것(`Goals.Made`)이 먼저고, 그 사이 들은 곳은 `Guide.next`에 기다렸다가 가까이 가 보거나 25초가 지나면 나온다.
-- 그림: `WalkCheck.Sticks`, `CrookAndBell`; 빌드는 `made`(밤의 통발)와 `sticks`(나머지 일곱, 그 사이 상인의 종).
+- 그림: `WalkCheck.Stacked`, `Sticks`, `CrookAndBell`; 빌드는 `made`(밤의 통발)와 `sticks`(나머지 일곱, 그 사이 상인의 종).

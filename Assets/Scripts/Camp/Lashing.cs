@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// The three green poles of the smoker, or two stakes of the wall of logs, tied together near their tips: the left hand has them in its fist, the right one winds the cord round and pulls each turn tight. Then they are spread a little, as they will stand.
+/// The three green poles of the smoker tied together near their tips: the left hand has them in its fist, the right one winds the cord round and pulls each turn tight. Then they are spread a little, as they will stand.
 public class Lashing : Handwork
 {
     const int Turns = 9, Steps = 80, Sides = 4, Round = 14;
@@ -8,20 +8,19 @@ public class Lashing : Handwork
     static readonly Vector3 Before = new(0.01f, 0.0f, 0.55f);
 
     readonly Transform frame, fingers, taut;
-    readonly Transform[] poles;
+    readonly Transform[] poles = new Transform[3];
     readonly Grip grip;
     readonly HandHold onPoles, onCord;
     readonly Mesh[] wound = new Mesh[2];
 
-    public Lashing(Making making, Camper camper, int many = 3) : base(making, camper)
+    public Lashing(Making making, Camper camper) : base(making, camper)
     {
-        poles = new Transform[many];
         frame = new GameObject("Poles").transform;
         frame.SetParent(root, false);
         frame.position = eye.TransformPoint(-0.1f, -0.7f, 0.4f);
         var bark = making.GetComponent<Rests>().strip.GetComponentInChildren<MeshRenderer>(true).sharedMaterials[0];
         var (cord, dark) = (Skin(new Color(0.34f, 0.25f, 0.165f), 0.05f), Skin(new Color(0.2f, 0.145f, 0.095f), 0.05f)); // hair from two animals, and the soot of the hands: as pale as on the hank it was new string
-        for (int i = 0; i < many; i++)
+        for (int i = 0; i < 3; i++)
         {
             const int along = 30;
             var path = new Vector3[along + 1];
@@ -62,12 +61,11 @@ public class Lashing : Handwork
     }
 
     /// The cord after so many turns: away over the left, back before the eye from the right; over three poles it is no circle.
-    Vector3 At(float turns)
+    static Vector3 At(float turns)
     {
-        bool two = poles.Length == 2;
-        float a = -turns * 2 * Mathf.PI, r = Wide + Thin + (two ? 0 : 0.0025f * Mathf.Cos(3 * a + 1)) + 0.0009f * Mathf.Sin(turns * 2.9f);
+        float a = -turns * 2 * Mathf.PI, r = Wide + Thin + 0.0025f * Mathf.Cos(3 * a + 1) + 0.0009f * Mathf.Sin(turns * 2.9f);
         // No hand lays them evenly: some lie close, here and there one climbs onto its neighbour.
-        return new Vector3(Mathf.Cos(a) * r, (turns - Turns / 2f) * Pitch + 0.0016f * Mathf.Sin(turns * 2.3f) + 0.0013f * Mathf.Sin(turns * 9), Mathf.Sin(a) * (two ? r - 0.0155f : r));
+        return new Vector3(Mathf.Cos(a) * r, (turns - Turns / 2f) * Pitch + 0.0016f * Mathf.Sin(turns * 2.3f) + 0.0013f * Mathf.Sin(turns * 9), Mathf.Sin(a) * r);
     }
 
     void Wind(float turns)
@@ -83,9 +81,9 @@ public class Lashing : Handwork
     /// They lie round each other where they cross, and lean apart from there.
     void Spread(float wide)
     {
-        for (int i = 0; i < poles.Length; i++)
+        for (int i = 0; i < 3; i++)
         {
-            float a = (poles.Length == 2 ? 90 + 180 * i : 100 + 120 * i) * Mathf.Deg2Rad;
+            float a = (100 + 120 * i) * Mathf.Deg2Rad;
             Vector3 out_ = new(Mathf.Cos(a), 0, Mathf.Sin(a)), side = Vector3.Cross(Vector3.up, out_);
             poles[i].SetLocalPositionAndRotation(out_ * 0.007f + side * 0.0165f, Quaternion.AngleAxis(4 + 13 * wide, side));
         }
@@ -112,7 +110,7 @@ public class Lashing : Handwork
     public override bool After(float dt, float t)
     {
         if (fingers.gameObject.activeSelf) { fingers.gameObject.SetActive(false); taut.gameObject.SetActive(false); Wind(Turns); }
-        if (poles.Length == 3) Spread(Ease(0.1f, 0.9f, t));
+        Spread(Ease(0.1f, 0.9f, t));
         grip.Hold(dt, Before + Vector3.up * 0.03f * Ease(0, 0.5f, t) + Vector3.down * 0.6f * Ease(1.7f, 2.2f, t), Quaternion.identity, 0.3f);
         onPoles.Closed = 1;
         camper.Held[0] = onPoles;

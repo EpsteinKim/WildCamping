@@ -85,6 +85,7 @@ public class ChoreSounds : MonoBehaviour
             {
                 making.Stroked += glass => Near(cloths, glass ? 0.3f : 0.2f, glass ? 1.25f : 1.8f);
                 making.Ended += () => Near(clicks, 0.3f, 1.6f);
+                making.Laid += () => Near(knocks, 0.45f, 0.75f);
             }
             // Whittling: the knife scraping off a shaving, the fingers rubbing the paint on, and the snap of the finished lure's hook.
             if (player.TryGetComponent<Whittling>(out var whittling))

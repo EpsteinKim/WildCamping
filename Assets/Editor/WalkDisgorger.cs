@@ -16,6 +16,7 @@ public static partial class WalkCheck
 
     static Making Handy()
     {
+        Trade.Restore(null); // the game does it at its start
         var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
         var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper);
         Call(player.GetComponent<Baiting>(), "Awake"); player.GetComponent<Baiting>().Begin(camper); Call(player.GetComponent<Whittling>(), "Awake"); player.GetComponent<Whittling>().Begin(camper); player.GetComponent<Shavings>().Begin(camper);

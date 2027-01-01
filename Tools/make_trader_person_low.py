@@ -11,7 +11,7 @@ def only(*obs):
     bpy.context.view_layer.objects.active = obs[0]
 def coords(o): a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
 rig = O['rig']; neck, crown = rig.pose.bones['neck'].head.copy(), rig.pose.bones['head'].tail.copy(); jaw = rig.pose.bones['head'].head.copy()
-names = {'poncho': 4000, 'scarf': 700, 'hat': 1700, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1350, 'coat': 500, 'face': 2900, 'eyes': 300, 'tally': 150, 'sheet': 40}
+names = {'poncho': 3450, 'scarf': 700, 'hat': 1700, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1650, 'coat': 750, 'face': 2900, 'eyes': 300, 'tally': 150, 'sheet': 40}
 O[next(o.name for o in O if 'hat' in o.name and o.type == 'MESH')].name = 'hat'
 body = next(o for o in O if o.name == 'GEO-body_male_realistic'); body.name = 'face'
 b = bmesh.new(); b.from_mesh(body.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < neck.z - .05], context='VERTS'); b.to_mesh(body.data); b.free()
@@ -108,11 +108,19 @@ k = bpy.data.meshes.new('tufts'); k.from_pydata([tuple(map(float, v)) for v in v
 
 # --- the near level, a part at a time, then one unwrapping for all
 low = []
+# What may lose more faces than the rest (1) and what less (0): his back is to the water and the thighs are under the cape; cuffs and trouser ends are what one looks at, and had corners in their outline.
+ends = np.array([rig.pose.bones['hand' + s_].head[:] for s_ in 'LR']); spare = {
+    'poncho': lambda c: .35 + .65 * ramp(c[:, 1], 1.50, 1.58),
+    'trousers': lambda c: .05 + .95 * np.maximum(ramp(c[:, 1], 1.20, 1.28), ramp(c[:, 2], .32, .42)),
+    'coat': lambda c: .05 + .95 * ramp(np.linalg.norm(c[:, None] - ends[None], axis=2).min(1), .11, .16)}
 for n, tris in names.items():
     o = high[n].copy(); o.data = high[n].data.copy(); scene.collection.objects.link(o); o.name = 'low_' + n; only(o)
     if o.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     many = sum(len(p.vertices) - 2 for p in o.data.polygons)
-    if many > tris: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = tris / many; bpy.ops.object.modifier_apply(modifier='d')
+    if many > tris:
+        d = o.modifiers.new('d', 'DECIMATE'); d.ratio = tris / many
+        if n in spare: d.vertex_group = 'spare'; d.vertex_group_factor = 1; g = o.vertex_groups.new(name='spare'); [g.add([i], float(w), 'REPLACE') for i, w in enumerate(spare[n](coords(o)))]
+        bpy.ops.object.modifier_apply(modifier='d')
     for layer in list(o.data.uv_layers): o.data.uv_layers.remove(layer)
     for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
     o.vertex_groups.clear(); z = coords(o); chest = ramp(z[:, 2], .42, .72) if n in ('poncho', 'coat', 'scarf') else np.zeros(len(z)); head = np.maximum(ramp(z[:, 2], neck.z + .02, neck.z + .09), ramp(jaw.y - z[:, 1], .035, .06)) if n == 'face' else np.full(len(z), float(n in ('hat', 'eyes')))

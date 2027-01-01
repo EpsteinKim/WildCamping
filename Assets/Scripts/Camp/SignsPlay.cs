@@ -57,6 +57,7 @@ public static partial class CampLifePlay
                 Destroy(image); Destroy(c);
             }
             // (Rings are drawn in the build: the wild fish's stood plain by the lantern, s0101 signs4. No proof ring any more.)
+            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
             foreach (float far in new[] { 3.5f, 6f, 10f })
                 foreach (bool now in new[] { true, false })
                 {
